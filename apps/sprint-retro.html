@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprint 24 Retro</title>
+<style>
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #141414;
+  --openbot-bg-surface: #1d1d1e;
+  --openbot-bg-surface-raised: #242424;
+  --openbot-bg-control: #1d1d1e;
+  --openbot-bg-control-hover: #242425;
+  --openbot-bg-control-active: #2a2a2c;
+  --openbot-tabs-bar-bg: #1d1d1e;
+  --openbot-tabs-pill-bg: #2a2a2c;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-accent: #007cf7;
+  --openbot-accent-text: #42a0ff;
+  --openbot-accent-soft: rgba(0, 124, 247, 0.16);
+  --openbot-success: #31cf76;
+  --openbot-success-text: #31cf76;
+  --openbot-success-soft: rgba(49, 207, 118, 0.12);
+  --openbot-warning: #ff9412;
+  --openbot-warning-text: #ff9412;
+  --openbot-warning-soft: rgba(255, 148, 18, 0.12);
+  --openbot-danger: #fd2f3b;
+  --openbot-danger-text: #ff6069;
+  --openbot-danger-soft: rgba(253, 47, 59, 0.16);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 12px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button-size-sm {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.ui-button-size-xs {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-button-variant-secondary {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-button-variant-secondary:hover {
+  background: var(--openbot-bg-control-active);
+}
+
+.ui-sliding-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-tabs-bar-bg);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
+}
+
+.ui-sliding-tabs-trigger {
+  height: 26px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ui-sliding-tabs-trigger:hover {
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.z-badge-variant-secondary {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  outline: 0;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ui-input::placeholder {
+  color: var(--openbot-text-dim);
+}
+
+.ui-input:focus-visible {
+  border-color: var(--openbot-border-focus);
+  background: #212123;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 18px 20px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+  color: var(--openbot-text-primary);
+}
+
+.app-meta {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.timer-group {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-surface);
+  overflow: hidden;
+}
+
+.timer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 10px 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.timer-toggle:hover {
+  background: var(--openbot-bg-control-hover);
+}
+
+.timer-toggle[data-running="true"] {
+  background: #232325;
+}
+
+.timer-toggle[data-finished="true"] {
+  color: var(--openbot-danger-text);
+  background: var(--openbot-danger-soft);
+}
+
+.timer-ring {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.timer-ring-track {
+  stroke: rgba(255, 255, 255, 0.12);
+}
+
+.timer-ring-progress {
+  stroke: #f0f0f0;
+  transition: stroke-dashoffset 280ms linear, stroke 200ms ease;
+}
+
+.timer-toggle[data-warning="true"] .timer-ring-progress {
+  stroke: var(--openbot-warning);
+}
+
+.timer-toggle[data-finished="true"] .timer-ring-progress {
+  stroke: var(--openbot-danger);
+}
+
+.timer-state-dot {
+  color: var(--openbot-text-muted);
+  transition: color 120ms ease;
+}
+
+.timer-toggle[data-running="true"] .timer-state-dot {
+  color: var(--openbot-text-primary);
+}
+
+.timer-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 100%;
+  border: 0;
+  border-left: 1px solid var(--openbot-border);
+  background: transparent;
+  color: var(--openbot-text-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.timer-reset:hover {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.sentiment-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sentiment-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.sentiment-seg {
+  height: 100%;
+  border-radius: 999px;
+  transition: flex-grow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sentiment-seg-keep {
+  background: var(--openbot-success);
+}
+
+.sentiment-seg-improve {
+  background: var(--openbot-warning);
+}
+
+.sentiment-seg-actions {
+  background: var(--openbot-accent-text);
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-tabs {
+  max-width: 100%;
+}
+
+.tab-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-dim);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] .tab-count {
+  color: var(--openbot-text-muted);
+}
+
+.privacy-btn[aria-pressed="true"] {
+  background: #28282b;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--openbot-text-primary);
+}
+
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.lane-select-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.lane-select-dot {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.lane-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 32px;
+  padding: 0 26px 0 22px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: 0;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.lane-select:hover {
+  background: var(--openbot-bg-control-hover);
+}
+
+.lane-select:focus-visible {
+  border-color: var(--openbot-border-focus);
+}
+
+.lane-select-chevron {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--openbot-text-muted);
+}
+
+.quick-add .ui-input {
+  flex: 1;
+}
+
+.sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.retro-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.section-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--openbot-text-secondary);
+}
+
+.lane-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.lane-dot-keep {
+  background: #31cf76;
+}
+
+.lane-dot-improve {
+  background: #ff9412;
+}
+
+.lane-dot-actions {
+  background: #42a0ff;
+}
+
+.section-count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-dim);
+}
+
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: 10px;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.note-card:hover {
+  background: #212122;
+  border-color: var(--openbot-border-strong);
+}
+
+.note-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.author-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #272729;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--openbot-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+  user-select: none;
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.app-shell[data-blur-authors="true"] .author-chip {
+  filter: blur(4px);
+  opacity: 0.55;
+}
+
+.note-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--openbot-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.note-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.card-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  background: transparent;
+  color: var(--openbot-text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.note-card:hover .card-action-btn,
+.note-card:focus-within .card-action-btn,
+.card-action-btn:focus-visible {
+  opacity: 1;
+}
+
+.card-action-btn:hover {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.card-action-btn.is-delete:hover {
+  color: var(--openbot-danger-text);
+  background: var(--openbot-danger-soft);
+}
+
+.vote-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 48px;
+  padding: 0 9px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: 7px;
+  background: #232325;
+  color: var(--openbot-text-secondary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
+}
+
+.vote-btn:hover {
+  background: #2b2b2e;
+  color: var(--openbot-text-primary);
+}
+
+.vote-btn:active {
+  transform: scale(0.95);
+}
+
+.vote-btn[aria-pressed="true"] {
+  background: var(--openbot-surface-light);
+  border-color: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.vote-btn[aria-pressed="true"]:hover {
+  opacity: 0.9;
+}
+
+.empty-state {
+  padding: 18px 14px;
+  border: 1px dashed var(--openbot-border-strong);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--openbot-text-muted);
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .app-shell {
+    padding: 14px 12px 24px;
+    gap: 11px;
+  }
+
+  .filter-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .filter-tabs .ui-sliding-tabs-trigger {
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+
+  .quick-add {
+    flex-wrap: wrap;
+  }
+
+  .quick-add .ui-input {
+    min-width: 150px;
+  }
+
+  .note-card {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .card-action-btn {
+    opacity: 0.65;
+  }
+}
+</style>
+</head>
+<body>
+<main class="app-shell" id="app-shell" data-blur-authors="false">
+  <header class="top-bar">
+    <div class="title-block">
+      <div class="title-row">
+        <h1 class="app-title">Sprint 24 Retro</h1>
+      </div>
+      <div class="app-meta" id="retro-meta">8 notes · 36 votes</div>
+    </div>
+    <div class="top-actions">
+      <div class="timer-group">
+        <button type="button" class="timer-toggle" id="timer-toggle" data-running="false" data-warning="false" data-finished="false" aria-label="Start or pause retrospective timer">
+          <svg class="timer-ring" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle class="timer-ring-track" cx="10" cy="10" r="7.5" stroke-width="1.6"></circle>
+            <circle class="timer-ring-progress" id="timer-ring-progress" cx="10" cy="10" r="7.5" stroke-width="1.6" stroke-linecap="round" transform="rotate(-90 10 10)"></circle>
+            <g class="timer-state-dot" id="timer-state-icon">
+              <path d="M8.6 7.4L12.6 10L8.6 12.6V7.4Z" fill="currentColor"></path>
+            </g>
+          </svg>
+          <span id="timer-display">05:00</span>
+        </button>
+        <button type="button" class="timer-reset" id="timer-reset" aria-label="Reset timer" title="Reset timer">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.2 6.2A5.2 5.2 0 1 1 4.4 11.4"></path>
+            <path d="M3 2.8V6.3H6.5"></path>
+          </svg>
+        </button>
+      </div>
+      <button type="button" class="ui-button ui-button-variant-outline ui-button-size-sm" id="copy-md">
+        <svg id="copy-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect>
+          <path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8V9.2A1.3 1.3 0 0 0 3.8 10.5H5.5"></path>
+        </svg>
+        <span id="copy-label">Copy Markdown</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="sentiment-block">
+    <div class="sentiment-bar" id="sentiment-bar" role="img" aria-label="Sentiment ratio across Keep, Improve, and Actions">
+      <div class="sentiment-seg sentiment-seg-keep" id="seg-keep" style="flex-grow: 3"></div>
+      <div class="sentiment-seg sentiment-seg-improve" id="seg-improve" style="flex-grow: 3"></div>
+      <div class="sentiment-seg sentiment-seg-actions" id="seg-actions" style="flex-grow: 2"></div>
+    </div>
+    <div class="toolbar-row">
+      <div class="ui-sliding-tabs filter-tabs" role="tablist" aria-label="Filter retrospective lanes" id="lane-tabs">
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-lane="all" aria-selected="true">All <span class="tab-count" data-count-for="all">8</span></button>
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-lane="keep" aria-selected="false">Keep <span class="tab-count" data-count-for="keep">3</span></button>
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-lane="improve" aria-selected="false">Improve <span class="tab-count" data-count-for="improve">3</span></button>
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-lane="actions" aria-selected="false">Actions <span class="tab-count" data-count-for="actions">2</span></button>
+      </div>
+      <button type="button" class="ui-button ui-button-variant-outline ui-button-size-xs privacy-btn" id="blur-toggle" aria-pressed="false">
+        <svg id="blur-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 8s2.3-3.8 6-3.8S14 8 14 8s-2.3 3.8-6 3.8S2 8 2 8Z"></path>
+          <circle cx="8" cy="8" r="1.8"></circle>
+        </svg>
+        <span>Blur authors</span>
+      </button>
+    </div>
+  </div>
+
+  <form class="quick-add" id="add-form" autocomplete="off">
+    <div class="lane-select-wrap">
+      <span class="lane-select-dot lane-dot-keep" id="lane-select-dot" aria-hidden="true"></span>
+      <select class="lane-select" id="lane-select" aria-label="Choose lane">
+        <option value="keep">Keep</option>
+        <option value="improve">Improve</option>
+        <option value="actions">Actions</option>
+      </select>
+      <svg class="lane-select-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 4.5L6 7.5L9 4.5"></path>
+      </svg>
+    </div>
+    <input type="text" class="ui-input" id="note-input" placeholder="Add a sprint note..." maxlength="220" aria-label="Add a retrospective note">
+    <button type="submit" class="ui-button ui-button-variant-default ui-button-size-sm">Add</button>
+  </form>
+
+  <div class="sections-stack" id="sections-stack"></div>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot.studio.sprint-retro.v3";
+  var DEFAULT_SECONDS = 300;
+  var RING_CIRCUMFERENCE = 2 * Math.PI * 7.5;
+  var LANES = [
+    { id: "keep", label: "Keep", dotClass: "lane-dot-keep" },
+    { id: "improve", label: "Improve", dotClass: "lane-dot-improve" },
+    { id: "actions", label: "Actions", dotClass: "lane-dot-actions" }
+  ];
+
+  var DEFAULT_NOTES = [
+    { id: "n1", lane: "keep", author: "MK", text: "Daily 10-minute blocker check-ins kept the billing migration moving without long meetings.", votes: 7, voted: true, order: 1 },
+    { id: "n2", lane: "keep", author: "SL", text: "Pairing early on the database schema avoided two rounds of rework during review.", votes: 5, voted: false, order: 2 },
+    { id: "n3", lane: "keep", author: "AR", text: "Feature flags let us merge incremental PRs every afternoon with zero branch freezes.", votes: 3, voted: false, order: 3 },
+    { id: "n4", lane: "improve", author: "JP", text: "Staging seed fixtures drifted from production schema and slowed QA sign-off by half a day.", votes: 6, voted: true, order: 4 },
+    { id: "n5", lane: "improve", author: "DK", text: "Flaky retry specs in CI forced three manual reruns before the Thursday release cut.", votes: 4, voted: false, order: 5 },
+    { id: "n6", lane: "improve", author: "MK", text: "Design handoff notes landed mid-sprint after API contract fields were already frozen.", votes: 2, voted: false, order: 6 },
+    { id: "n7", lane: "actions", author: "SL", text: "Automate nightly staging fixture refresh against the latest migration snapshot.", votes: 6, voted: false, order: 7 },
+    { id: "n8", lane: "actions", author: "AR", text: "Quarantine flaky E2E specs into a tracked issue queue and add deterministic clock mocks.", votes: 3, voted: false, order: 8 }
+  ];
+
+  var state = {
+    filter: "all",
+    blurAuthors: false,
+    notes: [],
+    nextOrder: 9,
+    secondsLeft: DEFAULT_SECONDS,
+    running: false,
+    timerId: null
+  };
+
+  var shellEl = document.getElementById("app-shell");
+  var metaEl = document.getElementById("retro-meta");
+  var timerToggleEl = document.getElementById("timer-toggle");
+  var timerDisplayEl = document.getElementById("timer-display");
+  var timerRingEl = document.getElementById("timer-ring-progress");
+  var timerStateIconEl = document.getElementById("timer-state-icon");
+  var timerResetEl = document.getElementById("timer-reset");
+  var copyBtnEl = document.getElementById("copy-md");
+  var copyIconEl = document.getElementById("copy-icon");
+  var copyLabelEl = document.getElementById("copy-label");
+  var segKeepEl = document.getElementById("seg-keep");
+  var segImproveEl = document.getElementById("seg-improve");
+  var segActionsEl = document.getElementById("seg-actions");
+  var laneTabsEl = document.getElementById("lane-tabs");
+  var blurToggleEl = document.getElementById("blur-toggle");
+  var blurIconEl = document.getElementById("blur-icon");
+  var addFormEl = document.getElementById("add-form");
+  var laneSelectEl = document.getElementById("lane-select");
+  var laneSelectDotEl = document.getElementById("lane-select-dot");
+  var noteInputEl = document.getElementById("note-input");
+  var sectionsStackEl = document.getElementById("sections-stack");
+
+  timerRingEl.style.strokeDasharray = RING_CIRCUMFERENCE.toFixed(2);
+
+  function cloneNote(n) {
+    return {
+      id: n.id,
+      lane: n.lane,
+      author: n.author,
+      text: n.text,
+      votes: n.votes,
+      voted: Boolean(n.voted),
+      order: n.order
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        state.notes = DEFAULT_NOTES.map(cloneNote);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.notes)) {
+        state.notes = parsed.notes.filter((n) => n && typeof n.id === "string" && typeof n.text === "string" && (n.lane === "keep" || n.lane === "improve" || n.lane === "actions")).map((n, idx) => ({
+            id: n.id,
+            lane: n.lane,
+            author: typeof n.author === "string" && n.author.trim() ? n.author.trim().slice(0, 2).toUpperCase() : "YO",
+            text: n.text,
+            votes: Math.max(0, Number(n.votes) || 0),
+            voted: Boolean(n.voted),
+            order: typeof n.order === "number" ? n.order : idx + 1
+          }));
+        state.filter = parsed.filter === "keep" || parsed.filter === "improve" || parsed.filter === "actions" ? parsed.filter : "all";
+        state.blurAuthors = Boolean(parsed.blurAuthors);
+        state.nextOrder = state.notes.reduce((acc, n) => Math.max(acc, n.order + 1), 1);
+        return;
+      }
+    } catch (err) {
+    }
+    state.notes = DEFAULT_NOTES.map(cloneNote);
+  }
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        filter: state.filter,
+        blurAuthors: state.blurAuthors,
+        notes: state.notes
+      }));
+    } catch (err) {
+    }
+  }
+
+  function playSoftChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25];
+      notes.forEach((freq, idx) => {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.16 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.16);
+        osc.stop(now + idx * 0.16 + 0.6);
+      });
+    } catch (err) {
+    }
+  }
+
+  function formatTime(totalSeconds) {
+    var mins = Math.floor(totalSeconds / 60);
+    var secs = totalSeconds % 60;
+    return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+  }
+
+  function renderTimer() {
+    timerDisplayEl.textContent = formatTime(state.secondsLeft);
+    var progress = state.secondsLeft / DEFAULT_SECONDS;
+    var offset = RING_CIRCUMFERENCE * (1 - progress);
+    timerRingEl.style.strokeDashoffset = offset.toFixed(2);
+    timerToggleEl.setAttribute("data-running", String(state.running));
+    timerToggleEl.setAttribute("data-warning", String(state.secondsLeft > 0 && state.secondsLeft <= 60));
+    timerToggleEl.setAttribute("data-finished", String(state.secondsLeft === 0));
+    if (state.running) {
+      timerStateIconEl.innerHTML = '<rect x="7.6" y="7.4" width="1.7" height="5.2" rx="0.5" fill="currentColor"></rect><rect x="10.7" y="7.4" width="1.7" height="5.2" rx="0.5" fill="currentColor"></rect>';
+    } else {
+      timerStateIconEl.innerHTML = '<path d="M8.6 7.4L12.6 10L8.6 12.6V7.4Z" fill="currentColor"></path>';
+    }
+  }
+
+  function stopTimer() {
+    if (state.timerId !== null) {
+      window.clearInterval(state.timerId);
+      state.timerId = null;
+    }
+    state.running = false;
+  }
+
+  function toggleTimer() {
+    if (state.running) {
+      stopTimer();
+      renderTimer();
+      return;
+    }
+    if (state.secondsLeft === 0) {
+      state.secondsLeft = DEFAULT_SECONDS;
+    }
+    state.running = true;
+    renderTimer();
+    state.timerId = window.setInterval(() => {
+      if (state.secondsLeft > 0) {
+        state.secondsLeft -= 1;
+        if (state.secondsLeft === 0) {
+          stopTimer();
+          playSoftChime();
+        }
+        renderTimer();
+      }
+    }, 1000);
+  }
+
+  function resetTimer() {
+    stopTimer();
+    state.secondsLeft = DEFAULT_SECONDS;
+    renderTimer();
+  }
+
+  function renderPrivacy() {
+    shellEl.setAttribute("data-blur-authors", String(state.blurAuthors));
+    blurToggleEl.setAttribute("aria-pressed", String(state.blurAuthors));
+    if (state.blurAuthors) {
+      blurIconEl.innerHTML = '<path d="M2.5 2.5L13.5 13.5"></path><path d="M6.4 4.5A6.7 6.7 0 0 1 8 4.2c3.7 0 6 3.8 6 3.8a11 11 0 0 1-1.9 2.2"></path><path d="M9.9 11.4A6.3 6.3 0 0 1 8 11.8c-3.7 0-6-3.8-6-3.8a11.3 11.3 0 0 1 2.7-2.8"></path>';
+    } else {
+      blurIconEl.innerHTML = '<path d="M2 8s2.3-3.8 6-3.8S14 8 14 8s-2.3 3.8-6 3.8S2 8 2 8Z"></path><circle cx="8" cy="8" r="1.8"></circle>';
+    }
+  }
+
+  function updateLaneSelectDot() {
+    laneSelectDotEl.className = "lane-select-dot lane-dot-" + laneSelectEl.value;
+  }
+
+  function sortedLaneNotes(laneId) {
+    return state.notes
+      .filter((n) => n.lane === laneId)
+      .sort((a, b) => {
+        if (b.votes !== a.votes) return b.votes - a.votes;
+        return a.order - b.order;
+      });
+  }
+
+  function cycleLane(noteId) {
+    var order = ["keep", "improve", "actions"];
+    state.notes.forEach((n) => {
+      if (n.id === noteId) {
+        const idx = order.indexOf(n.lane);
+        n.lane = order[(idx + 1) % order.length];
+      }
+    });
+    saveState();
+    render();
+  }
+
+  function toggleVote(noteId) {
+    state.notes.forEach((n) => {
+      if (n.id === noteId) {
+        n.voted = !n.voted;
+        n.votes = Math.max(0, n.votes + (n.voted ? 1 : -1));
+      }
+    });
+    saveState();
+    render();
+  }
+
+  function deleteNote(noteId) {
+    state.notes = state.notes.filter((n) => n.id !== noteId);
+    saveState();
+    render();
+  }
+
+  function render() {
+    var counts = {
+      all: state.notes.length,
+      keep: 0,
+      improve: 0,
+      actions: 0
+    };
+    var totalVotes = 0;
+    state.notes.forEach((n) => {
+      counts[n.lane] += 1;
+      totalVotes += n.votes;
+    });
+
+    metaEl.textContent = counts.all + (counts.all === 1 ? " note" : " notes") + " · " + totalVotes + (totalVotes === 1 ? " vote" : " votes");
+
+    segKeepEl.style.flexGrow = String(counts.keep);
+    segKeepEl.style.display = counts.keep > 0 ? "block" : "none";
+    segImproveEl.style.flexGrow = String(counts.improve);
+    segImproveEl.style.display = counts.improve > 0 ? "block" : "none";
+    segActionsEl.style.flexGrow = String(counts.actions);
+    segActionsEl.style.display = counts.actions > 0 ? "block" : "none";
+
+    laneTabsEl.querySelectorAll(".ui-sliding-tabs-trigger").forEach((btn) => {
+      var lane = btn.getAttribute("data-lane");
+      btn.setAttribute("aria-selected", lane === state.filter ? "true" : "false");
+      var badge = btn.querySelector(".tab-count");
+      if (badge) badge.textContent = String(counts[lane]);
+    });
+
+    renderPrivacy();
+
+    sectionsStackEl.innerHTML = "";
+    var visibleLanes = state.filter === "all" ? LANES : LANES.filter((l) => l.id === state.filter);
+
+    visibleLanes.forEach((lane) => {
+      var items = sortedLaneNotes(lane.id);
+      var section = document.createElement("section");
+      section.className = "retro-section";
+
+      var header = document.createElement("div");
+      header.className = "section-header";
+
+      var heading = document.createElement("div");
+      heading.className = "section-heading";
+      var dot = document.createElement("span");
+      dot.className = "lane-dot " + lane.dotClass;
+      var titleText = document.createElement("span");
+      titleText.textContent = lane.label;
+      heading.appendChild(dot);
+      heading.appendChild(titleText);
+
+      var laneVotes = items.reduce((sum, n) => sum + n.votes, 0);
+      var countEl = document.createElement("span");
+      countEl.className = "section-count";
+      countEl.textContent = items.length + (items.length === 1 ? " note" : " notes") + " · " + laneVotes + " votes";
+
+      header.appendChild(heading);
+      header.appendChild(countEl);
+      section.appendChild(header);
+
+      if (items.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No notes in " + lane.label + " yet.";
+        section.appendChild(empty);
+      } else {
+        const list = document.createElement("div");
+        list.className = "notes-list";
+
+        items.forEach((note) => {
+          var card = document.createElement("article");
+          card.className = "note-card";
+
+          var main = document.createElement("div");
+          main.className = "note-main";
+
+          var author = document.createElement("span");
+          author.className = "author-chip";
+          author.textContent = note.author;
+          author.setAttribute("aria-label", state.blurAuthors ? "Hidden author" : "Author " + note.author);
+
+          var text = document.createElement("p");
+          text.className = "note-text";
+          text.textContent = note.text;
+
+          main.appendChild(author);
+          main.appendChild(text);
+
+          var controls = document.createElement("div");
+          controls.className = "note-controls";
+
+          var moveBtn = document.createElement("button");
+          moveBtn.type = "button";
+          moveBtn.className = "card-action-btn";
+          moveBtn.setAttribute("aria-label", "Move note to next lane");
+          moveBtn.title = "Switch lane";
+          moveBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h9.5m0 0L10 3m2.5 2.5L10 8"></path><path d="M13 10.5H3.5m0 0L6 8m-2.5 2.5L6 13"></path></svg>';
+          moveBtn.addEventListener("click", () => {
+            cycleLane(note.id);
+          });
+
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "card-action-btn is-delete";
+          delBtn.setAttribute("aria-label", "Delete note");
+          delBtn.title = "Delete note";
+          delBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"></path></svg>';
+          delBtn.addEventListener("click", () => {
+            deleteNote(note.id);
+          });
+
+          var voteBtn = document.createElement("button");
+          voteBtn.type = "button";
+          voteBtn.className = "vote-btn";
+          voteBtn.setAttribute("aria-pressed", String(note.voted));
+          voteBtn.setAttribute("aria-label", "Vote for note, " + note.votes + " votes");
+          voteBtn.innerHTML = '<svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M5 1.8L9 7.8H1L5 1.8Z"></path></svg><span>' + note.votes + "</span>";
+          voteBtn.addEventListener("click", () => {
+            toggleVote(note.id);
+          });
+
+          controls.appendChild(moveBtn);
+          controls.appendChild(delBtn);
+          controls.appendChild(voteBtn);
+
+          card.appendChild(main);
+          card.appendChild(controls);
+          list.appendChild(card);
+        });
+
+        section.appendChild(list);
+      }
+
+      sectionsStackEl.appendChild(section);
+    });
+  }
+
+  function buildMarkdown() {
+    var lines = ["# Sprint 24 Retro", ""];
+    LANES.forEach((lane) => {
+      lines.push("## " + lane.label);
+      var items = sortedLaneNotes(lane.id);
+      if (items.length === 0) {
+        lines.push("- _(none)_");
+      } else {
+        items.forEach((n) => {
+          var authorTag = state.blurAuthors ? "Anon" : n.author;
+          lines.push("- [" + n.votes + " votes] (" + authorTag + ") " + n.text);
+        });
+      }
+      lines.push("");
+    });
+    return lines.join("\n").trim();
+  }
+
+  var copyResetTimer = null;
+  function showCopiedFeedback() {
+    copyLabelEl.textContent = "Copied";
+    copyIconEl.innerHTML = '<path d="M3.2 8.4L6.4 11.6L12.8 4.8"></path>';
+    if (copyResetTimer) window.clearTimeout(copyResetTimer);
+    copyResetTimer = window.setTimeout(() => {
+      copyLabelEl.textContent = "Copy Markdown";
+      copyIconEl.innerHTML = '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8V9.2A1.3 1.3 0 0 0 3.8 10.5H5.5"></path>';
+    }, 1800);
+  }
+
+  function copyMarkdown() {
+    var md = buildMarkdown();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(md).then(showCopiedFeedback).catch(() => {
+        fallbackCopy(md);
+      });
+    } else {
+      fallbackCopy(md);
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showCopiedFeedback();
+    } catch (err) {
+    }
+  }
+
+  timerToggleEl.addEventListener("click", toggleTimer);
+  timerResetEl.addEventListener("click", resetTimer);
+  copyBtnEl.addEventListener("click", copyMarkdown);
+
+  blurToggleEl.addEventListener("click", () => {
+    state.blurAuthors = !state.blurAuthors;
+    saveState();
+    render();
+  });
+
+  laneTabsEl.addEventListener("click", (e) => {
+    var trigger = e.target.closest(".ui-sliding-tabs-trigger");
+    if (!trigger) return;
+    var lane = trigger.getAttribute("data-lane");
+    if (!lane) return;
+    state.filter = lane;
+    if (lane !== "all") {
+      laneSelectEl.value = lane;
+      updateLaneSelectDot();
+    }
+    saveState();
+    render();
+  });
+
+  laneSelectEl.addEventListener("change", updateLaneSelectDot);
+
+  addFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    var text = noteInputEl.value.trim();
+    if (!text) return;
+    var lane = laneSelectEl.value;
+    state.notes.push({
+      id: "n" + Date.now() + "_" + state.nextOrder,
+      lane: lane,
+      author: "YO",
+      text: text,
+      votes: 1,
+      voted: true,
+      order: state.nextOrder
+    });
+    state.nextOrder += 1;
+    noteInputEl.value = "";
+    saveState();
+    render();
+  });
+
+  loadState();
+  updateLaneSelectDot();
+  renderTimer();
+  render();
+})();
+</script>
+</body>
+</html>

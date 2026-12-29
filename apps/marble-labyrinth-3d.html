@@ -1,0 +1,2996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Obsidian Tilt</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root {
+    --bg: #111214;
+    --surface: rgba(21, 23, 27, 0.86);
+    --surface-strong: rgba(18, 20, 24, 0.94);
+    --border: rgba(255, 255, 255, 0.085);
+    --border-brass: rgba(201, 162, 75, 0.34);
+    --text: #f0f0f0;
+    --text-muted: #9398a3;
+    --brass: #c9a24b;
+    --gold: #e5ba56;
+    --emerald: #22ca94;
+    --amber: #d97343;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  #stage-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  #stage-canvas.dragging {
+    cursor: grabbing;
+  }
+
+  .hud-top {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .hud-bar {
+    width: 100%;
+    max-width: 616px;
+    min-height: 44px;
+    padding: 6px 10px 6px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+  }
+
+  .stage-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .stage-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--brass);
+    box-shadow: 0 0 8px rgba(201, 162, 75, 0.55);
+    flex-shrink: 0;
+  }
+
+  .stage-name {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-metrics {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .metric {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    letter-spacing: 0.03em;
+  }
+
+  .metric-label {
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .metric-gem {
+    color: var(--gold);
+  }
+
+  .metric svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+
+  .hud-divider {
+    width: 1px;
+    height: 16px;
+    background: var(--border);
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    flex-shrink: 0;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--text);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .icon-btn.active {
+    color: var(--brass);
+    border-color: var(--border-brass);
+  }
+
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .level-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 999px;
+    background: rgba(18, 20, 24, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: auto;
+  }
+
+  .level-pill {
+    position: relative;
+    height: 24px;
+    min-width: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .level-pill:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .level-pill.current {
+    color: var(--text);
+    background: rgba(201, 162, 75, 0.16);
+    border-color: var(--border-brass);
+  }
+
+  .level-pill .clear-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--emerald);
+    display: none;
+  }
+
+  .level-pill.cleared .clear-dot {
+    display: inline-block;
+  }
+
+  .start-pill {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 25;
+    width: calc(100% - 28px);
+    max-width: 420px;
+    padding: 12px 14px 12px 18px;
+    border-radius: 16px;
+    background: var(--surface-strong);
+    border: 1px solid var(--border-brass);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    transition: opacity 240ms ease, transform 240ms ease;
+  }
+
+  .start-pill.hidden {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+  }
+
+  .start-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .start-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .start-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
+  .btn-primary {
+    height: 38px;
+    padding: 0 20px;
+    border-radius: 10px;
+    border: none;
+    background: #f0f0f0;
+    color: #111214;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 120ms ease, background 120ms ease;
+  }
+
+  .btn-primary:hover {
+    background: #ffffff;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.97);
+  }
+
+  .btn-secondary {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 140ms ease, border-color 140ms ease;
+  }
+
+  .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .clear-card {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 30;
+    width: calc(100% - 28px);
+    max-width: 380px;
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--surface-strong);
+    border: 1px solid rgba(34, 202, 148, 0.35);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    transition: opacity 220ms ease, transform 220ms ease;
+  }
+
+  .clear-card.hidden {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+  }
+
+  .clear-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .clear-kicker {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--emerald);
+  }
+
+  .clear-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  .best-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(201, 162, 75, 0.16);
+    border: 1px solid var(--border-brass);
+    color: var(--gold);
+  }
+
+  .best-tag.hidden {
+    display: none;
+  }
+
+  .clear-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .stat-box {
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .stat-k {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .stat-v {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .stat-v.gold {
+    color: var(--gold);
+  }
+
+  .clear-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .clear-actions .btn-primary {
+    flex: 1;
+  }
+
+  .tilt-gauge {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 18;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(18, 20, 24, 0.78);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+
+  .tilt-gauge.hidden {
+    opacity: 0;
+  }
+
+  .tilt-gauge svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .best-footer {
+    position: fixed;
+    left: 16px;
+    bottom: 18px;
+    z-index: 18;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(18, 20, 24, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+
+  .best-footer.hidden {
+    opacity: 0;
+  }
+
+  .best-footer strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .webgl-error {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--bg);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .webgl-error.visible {
+    display: flex;
+  }
+
+  .webgl-error-box {
+    max-width: 340px;
+    padding: 20px;
+    border-radius: 14px;
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  @media (max-width: 440px) {
+    .hud-top {
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      gap: 6px;
+    }
+
+    .hud-bar {
+      padding: 5px 8px 5px 10px;
+      gap: 6px;
+    }
+
+    .stage-name {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .hud-metrics {
+      gap: 7px;
+    }
+
+    .metric-label {
+      display: none;
+    }
+
+    .metric {
+      font-size: 11px;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+    }
+
+    .level-pill {
+      min-width: 26px;
+      padding: 0 7px;
+      height: 22px;
+      font-size: 10px;
+    }
+
+    .start-pill {
+      bottom: 14px;
+      width: calc(100% - 18px);
+      padding: 10px 12px 10px 14px;
+      gap: 10px;
+    }
+
+    .start-title {
+      font-size: 14.5px;
+    }
+
+    .start-hint {
+      font-size: 11px;
+    }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 16px;
+      font-size: 12.5px;
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage-canvas" aria-label="Obsidian Tilt 3D labyrinth"></canvas>
+
+<header class="hud-top">
+  <div class="hud-bar">
+    <div class="stage-label">
+      <span class="stage-dot" aria-hidden="true"></span>
+      <span id="stage-name" class="stage-name">STAGE I · COURTYARD</span>
+    </div>
+    <div class="hud-metrics">
+      <div class="metric metric-gem" title="Gems collected">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 1.75L13.25 8L8 14.25L2.75 8L8 1.75Z"/>
+          <path d="M2.75 8H13.25" stroke-opacity="0.5"/>
+        </svg>
+        <span class="metric-label">GEMS</span>
+        <span id="gem-count">0/3</span>
+      </div>
+      <div class="hud-divider" aria-hidden="true"></div>
+      <div class="metric" title="Stage time">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8.5" r="5.5"/>
+          <path d="M8 5.75V8.5L9.9 9.7"/>
+          <path d="M6.25 1.75H9.75"/>
+        </svg>
+        <span class="metric-label">TIME</span>
+        <span id="time-value">00:00.0</span>
+      </div>
+      <button id="btn-reset" class="icon-btn" type="button" title="Restart stage (R)" aria-label="Restart stage">
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 8a5 5 0 1 0 1.4-3.48L3 6"/>
+          <path d="M3 2.75V6h3.25"/>
+        </svg>
+      </button>
+      <button id="btn-audio" class="icon-btn active" type="button" title="Toggle audio" aria-label="Toggle audio">
+        <svg aria-hidden="true" id="icon-audio-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2.75 6.25H5.5L8.75 3.5V12.5L5.5 9.75H2.75V6.25Z"/>
+          <path d="M11.2 5.6a3.4 3.4 0 0 1 0 4.8"/>
+          <path d="M13 3.9a5.8 5.8 0 0 1 0 8.2"/>
+        </svg>
+        <svg aria-hidden="true" id="icon-audio-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+          <path d="M2.75 6.25H5.5L8.75 3.5V12.5L5.5 9.75H2.75V6.25Z"/>
+          <path d="M11.25 6L14.25 10"/>
+          <path d="M14.25 6L11.25 10"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <nav id="level-strip" class="level-strip" aria-label="Stage selection"></nav>
+</header>
+
+<section id="start-pill" class="start-pill" aria-label="Start Obsidian Tilt">
+  <div class="start-copy">
+    <h1 class="start-title">Obsidian Tilt</h1>
+    <p class="start-hint">Move mouse or Arrows to tilt</p>
+  </div>
+  <button id="btn-play" class="btn-primary" type="button">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4.25 3L12.75 8L4.25 13V3Z" fill="currentColor"/>
+    </svg>
+    <span>Play</span>
+  </button>
+</section>
+
+<section id="clear-card" class="clear-card hidden" aria-live="polite">
+  <div class="clear-head">
+    <div>
+      <div class="clear-kicker">Portal Reached</div>
+      <h2 id="clear-stage-title" class="clear-title">Stage I · Courtyard</h2>
+    </div>
+    <span id="clear-best-tag" class="best-tag hidden">New Best</span>
+  </div>
+  <div class="clear-stats">
+    <div class="stat-box">
+      <span class="stat-k">Time</span>
+      <span id="clear-time" class="stat-v">00:00.0</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-k">Best</span>
+      <span id="clear-best" class="stat-v">00:00.0</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-k">Gems</span>
+      <span id="clear-gems" class="stat-v gold">3/3</span>
+    </div>
+  </div>
+  <div class="clear-actions">
+    <button id="btn-replay" class="btn-secondary" type="button">Replay</button>
+    <button id="btn-next" class="btn-primary" type="button">Next Stage</button>
+  </div>
+</section>
+
+<div id="best-footer" class="best-footer hidden">
+  BEST <strong id="best-time-label">--:--.-</strong>
+</div>
+
+<div id="tilt-gauge" class="tilt-gauge hidden" aria-hidden="true">
+  <svg aria-hidden="true" viewBox="0 0 40 40" fill="none">
+    <circle cx="20" cy="20" r="16" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+    <path d="M20 7V12M20 28V33M7 20H12M28 20H33" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="20" cy="20" r="4" stroke="rgba(201,162,75,0.28)" stroke-width="1.2"/>
+    <circle id="tilt-dot" cx="20" cy="20" r="3.4" fill="#c9a24b"/>
+  </svg>
+</div>
+
+<div id="webgl-error" class="webgl-error">
+  <div class="webgl-error-box">
+    <h2 style="font-size:15px;font-weight:600;">WebGL2 Unavailable</h2>
+    <p style="font-size:12.5px;color:#9398a3;line-height:1.45;">Obsidian Tilt requires a WebGL2 graphics context to render the 3D architectural labyrinth.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "obsidian_tilt_records_v1";
+  const FIXED_DT = 1 / 120;
+  const MAX_TILT = 0.245;
+  const GRAVITY = 21.5;
+  const BALL_R = 0.33;
+  const MAX_SPEED = 7.4;
+  const WALL_H = 0.58;
+  const FLOOR_THICK = 0.24;
+  const PLINTH_DEPTH = 0.88;
+  const PLINTH_CAP = 1.04;
+
+  const LEVELS = [
+    {
+      id: "courtyard",
+      roman: "I",
+      name: "Courtyard",
+      grid: [
+        "..#######",
+        "..#ff2fG#",
+        "..#f###f#",
+        "###fff#f#",
+        "#fff#fff#",
+        "#1#f.f#f#",
+        "#fff#3ff#",
+        "#f###f#f#",
+        "#Sffff#f#",
+        "###fffff#",
+        "..#######"
+      ],
+      pistons: [],
+      attractPath: [
+        [1, 8], [1, 6], [1, 5], [1, 4], [3, 4], [3, 3], [4, 3], [5, 3],
+        [5, 4], [5, 6], [6, 6], [7, 6], [7, 4], [5, 4], [5, 3], [3, 3],
+        [3, 1], [5, 1], [7, 1]
+      ]
+    },
+    {
+      id: "twin-bridges",
+      roman: "II",
+      name: "Twin Bridges",
+      grid: [
+        ".#######.",
+        ".#ffGff#.",
+        ".#f#f#f#.",
+        "..ff.ff..",
+        "..f1.ff..",
+        "..ff.2f..",
+        "..ff.ff..",
+        "..ff.ff..",
+        ".#f#3#f#.",
+        ".#ffSff#.",
+        ".#######."
+      ],
+      pistons: []
+    },
+    {
+      id: "piston-hall",
+      roman: "III",
+      name: "Piston Hall",
+      grid: [
+        ".#######.",
+        ".#ffGff#.",
+        ".#1fff2#.",
+        "##f###f##",
+        "#fffffff#",
+        "#ff#.#ff#",
+        "#fffffff#",
+        "##f#3#f##",
+        ".#fffff#.",
+        ".#ffSff#.",
+        ".#######."
+      ],
+      pistons: [
+        { cx: 4.0, cz: 6.0, w: 1.15, d: 0.72, axis: "x", amp: 2.0, speed: 1.55, phase: 0.0 },
+        { cx: 4.0, cz: 4.0, w: 1.15, d: 0.72, axis: "x", amp: 2.0, speed: 1.55, phase: Math.PI },
+        { cx: 4.0, cz: 2.0, w: 0.92, d: 0.70, axis: "x", amp: 1.35, speed: 2.0, phase: 0.8 }
+      ]
+    },
+    {
+      id: "switchback",
+      roman: "IV",
+      name: "Switchback",
+      grid: [
+        "..#####..",
+        "..#fGf#..",
+        "..#fff#..",
+        "..ff#....",
+        ".f1f#....",
+        ".ffff##..",
+        "..##ffff.",
+        ".....#2f.",
+        ".#####ff.",
+        ".#S3ffff.",
+        ".#######."
+      ],
+      pistons: [
+        { cx: 5.5, cz: 6.0, w: 0.80, d: 0.68, axis: "x", amp: 0.95, speed: 1.75, phase: 0.2 },
+        { cx: 4.0, cz: 2.0, w: 0.78, d: 0.64, axis: "x", amp: 0.85, speed: 1.9, phase: 1.7 }
+      ]
+    },
+    {
+      id: "citadel",
+      roman: "V",
+      name: "Citadel",
+      grid: [
+        "..#####..",
+        "..#fGf#..",
+        ".###f###.",
+        "#1fffff2#",
+        "#f#f.f#f#",
+        "#ff...ff#",
+        "#f#f.f#f#",
+        "#fffffff#",
+        ".###3###.",
+        "..#fSf#..",
+        "..#####.."
+      ],
+      pistons: [
+        { cx: 4.0, cz: 7.0, w: 1.15, d: 0.70, axis: "x", amp: 1.95, speed: 1.75, phase: 0.0 },
+        { cx: 4.0, cz: 3.0, w: 1.15, d: 0.70, axis: "x", amp: 1.95, speed: 1.75, phase: Math.PI },
+        { cx: 1.0, cz: 5.0, w: 0.72, d: 0.88, axis: "z", amp: 1.05, speed: 1.6, phase: 0.5 },
+        { cx: 7.0, cz: 5.0, w: 0.72, d: 0.88, axis: "z", amp: 1.05, speed: 1.6, phase: 0.5 + Math.PI }
+      ]
+    }
+  ];
+
+  const canvas = document.getElementById("stage-canvas");
+  const stageNameEl = document.getElementById("stage-name");
+  const gemCountEl = document.getElementById("gem-count");
+  const timeValueEl = document.getElementById("time-value");
+  const levelStripEl = document.getElementById("level-strip");
+  const startPillEl = document.getElementById("start-pill");
+  const btnPlay = document.getElementById("btn-play");
+  const btnReset = document.getElementById("btn-reset");
+  const btnAudio = document.getElementById("btn-audio");
+  const iconAudioOn = document.getElementById("icon-audio-on");
+  const iconAudioOff = document.getElementById("icon-audio-off");
+  const clearCardEl = document.getElementById("clear-card");
+  const clearStageTitleEl = document.getElementById("clear-stage-title");
+  const clearBestTagEl = document.getElementById("clear-best-tag");
+  const clearTimeEl = document.getElementById("clear-time");
+  const clearBestEl = document.getElementById("clear-best");
+  const clearGemsEl = document.getElementById("clear-gems");
+  const btnReplay = document.getElementById("btn-replay");
+  const btnNext = document.getElementById("btn-next");
+  const tiltGaugeEl = document.getElementById("tilt-gauge");
+  const tiltDotEl = document.getElementById("tilt-dot");
+  const bestFooterEl = document.getElementById("best-footer");
+  const bestTimeLabelEl = document.getElementById("best-time-label");
+  const webglErrorEl = document.getElementById("webgl-error");
+
+  const gl = canvas.getContext("webgl2", {
+    antialias: true,
+    preserveDrawingBuffer: true,
+    alpha: false,
+    powerPreference: "high-performance"
+  });
+
+  if (!gl) {
+    webglErrorEl.classList.add("visible");
+    return;
+  }
+
+  function loadRecords() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_err) {
+      return {};
+    }
+  }
+
+  function saveRecords(records) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    } catch (_err) {
+    }
+  }
+
+  function formatTime(sec) {
+    const safe = Math.max(0, sec);
+    const mins = Math.floor(safe / 60);
+    const rem = safe - mins * 60;
+    const whole = Math.floor(rem);
+    const tenths = Math.floor((rem - whole) * 10);
+    const mm = String(mins).padStart(2, "0");
+    const ss = String(whole).padStart(2, "0");
+    return mm + ":" + ss + "." + tenths;
+  }
+
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+      this.unlocked = false;
+      this.rollGain = null;
+      this.rollFilter = null;
+      this.rollHumGain = null;
+      this.rollHumOsc = null;
+      this.lastWallTime = 0;
+    }
+
+    unlock() {
+      if (this.unlocked) {
+        if (this.ctx && this.ctx.state === "suspended") {
+          try {
+            this.ctx.resume();
+          } catch (_err) {
+          }
+        }
+        return;
+      }
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        const len = Math.floor(this.ctx.sampleRate * 1.5);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let prev = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          prev = prev * 0.82 + white * 0.18;
+          data[i] = prev * 0.65;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        this.rollFilter = this.ctx.createBiquadFilter();
+        this.rollFilter.type = "bandpass";
+        this.rollFilter.frequency.value = 175;
+        this.rollFilter.Q.value = 1.6;
+
+        this.rollGain = this.ctx.createGain();
+        this.rollGain.gain.value = 0.0001;
+
+        src.connect(this.rollFilter);
+        this.rollFilter.connect(this.rollGain);
+        this.rollGain.connect(this.ctx.destination);
+        src.start();
+
+        this.rollHumOsc = this.ctx.createOscillator();
+        this.rollHumOsc.type = "sine";
+        this.rollHumOsc.frequency.value = 92;
+        this.rollHumGain = this.ctx.createGain();
+        this.rollHumGain.gain.value = 0.0001;
+        this.rollHumOsc.connect(this.rollHumGain);
+        this.rollHumGain.connect(this.ctx.destination);
+        this.rollHumOsc.start();
+
+        this.unlocked = true;
+      } catch (_err) {
+      }
+    }
+
+    setEnabled(flag) {
+      this.enabled = flag;
+      if (!flag) {
+        this.updateRoll(0);
+      }
+    }
+
+    updateRoll(speedNorm) {
+      if (!this.ctx || !this.rollGain || !this.rollFilter || !this.rollHumGain || !this.rollHumOsc) return;
+      try {
+        const now = this.ctx.currentTime;
+        const active = this.enabled && this.ctx.state === "running" ? Math.max(0, Math.min(1, speedNorm)) : 0;
+        const targetGain = active > 0.02 ? 0.004 + active * 0.042 : 0.0001;
+        this.rollGain.gain.setTargetAtTime(targetGain, now, 0.05);
+        this.rollFilter.frequency.setTargetAtTime(140 + active * 280, now, 0.06);
+        this.rollHumGain.gain.setTargetAtTime(active > 0.04 ? active * 0.015 : 0.0001, now, 0.06);
+        this.rollHumOsc.frequency.setTargetAtTime(76 + active * 68, now, 0.06);
+      } catch (_err) {
+      }
+    }
+
+    playWallThud(intensity, metallic) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      try {
+        const now = this.ctx.currentTime;
+        if (now - this.lastWallTime < 0.065) return;
+        this.lastWallTime = now;
+        const clamped = Math.max(0.12, Math.min(1.0, intensity));
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = metallic ? "triangle" : "sine";
+        const startFreq = metallic ? 210 + clamped * 95 : 118 + clamped * 45;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(44, now + 0.085);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(clamped * (metallic ? 0.14 : 0.16), now + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.105);
+
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = "lowpass";
+        filt.frequency.value = metallic ? 950 : 380;
+
+        osc.connect(filt);
+        filt.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.115);
+      } catch (_err) {
+      }
+    }
+
+    playGemChime(index) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      try {
+        const now = this.ctx.currentTime;
+        const notes = [587.33, 739.99, 880.0];
+        const base = notes[index % notes.length];
+        const ratios = [1.0, 2.0, 2.998];
+        const amps = [0.11, 0.055, 0.025];
+        for (let i = 0; i < ratios.length; i++) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = i === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(base * ratios[i], now + i * 0.014);
+          gain.gain.setValueAtTime(0.0001, now + i * 0.014);
+          gain.gain.linearRampToValueAtTime(amps[i], now + i * 0.014 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56 - i * 0.08);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.014);
+          osc.stop(now + 0.62);
+        }
+      } catch (_err) {
+      }
+    }
+
+    playPitDrop() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.36);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      } catch (_err) {
+      }
+    }
+
+    playStageClear() {
+      if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+      try {
+        const now = this.ctx.currentTime;
+        const chord = [293.66, 369.99, 440.0, 554.37, 659.25];
+        for (let i = 0; i < chord.length; i++) {
+          const t = now + i * 0.055;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = i < 2 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(chord[i], t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.075 / (1 + i * 0.14), t + 0.045);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 1.42);
+        }
+      } catch (_err) {
+      }
+    }
+  }
+
+  const audio = new SoundEngine();
+
+  function m4Identity() {
+    const out = new Float32Array(16);
+    out[0] = 1; out[5] = 1; out[10] = 1; out[15] = 1;
+    return out;
+  }
+
+  function m4Multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4];
+      const b1 = b[c * 4 + 1];
+      const b2 = b[c * 4 + 2];
+      const b3 = b[c * 4 + 3];
+      out[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+      out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+      out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return out;
+  }
+
+  function m4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad * 0.5);
+    const nf = 1.0 / (near - far);
+    const out = new Float32Array(16);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = 2 * far * near * nf;
+    return out;
+  }
+
+  function m4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0];
+    let zy = eye[1] - target[1];
+    let zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    const out = new Float32Array(16);
+    out[0] = xx; out[4] = xy; out[8]  = xz; out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[1] = yx; out[5] = yy; out[9]  = yz; out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[2] = zx; out[6] = zy; out[10] = zz; out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[3] = 0;  out[7] = 0;  out[11] = 0;  out[15] = 1;
+    return out;
+  }
+
+  function m4Translate(x, y, z) {
+    const out = m4Identity();
+    out[12] = x; out[13] = y; out[14] = z;
+    return out;
+  }
+
+  function m4Scale(x, y, z) {
+    const out = m4Identity();
+    out[0] = x; out[5] = y; out[10] = z;
+    return out;
+  }
+
+  function m4RotateX(rad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const out = m4Identity();
+    out[5] = c; out[6] = s;
+    out[9] = -s; out[10] = c;
+    return out;
+  }
+
+  function m4RotateY(rad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const out = m4Identity();
+    out[0] = c; out[2] = -s;
+    out[8] = s; out[10] = c;
+    return out;
+  }
+
+  function m4RotateZ(rad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const out = m4Identity();
+    out[0] = c; out[1] = s;
+    out[4] = -s; out[5] = c;
+    return out;
+  }
+
+  function m4FromQuat(q) {
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const x2 = x + x, y2 = y + y, z2 = z + z;
+    const xx = x * x2, xy = x * y2, xz = x * z2;
+    const yy = y * y2, yz = y * z2, zz = z * z2;
+    const wx = w * x2, wy = w * y2, wz = w * z2;
+    const out = m4Identity();
+    out[0] = 1 - (yy + zz);
+    out[1] = xy + wz;
+    out[2] = xz - wy;
+    out[4] = xy - wz;
+    out[5] = 1 - (xx + zz);
+    out[6] = yz + wx;
+    out[8] = xz + wy;
+    out[9] = yz - wx;
+    out[10] = 1 - (xx + yy);
+    return out;
+  }
+
+  function m3FromM4Upper(m) {
+    return new Float32Array([
+      m[0], m[1], m[2],
+      m[4], m[5], m[6],
+      m[8], m[9], m[10]
+    ]);
+  }
+
+  function m4TransformPoint(m, p) {
+    return [
+      m[0] * p[0] + m[4] * p[1] + m[8]  * p[2] + m[12],
+      m[1] * p[0] + m[5] * p[1] + m[9]  * p[2] + m[13],
+      m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]
+    ];
+  }
+
+  function quatMul(a, b) {
+    return [
+      a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+    ];
+  }
+
+  function quatNorm(q) {
+    const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+  }
+
+  function quatFromAxisAngle(ax, ay, az, rad) {
+    const half = rad * 0.5;
+    const s = Math.sin(half);
+    return [ax * s, ay * s, az * s, Math.cos(half)];
+  }
+
+  function compileShader(type, source) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(sh) || "Shader compile error";
+      gl.deleteShader(sh);
+      throw new Error(info);
+    }
+    return sh;
+  }
+
+  function createProgram(vsSource, fsSource) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(prog) || "Program link error";
+      gl.deleteProgram(prog);
+      throw new Error(info);
+    }
+    return prog;
+  }
+
+  const BG_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+  vUv = p * 0.5 + 0.5;
+  gl_Position = vec4(p, 0.999, 1.0);
+}`;
+
+  const BG_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+void main() {
+  vec2 centered = (vUv - vec2(0.5, 0.56)) * vec2(1.0, 1.18);
+  float dist = length(centered);
+  vec3 studioCenter = vec3(0.098, 0.106, 0.122);
+  vec3 studioMid = vec3(0.067, 0.071, 0.079);
+  vec3 studioEdge = vec3(0.042, 0.044, 0.050);
+  vec3 col = mix(studioCenter, studioMid, smoothstep(0.0, 0.58, dist));
+  col = mix(col, studioEdge, smoothstep(0.45, 1.05, dist));
+  float grain = (hash21(gl_FragCoord.xy) - 0.5) / 255.0;
+  fragColor = vec4(col + grain, 1.0);
+}`;
+
+  const ARCH_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNorm;
+layout(location = 2) in vec3 aColor;
+layout(location = 3) in vec4 aMat;
+uniform mat4 uMVP;
+uniform mat4 uModel;
+uniform mat3 uNormalMat;
+out vec3 vLocalPos;
+out vec3 vWorldPos;
+out vec3 vWorldNorm;
+out vec3 vColor;
+out vec4 vMat;
+void main() {
+  vLocalPos = aPos;
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(uNormalMat * aNorm);
+  vColor = aColor;
+  vMat = aMat;
+  gl_Position = uMVP * vec4(aPos, 1.0);
+}`;
+
+  const ARCH_FS = `#version 300 es
+precision highp float;
+in vec3 vLocalPos;
+in vec3 vWorldPos;
+in vec3 vWorldNorm;
+in vec3 vColor;
+in vec4 vMat;
+uniform vec3 uCamPos;
+uniform vec3 uBallPos;
+uniform float uBallRadius;
+uniform float uBallShadowAlpha;
+uniform vec3 uGoalPos;
+uniform float uGoalGlow;
+uniform float uTime;
+uniform float uIsDynamic;
+out vec4 fragColor;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+vec3 sampleStudio(vec3 r) {
+  float h = clamp(r.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 env = mix(vec3(0.014, 0.016, 0.022), vec3(0.11, 0.125, 0.155), smoothstep(0.22, 0.88, h));
+  vec3 keyDir = normalize(vec3(0.38, 0.84, 0.38));
+  float keyBox = pow(max(dot(r, keyDir), 0.0), 16.0);
+  vec3 rimDir = normalize(vec3(-0.68, 0.52, -0.52));
+  float rimBox = pow(max(dot(r, rimDir), 0.0), 10.0);
+  env += vec3(1.15, 1.06, 0.92) * keyBox * 1.15;
+  env += vec3(0.42, 0.56, 0.78) * rimBox * 0.55;
+  return env;
+}
+
+vec3 acesTone(vec3 x) {
+  float a = 2.51;
+  float b = 0.03;
+  float c = 2.43;
+  float d = 0.59;
+  float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+  vec3 N = normalize(vWorldNorm);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 albedo = vColor;
+  float metallic = vMat.x;
+  float rough = clamp(vMat.y, 0.08, 0.96);
+  float ao = vMat.z;
+  float matType = vMat.w;
+
+  if (matType < 0.5) {
+    vec2 cellUv = fract(vLocalPos.xz + 0.5);
+    vec2 edgeDist = min(cellUv, 1.0 - cellUv);
+    float groove = smoothstep(0.014, 0.052, min(edgeDist.x, edgeDist.y));
+    float innerBevel = smoothstep(0.052, 0.095, min(edgeDist.x, edgeDist.y));
+    float micro = (hash21(floor(vLocalPos.xz * 56.0)) - 0.5) * 0.0055;
+    albedo = albedo * (0.42 + 0.58 * groove) + vec3(0.0065) * (1.0 - innerBevel) * groove + micro;
+    rough = clamp(rough + (1.0 - groove) * 0.25, 0.28, 0.96);
+    vec2 gGrad = vec2(
+      smoothstep(0.014, 0.068, cellUv.x) - smoothstep(0.014, 0.068, 1.0 - cellUv.x),
+      smoothstep(0.014, 0.068, cellUv.y) - smoothstep(0.014, 0.068, 1.0 - cellUv.y)
+    );
+    N = normalize(N + vec3(gGrad.x, 0.0, gGrad.y) * 0.11);
+  } else if (matType < 1.5) {
+    float grain = (hash21(floor((vLocalPos.xz + vLocalPos.y) * 48.0)) - 0.5) * 0.0045;
+    if (abs(N.y) > 0.75) {
+      vec2 wUv = fract(vLocalPos.xz + 0.5);
+      vec2 wEdge = min(wUv, 1.0 - wUv);
+      float wGroove = smoothstep(0.010, 0.036, min(wEdge.x, wEdge.y));
+      albedo = albedo * (0.68 + 0.32 * wGroove);
+    }
+    albedo += grain;
+  }
+
+  vec3 L1 = normalize(vec3(0.44, 0.86, 0.48));
+  vec3 L2 = normalize(vec3(-0.64, 0.42, -0.64));
+  vec3 H1 = normalize(L1 + V);
+  vec3 H2 = normalize(L2 + V);
+
+  float ndl1 = max(dot(N, L1), 0.0);
+  float ndl2 = max(dot(N, L2), 0.0);
+  float ndv = max(dot(N, V), 0.0);
+
+  float specPow = mix(150.0, 18.0, rough * rough);
+  float spec1 = pow(max(dot(N, H1), 0.0), specPow) * (0.25 + 1.25 * (1.0 - rough));
+  float spec2 = pow(max(dot(N, H2), 0.0), specPow * 0.55) * (0.12 + 0.48 * (1.0 - rough));
+
+  vec3 F0 = mix(vec3(0.045), albedo, metallic);
+  vec3 fresnel = F0 + (1.0 - F0) * pow(1.0 - ndv, 4.0);
+
+  vec3 hemi = mix(vec3(0.025, 0.030, 0.042), vec3(0.18, 0.20, 0.24), N.y * 0.5 + 0.5);
+  vec3 diffColor = albedo * (1.0 - metallic * 0.88);
+  vec3 col = diffColor * hemi * ao;
+  col += diffColor * vec3(1.16, 1.09, 0.98) * ndl1 * 1.15 * ao;
+  col += diffColor * vec3(0.45, 0.62, 0.88) * ndl2 * 0.42 * ao;
+
+  vec3 specTint = mix(vec3(0.95, 0.94, 0.92), albedo * 1.38, metallic);
+  col += specTint * spec1 * (metallic > 0.35 ? 0.95 : 0.26) * (0.45 + 0.55 * ao);
+  col += vec3(0.50, 0.66, 0.88) * spec2 * (metallic > 0.35 ? 0.45 : 0.16) * ao;
+
+  if (metallic > 0.35) {
+    vec3 R = reflect(-V, N);
+    col += sampleStudio(R) * fresnel * (1.0 - rough * 0.48) * (0.62 + 0.38 * ao);
+  } else {
+    float rim = pow(1.0 - ndv, 3.8) * max(N.y * 0.5 + 0.5, 0.0);
+    col += vec3(0.10, 0.13, 0.18) * rim * 0.24 * ao;
+  }
+
+  if (uIsDynamic < 0.5 && matType < 0.5 && vLocalPos.y > -0.06) {
+    float h = max(0.0, uBallPos.y - uBallRadius);
+    vec2 shadowCenter = uBallPos.xz - vec2(0.09, 0.11) * (uBallRadius + h * 0.65);
+    float d = length(vLocalPos.xz - shadowCenter);
+    float umbra = smoothstep(uBallRadius * 0.98 + h * 0.25, uBallRadius * 0.18, d) * 0.78;
+    float penumbra = smoothstep(uBallRadius * 2.05 + h * 0.55, uBallRadius * 0.15, d) * 0.38;
+    float hFade = exp(-h * 0.75) * smoothstep(-0.35, -0.02, uBallPos.y);
+    float shadowAmt = clamp((umbra + penumbra) * hFade * uBallShadowAlpha, 0.0, 0.88);
+    col *= (1.0 - shadowAmt);
+  }
+
+  vec3 goalDelta = vLocalPos - uGoalPos;
+  float goalDist = length(goalDelta);
+  if (matType > 2.5 && matType < 3.5) {
+    float pulse = 0.88 + 0.18 * sin(uTime * 3.4 - goalDist * 5.0);
+    col = albedo * (1.42 * pulse) + vec3(0.08, 0.82, 0.54) * pow(1.0 - ndv, 2.0) * 0.65;
+  } else if (uIsDynamic < 0.5) {
+    float bounce = exp(-goalDist * 1.45) * uGoalGlow * 0.24;
+    col += vec3(0.03, 0.55, 0.36) * bounce * (0.45 + 0.55 * ao);
+  }
+
+  col = acesTone(col * 1.18);
+  col = pow(col, vec3(1.0 / 2.2));
+  fragColor = vec4(col, 1.0);
+}`;
+
+  const SPHERE_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNorm;
+uniform mat4 uMVP;
+uniform mat4 uModel;
+uniform mat3 uNormalMat;
+out vec3 vObjPos;
+out vec3 vWorldPos;
+out vec3 vWorldNorm;
+void main() {
+  vObjPos = aPos;
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNorm = normalize(uNormalMat * aNorm);
+  gl_Position = uMVP * vec4(aPos, 1.0);
+}`;
+
+  const SPHERE_FS = `#version 300 es
+precision highp float;
+in vec3 vObjPos;
+in vec3 vWorldPos;
+in vec3 vWorldNorm;
+uniform vec3 uCamPos;
+uniform vec3 uGoalWorldPos;
+uniform float uGoalGlow;
+uniform float uAlpha;
+out vec4 fragColor;
+
+vec3 sampleStudioHDR(vec3 r) {
+  vec3 col = mix(vec3(0.015, 0.017, 0.024), vec3(0.065, 0.075, 0.095), smoothstep(-0.28, 0.28, r.y));
+  col = mix(col, vec3(0.19, 0.22, 0.27), smoothstep(0.28, 0.90, r.y));
+
+  float horizonGlow = exp(-pow((r.y - 0.04) * 9.5, 2.0));
+  col += vec3(0.44, 0.38, 0.28) * horizonGlow * 0.42;
+
+  float stripA = smoothstep(0.62, 0.82, r.y) * smoothstep(-0.1, 0.55, r.x + r.z * 0.65);
+  col += vec3(1.45, 1.38, 1.26) * stripA * 0.88;
+
+  vec3 keySpot = normalize(vec3(0.40, 0.80, 0.44));
+  float keyGlow = pow(max(dot(r, keySpot), 0.0), 42.0);
+  col += vec3(2.2, 2.05, 1.85) * keyGlow;
+
+  vec3 coolStrip = normalize(vec3(-0.74, 0.44, -0.50));
+  float sbB = pow(max(dot(r, coolStrip), 0.0), 10.0);
+  col += vec3(0.55, 0.74, 1.05) * sbB * 0.85;
+
+  vec3 warmRim = normalize(vec3(0.78, 0.20, -0.58));
+  float sbC = pow(max(dot(r, warmRim), 0.0), 14.0);
+  col += vec3(1.18, 0.86, 0.42) * sbC * 0.68;
+
+  float floorBounce = smoothstep(0.02, -0.36, r.y);
+  col = mix(col, vec3(0.022, 0.025, 0.032), floorBounce * 0.78);
+  return col;
+}
+
+vec3 acesTone(vec3 x) {
+  float a = 2.51;
+  float b = 0.03;
+  float c = 2.43;
+  float d = 0.59;
+  float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+  vec3 p = normalize(vObjPos);
+  vec3 N = normalize(vWorldNorm);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 R = reflect(-V, N);
+  float ndv = max(dot(N, V), 0.0);
+
+  float eqBand = 1.0 - smoothstep(0.135, 0.165, abs(p.y));
+  float eqGroove = smoothstep(0.135, 0.155, abs(p.y)) * (1.0 - smoothstep(0.165, 0.195, abs(p.y)));
+  float merLine = (1.0 - smoothstep(0.065, 0.090, abs(p.x))) * smoothstep(0.16, 0.22, abs(p.y));
+  float merGroove = smoothstep(0.065, 0.082, abs(p.x)) * (1.0 - smoothstep(0.090, 0.115, abs(p.x))) * smoothstep(0.16, 0.22, abs(p.y));
+  float polarCap = smoothstep(0.84, 0.88, abs(p.y));
+  float isBrass = clamp(eqBand + merLine * 0.95 + polarCap * 0.95, 0.0, 1.0);
+  float grooveDarken = clamp(eqGroove + merGroove * 0.85, 0.0, 1.0);
+
+  vec3 chromeTint = vec3(0.76, 0.80, 0.86);
+  vec3 brassTint = vec3(0.82, 0.54, 0.13);
+  vec3 baseMetal = mix(chromeTint, brassTint, isBrass);
+  baseMetal *= (1.0 - grooveDarken * 0.78);
+
+  float lathe = sin(p.y * 92.0) * 0.024 * (0.25 + 0.75 * isBrass);
+  vec3 envCol = sampleStudioHDR(R);
+  vec3 fresnel = baseMetal + (vec3(1.0) - baseMetal) * pow(1.0 - ndv, 4.2);
+
+  vec3 L1 = normalize(vec3(0.44, 0.86, 0.48));
+  vec3 H1 = normalize(L1 + V);
+  float keySpec = pow(max(dot(N, H1), 0.0), mix(210.0, 90.0, isBrass));
+  float keyDiff = max(dot(N, L1), 0.0);
+
+  vec3 col = envCol * fresnel * (1.12 + lathe);
+  col += baseMetal * keyDiff * 0.14;
+  col += mix(vec3(1.45, 1.40, 1.32), vec3(1.55, 1.12, 0.46), isBrass) * keySpec * 1.10;
+
+  float gDist = length(vWorldPos - uGoalWorldPos);
+  col += vec3(0.05, 0.78, 0.48) * exp(-gDist * 1.15) * uGoalGlow * 0.32;
+
+  col = acesTone(col * 1.16);
+  col = pow(col, vec3(1.0 / 2.2));
+  fragColor = vec4(col, uAlpha);
+}`;
+
+  const bgProg = createProgram(BG_VS, BG_FS);
+  const archProg = createProgram(ARCH_VS, ARCH_FS);
+  const sphereProg = createProgram(SPHERE_VS, SPHERE_FS);
+
+  const archLoc = {
+    uMVP: gl.getUniformLocation(archProg, "uMVP"),
+    uModel: gl.getUniformLocation(archProg, "uModel"),
+    uNormalMat: gl.getUniformLocation(archProg, "uNormalMat"),
+    uCamPos: gl.getUniformLocation(archProg, "uCamPos"),
+    uBallPos: gl.getUniformLocation(archProg, "uBallPos"),
+    uBallRadius: gl.getUniformLocation(archProg, "uBallRadius"),
+    uBallShadowAlpha: gl.getUniformLocation(archProg, "uBallShadowAlpha"),
+    uGoalPos: gl.getUniformLocation(archProg, "uGoalPos"),
+    uGoalGlow: gl.getUniformLocation(archProg, "uGoalGlow"),
+    uTime: gl.getUniformLocation(archProg, "uTime"),
+    uIsDynamic: gl.getUniformLocation(archProg, "uIsDynamic")
+  };
+
+  const sphereLoc = {
+    uMVP: gl.getUniformLocation(sphereProg, "uMVP"),
+    uModel: gl.getUniformLocation(sphereProg, "uModel"),
+    uNormalMat: gl.getUniformLocation(sphereProg, "uNormalMat"),
+    uCamPos: gl.getUniformLocation(sphereProg, "uCamPos"),
+    uGoalWorldPos: gl.getUniformLocation(sphereProg, "uGoalWorldPos"),
+    uGoalGlow: gl.getUniformLocation(sphereProg, "uGoalGlow"),
+    uAlpha: gl.getUniformLocation(sphereProg, "uAlpha")
+  };
+
+  const emptyVao = gl.createVertexArray();
+
+  class ArchMeshBuilder {
+    constructor() {
+      this.verts = [];
+    }
+
+    pushVert(px, py, pz, nx, ny, nz, col, metal, rough, ao, matType) {
+      this.verts.push(px, py, pz, nx, ny, nz, col[0], col[1], col[2], metal, rough, ao, matType);
+    }
+
+    pushQuad(p0, p1, p2, p3, n, col, metal, rough, aos, matType) {
+      const a0 = Array.isArray(aos) ? aos[0] : aos;
+      const a1 = Array.isArray(aos) ? aos[1] : aos;
+      const a2 = Array.isArray(aos) ? aos[2] : aos;
+      const a3 = Array.isArray(aos) ? aos[3] : aos;
+      this.pushVert(p0[0], p0[1], p0[2], n[0], n[1], n[2], col, metal, rough, a0, matType);
+      this.pushVert(p1[0], p1[1], p1[2], n[0], n[1], n[2], col, metal, rough, a1, matType);
+      this.pushVert(p2[0], p2[1], p2[2], n[0], n[1], n[2], col, metal, rough, a2, matType);
+      this.pushVert(p0[0], p0[1], p0[2], n[0], n[1], n[2], col, metal, rough, a0, matType);
+      this.pushVert(p2[0], p2[1], p2[2], n[0], n[1], n[2], col, metal, rough, a2, matType);
+      this.pushVert(p3[0], p3[1], p3[2], n[0], n[1], n[2], col, metal, rough, a3, matType);
+    }
+
+    pushTri(p0, p1, p2, col, metal, rough, ao, matType) {
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      this.pushVert(p0[0], p0[1], p0[2], nx, ny, nz, col, metal, rough, ao, matType);
+      this.pushVert(p1[0], p1[1], p1[2], nx, ny, nz, col, metal, rough, ao, matType);
+      this.pushVert(p2[0], p2[1], p2[2], nx, ny, nz, col, metal, rough, ao, matType);
+    }
+
+    pushBox(x0, y0, z0, x1, y1, z1, col, metal, rough, aoBot, aoTop, matType, faces) {
+      const f = faces || { top: true, bot: true, px: true, nx: true, pz: true, nz: true };
+      if (f.top) {
+        this.pushQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], col, metal, rough, aoTop, matType);
+      }
+      if (f.bot) {
+        this.pushQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], col, metal, rough, aoBot, matType);
+      }
+      if (f.pz) {
+        this.pushQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col, metal, rough, [aoBot, aoBot, aoTop, aoTop], matType);
+      }
+      if (f.nz) {
+        this.pushQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], col, metal, rough, [aoBot, aoBot, aoTop, aoTop], matType);
+      }
+      if (f.px) {
+        this.pushQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], col, metal, rough, [aoBot, aoBot, aoTop, aoTop], matType);
+      }
+      if (f.nx) {
+        this.pushQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], col, metal, rough, [aoBot, aoBot, aoTop, aoTop], matType);
+      }
+    }
+
+    pushOctaRing(cx, y0, y1, cz, rIn, rOut, segs, col, metal, rough, ao, matType) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const oi0 = [cx + c0 * rIn, y1, cz + s0 * rIn];
+        const oo0 = [cx + c0 * rOut, y1, cz + s0 * rOut];
+        const oo1 = [cx + c1 * rOut, y1, cz + s1 * rOut];
+        const oi1 = [cx + c1 * rIn, y1, cz + s1 * rIn];
+        this.pushQuad(oi0, oi1, oo1, oo0, [0, 1, 0], col, metal, rough, ao, matType);
+
+        const bi0 = [cx + c0 * rIn, y0, cz + s0 * rIn];
+        const bo0 = [cx + c0 * rOut, y0, cz + s0 * rOut];
+        const bo1 = [cx + c1 * rOut, y0, cz + s1 * rOut];
+        const bi1 = [cx + c1 * rIn, y0, cz + s1 * rIn];
+        const am = (a0 + a1) * 0.5;
+        const nOut = [Math.cos(am), 0, Math.sin(am)];
+        const nIn = [-nOut[0], 0, -nOut[2]];
+        this.pushQuad(bo0, oo0, oo1, bo1, nOut, col, metal, rough, ao, matType);
+        this.pushQuad(bi1, oi1, oi0, bi0, nIn, col, metal, rough, ao, matType);
+        this.pushQuad(bi0, bo0, bo1, bi1, [0, -1, 0], col, metal, rough, ao * 0.8, matType);
+      }
+    }
+
+    upload() {
+      const data = new Float32Array(this.verts);
+      const vao = gl.createVertexArray();
+      const vbo = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const stride = 13 * 4;
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 6 * 4);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 9 * 4);
+      gl.bindVertexArray(null);
+      return { vao, vbo, count: this.verts.length / 13 };
+    }
+  }
+
+  function createSphereMesh(latBands, lonBands) {
+    const positions = [];
+    const indices = [];
+    for (let lat = 0; lat <= latBands; lat++) {
+      const theta = (lat * Math.PI) / latBands;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      for (let lon = 0; lon <= lonBands; lon++) {
+        const phi = (lon * 2 * Math.PI) / lonBands;
+        const x = Math.cos(phi) * sinT;
+        const y = cosT;
+        const z = Math.sin(phi) * sinT;
+        positions.push(x, y, z, x, y, z);
+      }
+    }
+    for (let lat = 0; lat < latBands; lat++) {
+      for (let lon = 0; lon < lonBands; lon++) {
+        const first = lat * (lonBands + 1) + lon;
+        const second = first + lonBands + 1;
+        indices.push(first, second, first + 1);
+        indices.push(second, second + 1, first + 1);
+      }
+    }
+    const vao = gl.createVertexArray();
+    const vbo = gl.createBuffer();
+    const ebo = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 6 * 4, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 6 * 4, 3 * 4);
+    gl.bindVertexArray(null);
+    return { vao, vbo, ebo, count: indices.length };
+  }
+
+  function createGemMesh() {
+    const mb = new ArchMeshBuilder();
+    const gold = [0.76, 0.48, 0.095];
+    const goldBright = [0.88, 0.60, 0.14];
+    const top = [0, 0.31, 0];
+    const bot = [0, -0.31, 0];
+    const r = 0.22;
+    const bandH = 0.045;
+    const segs = 8;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const u0 = [Math.cos(a0) * r, bandH, Math.sin(a0) * r];
+      const u1 = [Math.cos(a1) * r, bandH, Math.sin(a1) * r];
+      const d0 = [Math.cos(a0) * r, -bandH, Math.sin(a0) * r];
+      const d1 = [Math.cos(a1) * r, -bandH, Math.sin(a1) * r];
+      const facetCol = i % 2 === 0 ? gold : goldBright;
+      mb.pushTri(top, u1, u0, facetCol, 0.94, 0.16, 1.0, 2.0);
+      mb.pushTri(bot, d0, d1, gold, 0.94, 0.19, 0.92, 2.0);
+      const am = (a0 + a1) * 0.5;
+      const n = [Math.cos(am), 0, Math.sin(am)];
+      mb.pushQuad(d0, u0, u1, d1, n, [0.58, 0.36, 0.07], 0.96, 0.15, 1.0, 2.0);
+    }
+    return mb.upload();
+  }
+
+  function createShardMesh() {
+    const mb = new ArchMeshBuilder();
+    const gold = [0.82, 0.54, 0.11];
+    const r = 0.065;
+    const h = 0.11;
+    const pts = [[r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]];
+    for (let i = 0; i < 4; i++) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 1) % 4];
+      mb.pushTri([0, h, 0], p1, p0, gold, 0.92, 0.18, 1.0, 2.0);
+      mb.pushTri([0, -h, 0], p0, p1, gold, 0.92, 0.22, 0.9, 2.0);
+    }
+    return mb.upload();
+  }
+
+  function createVortexRingMesh(rIn, rOut, thickness, segs) {
+    const mb = new ArchMeshBuilder();
+    const emerald = [0.022, 0.58, 0.28];
+    mb.pushOctaRing(0, -thickness * 0.5, thickness * 0.5, 0, rIn, rOut, segs, emerald, 0.2, 0.2, 1.0, 3.0);
+    return mb.upload();
+  }
+
+  function createPistonMesh() {
+    const mb = new ArchMeshBuilder();
+    const basalt = [0.026, 0.030, 0.037];
+    const amber = [0.64, 0.175, 0.052];
+    const brass = [0.58, 0.36, 0.075];
+    mb.pushBox(-0.47, 0.02, -0.47, 0.47, 0.44, 0.47, basalt, 0.15, 0.62, 0.78, 1.0, 1.0);
+    mb.pushBox(-0.50, 0.08, -0.42, -0.46, 0.38, 0.42, amber, 0.25, 0.36, 0.88, 1.0, 4.0);
+    mb.pushBox(0.46, 0.08, -0.42, 0.50, 0.38, 0.42, amber, 0.25, 0.36, 0.88, 1.0, 4.0);
+    mb.pushBox(-0.42, 0.08, -0.50, 0.42, 0.38, -0.46, amber, 0.25, 0.36, 0.88, 1.0, 4.0);
+    mb.pushBox(-0.42, 0.08, 0.46, 0.42, 0.38, 0.50, amber, 0.25, 0.36, 0.88, 1.0, 4.0);
+    mb.pushBox(-0.36, 0.44, -0.36, 0.36, 0.485, 0.36, brass, 0.90, 0.24, 0.95, 1.0, 2.0);
+    return mb.upload();
+  }
+
+  const sphereMesh = createSphereMesh(24, 36);
+  const gemMesh = createGemMesh();
+  const shardMesh = createShardMesh();
+  const pistonMesh = createPistonMesh();
+  const vortexOuterRing = createVortexRingMesh(0.30, 0.38, 0.042, 8);
+  const vortexInnerRing = createVortexRingMesh(0.16, 0.23, 0.036, 8);
+  const vortexHaloRing = createVortexRingMesh(0.28, 0.32, 0.016, 16);
+
+  function parseLevel(def) {
+    const rows = def.grid.length;
+    const cols = def.grid[0].length;
+    const offsetX = (cols - 1) * 0.5;
+    const offsetZ = (rows - 1) * 0.5;
+    const cells = [];
+    const walls = [];
+    const floors = [];
+    const gems = [];
+    let start = { x: 0, z: 0 };
+    let goal = { x: 0, z: 0 };
+
+    for (let r = 0; r < rows; r++) {
+      const rowArr = [];
+      for (let c = 0; c < cols; c++) {
+        const ch = def.grid[r][c];
+        const wx = c - offsetX;
+        const wz = r - offsetZ;
+        rowArr.push(ch);
+        if (ch === "#") {
+          walls.push({ minX: wx - 0.5, maxX: wx + 0.5, minZ: wz - 0.5, maxZ: wz + 0.5, gx: c, gz: r });
+        } else if (ch !== ".") {
+          floors.push({ minX: wx - 0.5, maxX: wx + 0.5, minZ: wz - 0.5, maxZ: wz + 0.5, cx: wx, cz: wz, gx: c, gz: r });
+          if (ch === "S") start = { x: wx, z: wz };
+          if (ch === "G") goal = { x: wx, z: wz };
+          if (ch === "1" || ch === "2" || ch === "3") {
+            gems.push({ id: Number(ch), x: wx, z: wz, collected: false, collectAnim: 0 });
+          }
+        }
+      }
+      cells.push(rowArr);
+    }
+
+    gems.sort((a, b) => a.id - b.id);
+
+    const pistons = (def.pistons || []).map((p) => ({
+      baseX: p.cx - offsetX,
+      baseZ: p.cz - offsetZ,
+      x: p.cx - offsetX,
+      z: p.cz - offsetZ,
+      vx: 0,
+      vz: 0,
+      w: p.w,
+      d: p.d,
+      axis: p.axis,
+      amp: p.amp,
+      speed: p.speed,
+      phase: p.phase
+    }));
+
+    const attractPath = (def.attractPath || []).map(([c, r]) => [c - offsetX, r - offsetZ]);
+
+    return {
+      def,
+      rows,
+      cols,
+      offsetX,
+      offsetZ,
+      cells,
+      walls,
+      floors,
+      gems,
+      pistons,
+      start,
+      goal,
+      attractPath,
+      mesh: buildBoardMesh(cells, rows, cols, offsetX, offsetZ, start, goal, pistons)
+    };
+  }
+
+  function cellAt(cells, rows, cols, c, r) {
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return ".";
+    return cells[r][c];
+  }
+
+  function isSolidBlock(ch) {
+    return ch === "#";
+  }
+
+  function isOccupied(ch) {
+    return ch !== ".";
+  }
+
+  function buildBoardMesh(cells, rows, cols, offsetX, offsetZ, start, goal, pistons) {
+    const mb = new ArchMeshBuilder();
+    const basaltA = [0.025, 0.029, 0.036];
+    const basaltB = [0.020, 0.023, 0.029];
+    const basaltWall = [0.034, 0.039, 0.048];
+    const basaltCap = [0.044, 0.050, 0.062];
+    const basaltKick = [0.014, 0.016, 0.021];
+    const plinthCol = [0.012, 0.014, 0.018];
+    const plinthLow = [0.008, 0.009, 0.012];
+    const brass = [0.60, 0.375, 0.082];
+    const brassDark = [0.36, 0.22, 0.045];
+    const grooveDark = [0.005, 0.006, 0.008];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = cells[r][c];
+        if (ch === ".") continue;
+
+        const cx = c - offsetX;
+        const cz = r - offsetZ;
+        const x0 = cx - 0.5;
+        const x1 = cx + 0.5;
+        const z0 = cz - 0.5;
+        const z1 = cz + 0.5;
+
+        const nPx = isOccupied(cellAt(cells, rows, cols, c + 1, r));
+        const nNx = isOccupied(cellAt(cells, rows, cols, c - 1, r));
+        const nPz = isOccupied(cellAt(cells, rows, cols, c, r + 1));
+        const nNz = isOccupied(cellAt(cells, rows, cols, c, r - 1));
+
+        const slabFaces = {
+          top: false,
+          bot: false,
+          px: !nPx,
+          nx: !nNx,
+          pz: !nPz,
+          nz: !nNz
+        };
+
+        if (!nPx || !nNx || !nPz || !nNz) {
+          mb.pushBox(x0, -FLOOR_THICK, z0, x1, 0.0, z1, basaltKick, 0.08, 0.72, 0.72, 0.94, 1.0, slabFaces);
+        }
+
+        const pInPx = nPx ? 0.0 : 0.08;
+        const pInNx = nNx ? 0.0 : 0.08;
+        const pInPz = nPz ? 0.0 : 0.08;
+        const pInNz = nNz ? 0.0 : 0.08;
+        const plinthFaces = {
+          top: false,
+          bot: false,
+          px: !nPx,
+          nx: !nNx,
+          pz: !nPz,
+          nz: !nNz
+        };
+        if (!nPx || !nNx || !nPz || !nNz) {
+          mb.pushBox(
+            x0 + pInNx, -PLINTH_DEPTH, z0 + pInNz,
+            x1 - pInPx, -FLOOR_THICK, z1 - pInPz,
+            plinthCol, 0.05, 0.85, 0.45, 0.75, 1.0, plinthFaces
+          );
+          const cInPx = nPx ? 0.0 : 0.16;
+          const cInNx = nNx ? 0.0 : 0.16;
+          const cInPz = nPz ? 0.0 : 0.16;
+          const cInNz = nNz ? 0.0 : 0.16;
+          mb.pushBox(
+            x0 + cInNx, -PLINTH_CAP, z0 + cInNz,
+            x1 - cInPx, -PLINTH_DEPTH, z1 - cInPz,
+            plinthLow, 0.05, 0.90, 0.32, 0.52, 1.0, {
+              top: false, bot: true, px: !nPx, nx: !nNx, pz: !nPz, nz: !nNz
+            }
+          );
+        }
+
+        if (ch === "#") {
+          const wPx = isSolidBlock(cellAt(cells, rows, cols, c + 1, r));
+          const wNx = isSolidBlock(cellAt(cells, rows, cols, c - 1, r));
+          const wPz = isSolidBlock(cellAt(cells, rows, cols, c, r + 1));
+          const wNz = isSolidBlock(cellAt(cells, rows, cols, c, r - 1));
+          const sideFaces = { top: false, bot: false, px: !wPx, nx: !wNx, pz: !wPz, nz: !wNz };
+
+          mb.pushBox(x0, 0.0, z0, x1, 0.085, z1, basaltKick, 0.10, 0.78, 0.62, 0.80, 1.0, sideFaces);
+          mb.pushBox(x0, 0.085, z0, x1, WALL_H - 0.065, z1, basaltWall, 0.10, 0.65, 0.76, 0.98, 1.0, sideFaces);
+
+          const inPx = wPx ? 0.0 : 0.025;
+          const inNx = wNx ? 0.0 : 0.025;
+          const inPz = wPz ? 0.0 : 0.025;
+          const inNz = wNz ? 0.0 : 0.025;
+          mb.pushBox(
+            x0 + inNx, WALL_H - 0.065, z0 + inNz,
+            x1 - inPx, WALL_H - 0.032, z1 - inPz,
+            brass, 0.92, 0.24, 0.90, 1.0, 2.0,
+            { top: true, bot: false, px: !wPx, nx: !wNx, pz: !wPz, nz: !wNz }
+          );
+
+          const cPx = wPx ? 0.0 : 0.055;
+          const cNx = wNx ? 0.0 : 0.055;
+          const cPz = wPz ? 0.0 : 0.055;
+          const cNz = wNz ? 0.0 : 0.055;
+          mb.pushBox(
+            x0 + cNx, WALL_H - 0.032, z0 + cNz,
+            x1 - cPx, WALL_H, z1 - cPz,
+            basaltCap, 0.12, 0.56, 0.92, 1.0, 1.0,
+            { top: true, bot: false, px: !wPx, nx: !wNx, pz: !wPz, nz: !wNz }
+          );
+        } else {
+          const tileCol = (c + r) % 2 === 0 ? basaltA : basaltB;
+          const cornerAO = (dc, dr) => {
+            const o1 = isSolidBlock(cellAt(cells, rows, cols, c + dc, r)) ? 1 : 0;
+            const o2 = isSolidBlock(cellAt(cells, rows, cols, c, r + dr)) ? 1 : 0;
+            const dg = isSolidBlock(cellAt(cells, rows, cols, c + dc, r + dr)) ? 1 : 0;
+            if (o1 && o2) return 0.56;
+            if (o1 || o2) return 0.72;
+            if (dg) return 0.84;
+            return 1.0;
+          };
+          const ao0 = cornerAO(-1, 1);
+          const ao1 = cornerAO(1, 1);
+          const ao2 = cornerAO(1, -1);
+          const ao3 = cornerAO(-1, -1);
+
+          mb.pushQuad(
+            [x0, 0.0, z1], [x1, 0.0, z1], [x1, 0.0, z0], [x0, 0.0, z0],
+            [0, 1, 0], tileCol, 0.08, 0.64, [ao0, ao1, ao2, ao3], 0.0
+          );
+
+          const trimW = 0.055;
+          const trimH = 0.022;
+          if (!nPx) {
+            mb.pushBox(x1 - trimW, -0.012, z0, x1 + 0.012, trimH, z1, brass, 0.92, 0.22, 0.90, 1.0, 2.0);
+          }
+          if (!nNx) {
+            mb.pushBox(x0 - 0.012, -0.012, z0, x0 + trimW, trimH, z1, brass, 0.92, 0.22, 0.90, 1.0, 2.0);
+          }
+          if (!nPz) {
+            mb.pushBox(x0, -0.012, z1 - trimW, x1, trimH, z1 + 0.012, brass, 0.92, 0.22, 0.90, 1.0, 2.0);
+          }
+          if (!nNz) {
+            mb.pushBox(x0, -0.012, z0 - 0.012, x1, trimH, z0 + trimW, brass, 0.92, 0.22, 0.90, 1.0, 2.0);
+          }
+
+          if (ch === "1" || ch === "2" || ch === "3") {
+            mb.pushOctaRing(cx, 0.002, 0.014, cz, 0.14, 0.19, 8, brassDark, 0.88, 0.28, 0.95, 2.0);
+          }
+        }
+      }
+    }
+
+    mb.pushOctaRing(start.x, 0.002, 0.018, start.z, 0.24, 0.31, 12, brass, 0.90, 0.24, 1.0, 2.0);
+    mb.pushOctaRing(goal.x, 0.002, 0.028, goal.z, 0.34, 0.43, 12, brass, 0.92, 0.22, 1.0, 2.0);
+    mb.pushOctaRing(goal.x, 0.001, 0.010, goal.z, 0.01, 0.34, 12, grooveDark, 0.05, 0.95, 0.4, 1.0);
+
+    for (let i = 0; i < pistons.length; i++) {
+      const p = pistons[i];
+      if (p.axis === "x") {
+        const minX = p.baseX - p.amp - p.w * 0.36;
+        const maxX = p.baseX + p.amp + p.w * 0.36;
+        mb.pushBox(minX, 0.001, p.baseZ - 0.09, maxX, 0.010, p.baseZ + 0.09, grooveDark, 0.05, 0.90, 0.7, 0.85, 1.0);
+        mb.pushBox(minX, 0.004, p.baseZ - 0.125, maxX, 0.016, p.baseZ - 0.095, brassDark, 0.88, 0.28, 0.9, 1.0, 2.0);
+        mb.pushBox(minX, 0.004, p.baseZ + 0.095, maxX, 0.016, p.baseZ + 0.125, brassDark, 0.88, 0.28, 0.9, 1.0, 2.0);
+      } else {
+        const minZ = p.baseZ - p.amp - p.d * 0.36;
+        const maxZ = p.baseZ + p.amp + p.d * 0.36;
+        mb.pushBox(p.baseX - 0.09, 0.001, minZ, p.baseX + 0.09, 0.010, maxZ, grooveDark, 0.05, 0.90, 0.7, 0.85, 1.0);
+        mb.pushBox(p.baseX - 0.125, 0.004, minZ, p.baseX - 0.095, 0.016, maxZ, brassDark, 0.88, 0.28, 0.9, 1.0, 2.0);
+        mb.pushBox(p.baseX + 0.095, 0.004, minZ, p.baseX + 0.125, 0.016, maxZ, brassDark, 0.88, 0.28, 0.9, 1.0, 2.0);
+      }
+    }
+
+    return mb.upload();
+  }
+
+  const parsedLevels = LEVELS.map(parseLevel);
+
+  const state = {
+    mode: "attract",
+    levelIndex: 0,
+    records: loadRecords(),
+    elapsed: 0,
+    stageTime: 0,
+    simTime: 0,
+    tiltX: 0.05,
+    tiltZ: -0.055,
+    targetTiltX: 0.05,
+    targetTiltZ: -0.055,
+    keys: { up: false, down: false, left: false, right: false },
+    pointerDragging: false,
+    pointerStartX: 0,
+    pointerStartY: 0,
+    pointerTiltX: 0,
+    pointerTiltZ: 0,
+    hoverTiltX: 0,
+    hoverTiltZ: 0,
+    inputSource: "none",
+    attractIdx: 1,
+    attractResetTimer: 0,
+    ball: {
+      x: 0,
+      y: BALL_R,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      quat: [0, 0, 0, 1],
+      falling: false,
+      fallTimer: 0,
+      enteringGoal: false,
+      goalTimer: 0,
+      alpha: 1,
+      spawnDrop: 0
+    },
+    particles: [],
+    goalPulse: 1.0,
+    camX: 0,
+    camZOffset: 0
+  };
+
+  function currentLevel() {
+    return parsedLevels[state.levelIndex];
+  }
+
+  function resetBallToStart(lvl, dropIn) {
+    state.ball.x = lvl.start.x;
+    state.ball.y = dropIn ? BALL_R + 0.55 : BALL_R;
+    state.ball.z = lvl.start.z;
+    state.ball.vx = 0;
+    state.ball.vy = 0;
+    state.ball.vz = 0;
+    state.ball.quat = quatNorm(quatFromAxisAngle(0.45, 0.15, 0.88, 1.18));
+    state.ball.falling = false;
+    state.ball.fallTimer = 0;
+    state.ball.enteringGoal = false;
+    state.ball.goalTimer = 0;
+    state.ball.alpha = 1;
+    state.ball.spawnDrop = dropIn ? 1 : 0;
+  }
+
+  function loadStage(index, modeAfter) {
+    state.levelIndex = (index + parsedLevels.length) % parsedLevels.length;
+    const lvl = currentLevel();
+    for (let i = 0; i < lvl.gems.length; i++) {
+      lvl.gems[i].collected = false;
+      lvl.gems[i].collectAnim = 0;
+    }
+    state.particles = [];
+    state.stageTime = 0;
+    state.simTime = 0;
+    state.goalPulse = 1.0;
+    state.attractIdx = 1;
+    state.attractResetTimer = 0;
+
+    if (modeAfter) {
+      state.mode = modeAfter;
+    }
+
+    if (state.mode === "attract") {
+      resetBallToStart(lvl, false);
+      state.ball.x = lvl.start.x;
+      state.ball.z = lvl.start.z - 0.9;
+      state.ball.vz = -1.6;
+      state.tiltX = -0.065;
+      state.tiltZ = 0.048;
+      state.targetTiltX = -0.065;
+      state.targetTiltZ = 0.048;
+    } else {
+      resetBallToStart(lvl, true);
+      state.tiltX = 0;
+      state.tiltZ = 0;
+      state.targetTiltX = 0;
+      state.targetTiltZ = 0;
+      state.pointerTiltX = 0;
+      state.pointerTiltZ = 0;
+      state.hoverTiltX = 0;
+      state.hoverTiltZ = 0;
+    }
+
+    updateHud();
+    renderLevelStrip();
+  }
+
+  function startPlaying(fromGesture) {
+    if (fromGesture) audio.unlock();
+    if (state.mode !== "playing") {
+      loadStage(state.levelIndex, "playing");
+    }
+  }
+
+  function spawnGemBurst(x, z, count, emerald) {
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.45;
+      const spd = 1.4 + Math.random() * 2.2;
+      state.particles.push({
+        x,
+        y: 0.34,
+        z,
+        vx: Math.cos(ang) * spd,
+        vy: 1.9 + Math.random() * 2.1,
+        vz: Math.sin(ang) * spd,
+        rot: Math.random() * Math.PI * 2,
+        rotSpd: (Math.random() - 0.5) * 9,
+        life: 0.65 + Math.random() * 0.3,
+        maxLife: 0.95,
+        emerald: !!emerald
+      });
+    }
+  }
+
+  function renderLevelStrip() {
+    levelStripEl.innerHTML = "";
+    for (let i = 0; i < parsedLevels.length; i++) {
+      const def = parsedLevels[i].def;
+      const rec = state.records[def.id];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-pill" + (i === state.levelIndex ? " current" : "") + (rec && rec.bestTime ? " cleared" : "");
+      btn.title = "Stage " + def.roman + " · " + def.name;
+      btn.setAttribute("aria-label", "Stage " + def.roman + " " + def.name);
+      btn.innerHTML = "<span>" + def.roman + "</span><span class=\"clear-dot\"></span>";
+      btn.addEventListener("click", () => {
+        audio.unlock();
+        loadStage(i, state.mode === "attract" ? "playing" : "playing");
+      });
+      levelStripEl.appendChild(btn);
+    }
+  }
+
+  function updateHud() {
+    const lvl = currentLevel();
+    const collected = lvl.gems.reduce((acc, g) => acc + (g.collected ? 1 : 0), 0);
+    stageNameEl.textContent = "STAGE " + lvl.def.roman + " · " + lvl.def.name.toUpperCase();
+    gemCountEl.textContent = collected + "/" + lvl.gems.length;
+    timeValueEl.textContent = formatTime(state.stageTime);
+
+    startPillEl.classList.toggle("hidden", state.mode !== "attract");
+    clearCardEl.classList.toggle("hidden", state.mode !== "cleared");
+    tiltGaugeEl.classList.toggle("hidden", state.mode !== "playing");
+
+    const rec = state.records[lvl.def.id];
+    const showBest = state.mode === "playing" && rec && typeof rec.bestTime === "number";
+    bestFooterEl.classList.toggle("hidden", !showBest);
+    if (showBest) {
+      bestTimeLabelEl.textContent = formatTime(rec.bestTime);
+    }
+
+    btnAudio.classList.toggle("active", audio.enabled);
+    iconAudioOn.style.display = audio.enabled ? "block" : "none";
+    iconAudioOff.style.display = audio.enabled ? "none" : "block";
+  }
+
+  function onStageCleared() {
+    const lvl = currentLevel();
+    state.mode = "cleared";
+    audio.updateRoll(0);
+    audio.playStageClear();
+
+    const collected = lvl.gems.reduce((acc, g) => acc + (g.collected ? 1 : 0), 0);
+    const prev = state.records[lvl.def.id];
+    const isNewBest = !prev || typeof prev.bestTime !== "number" || state.stageTime < prev.bestTime;
+    const bestTime = isNewBest ? state.stageTime : prev.bestTime;
+    const bestGems = Math.max(collected, prev && prev.bestGems ? prev.bestGems : 0);
+
+    state.records[lvl.def.id] = { bestTime, bestGems };
+    saveRecords(state.records);
+
+    clearStageTitleEl.textContent = "Stage " + lvl.def.roman + " · " + lvl.def.name;
+    clearTimeEl.textContent = formatTime(state.stageTime);
+    clearBestEl.textContent = formatTime(bestTime);
+    clearGemsEl.textContent = collected + "/" + lvl.gems.length;
+    clearBestTagEl.classList.toggle("hidden", !isNewBest);
+    btnNext.textContent = state.levelIndex < parsedLevels.length - 1 ? "Next Stage" : "Replay Citadel";
+
+    updateHud();
+    renderLevelStrip();
+  }
+
+  function floorSupportDistance(lvl, x, z) {
+    let minSq = Infinity;
+    for (let i = 0; i < lvl.floors.length; i++) {
+      const f = lvl.floors[i];
+      const cx = Math.max(f.minX, Math.min(x, f.maxX));
+      const cz = Math.max(f.minZ, Math.min(z, f.maxZ));
+      const dx = x - cx;
+      const dz = z - cz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minSq) {
+        minSq = dSq;
+        if (dSq === 0) return { dist: 0, dx: 0, dz: 0 };
+      }
+    }
+    let bestDx = 0;
+    let bestDz = 0;
+    let bestSq = Infinity;
+    for (let i = 0; i < lvl.floors.length; i++) {
+      const f = lvl.floors[i];
+      const cx = Math.max(f.minX, Math.min(x, f.maxX));
+      const cz = Math.max(f.minZ, Math.min(z, f.maxZ));
+      const dx = x - cx;
+      const dz = z - cz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestSq) {
+        bestSq = dSq;
+        bestDx = dx;
+        bestDz = dz;
+      }
+    }
+    return { dist: Math.sqrt(bestSq), dx: bestDx, dz: bestDz };
+  }
+
+  function collideCircleAABB(ball, minX, maxX, minZ, maxZ, pvx, pvz, restitution, metallicSound) {
+    const cx = Math.max(minX, Math.min(ball.x, maxX));
+    const cz = Math.max(minZ, Math.min(ball.z, maxZ));
+    const dx = ball.x - cx;
+    const dz = ball.z - cz;
+    const distSq = dx * dx + dz * dz;
+    if (distSq >= BALL_R * BALL_R) return false;
+
+    let nx = 0;
+    let nz = 0;
+    let pen = 0;
+
+    if (distSq > 1e-8) {
+      const dist = Math.sqrt(distSq);
+      nx = dx / dist;
+      nz = dz / dist;
+      pen = BALL_R - dist;
+    } else {
+      const penL = Math.abs(ball.x - minX);
+      const penR = Math.abs(maxX - ball.x);
+      const penT = Math.abs(ball.z - minZ);
+      const penB = Math.abs(maxZ - ball.z);
+      const m = Math.min(penL, penR, penT, penB);
+      if (m === penL) { nx = -1; pen = penL + BALL_R; }
+      else if (m === penR) { nx = 1; pen = penR + BALL_R; }
+      else if (m === penT) { nz = -1; pen = penT + BALL_R; }
+      else { nz = 1; pen = penB + BALL_R; }
+    }
+
+    ball.x += nx * pen;
+    ball.z += nz * pen;
+
+    const rvx = ball.vx - pvx;
+    const rvz = ball.vz - pvz;
+    const vn = rvx * nx + rvz * nz;
+    if (vn < 0) {
+      const imp = -(1 + restitution) * vn;
+      ball.vx += nx * imp;
+      ball.vz += nz * imp;
+      if (state.mode === "playing" && Math.abs(vn) > 0.75) {
+        audio.playWallThud(Math.min(1, Math.abs(vn) / 5.2), metallicSound);
+      }
+    }
+    return true;
+  }
+
+  function stepAttractSteering(lvl) {
+    const path = lvl.attractPath;
+    if (!path || path.length === 0) return;
+    const ball = state.ball;
+    if (ball.enteringGoal) {
+      state.targetTiltX = 0;
+      state.targetTiltZ = 0;
+      return;
+    }
+    const target = path[Math.min(state.attractIdx, path.length - 1)];
+    const dx = target[0] - ball.x;
+    const dz = target[1] - ball.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.34 && state.attractIdx < path.length - 1) {
+      state.attractIdx++;
+    }
+    const desiredSpeed = Math.min(2.65, 1.15 + dist * 1.45);
+    const invD = dist > 0.001 ? 1 / dist : 0;
+    const dvx = dx * invD * desiredSpeed - ball.vx;
+    const dvz = dz * invD * desiredSpeed - ball.vz;
+
+    const maxDemoTilt = 0.145;
+    state.targetTiltZ = Math.max(-maxDemoTilt, Math.min(maxDemoTilt, dvx * 0.095));
+    state.targetTiltX = Math.max(-maxDemoTilt, Math.min(maxDemoTilt, dvz * 0.095));
+  }
+
+  function stepInputTarget() {
+    if (state.mode === "attract") {
+      stepAttractSteering(currentLevel());
+      return;
+    }
+    if (state.mode !== "playing") {
+      state.targetTiltX = 0;
+      state.targetTiltZ = 0;
+      return;
+    }
+
+    const kbX = (state.keys.down ? 1 : 0) - (state.keys.up ? 1 : 0);
+    const kbZ = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+
+    if (kbX !== 0 || kbZ !== 0) {
+      state.inputSource = "keyboard";
+      const len = Math.hypot(kbX, kbZ) || 1;
+      state.targetTiltX = (kbX / len) * MAX_TILT;
+      state.targetTiltZ = (kbZ / len) * MAX_TILT;
+    } else if (state.pointerDragging) {
+      state.inputSource = "drag";
+      state.targetTiltX = state.pointerTiltX;
+      state.targetTiltZ = state.pointerTiltZ;
+    } else if (state.inputSource === "hover") {
+      state.targetTiltX = state.hoverTiltX;
+      state.targetTiltZ = state.hoverTiltZ;
+    } else {
+      state.targetTiltX = 0;
+      state.targetTiltZ = 0;
+    }
+  }
+
+  function stepPhysics(dt) {
+    const lvl = currentLevel();
+    const ball = state.ball;
+    state.simTime += dt;
+
+    if (state.mode === "playing" && !ball.enteringGoal) {
+      state.stageTime += dt;
+    }
+
+    stepInputTarget();
+    const tiltLerp = 1 - Math.exp(-11.5 * dt);
+    state.tiltX += (state.targetTiltX - state.tiltX) * tiltLerp;
+    state.tiltZ += (state.targetTiltZ - state.tiltZ) * tiltLerp;
+
+    for (let i = 0; i < lvl.pistons.length; i++) {
+      const p = lvl.pistons[i];
+      const ang = state.simTime * p.speed + p.phase;
+      const offset = Math.sin(ang) * p.amp;
+      const vel = Math.cos(ang) * p.amp * p.speed;
+      if (p.axis === "x") {
+        p.x = p.baseX + offset;
+        p.z = p.baseZ;
+        p.vx = vel;
+        p.vz = 0;
+      } else {
+        p.x = p.baseX;
+        p.z = p.baseZ + offset;
+        p.vx = 0;
+        p.vz = vel;
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      pt.vy -= 9.5 * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z += pt.vz * dt;
+      pt.rot += pt.rotSpd * dt;
+    }
+
+    if (ball.spawnDrop > 0) {
+      ball.vy -= 22.0 * dt;
+      ball.y += ball.vy * dt;
+      if (ball.y <= BALL_R) {
+        ball.y = BALL_R;
+        if (Math.abs(ball.vy) > 1.2) {
+          if (state.mode === "playing") audio.playWallThud(0.28, false);
+          ball.vy = -ball.vy * 0.25;
+        } else {
+          ball.vy = 0;
+          ball.spawnDrop = 0;
+        }
+      }
+    }
+
+    if (ball.enteringGoal) {
+      ball.goalTimer += dt;
+      const gx = lvl.goal.x;
+      const gz = lvl.goal.z;
+      const dx = gx - ball.x;
+      const dz = gz - ball.z;
+      ball.x += (dx * 6.5 - dz * 3.8) * dt;
+      ball.z += (dz * 6.5 + dx * 3.8) * dt;
+      ball.y = Math.max(-0.55, BALL_R - ball.goalTimer * 1.15);
+      ball.alpha = Math.max(0, 1 - ball.goalTimer * 1.4);
+      const spinQ = quatFromAxisAngle(0, 1, 0, dt * 8.0);
+      ball.quat = quatNorm(quatMul(spinQ, ball.quat));
+      state.goalPulse = 1.0 + Math.sin(ball.goalTimer * 12.0) * 0.65;
+
+      if (state.mode === "attract") {
+        if (ball.goalTimer > 1.05) {
+          loadStage(0, "attract");
+        }
+      } else if (state.mode === "playing" && ball.goalTimer > 0.68) {
+        onStageCleared();
+      }
+      return;
+    }
+
+    if (ball.falling) {
+      ball.fallTimer += dt;
+      ball.vy -= 26.5 * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.z += ball.vz * dt;
+      ball.alpha = Math.max(0, 1 - Math.max(0, -ball.y - 2.6) * 0.45);
+      const spd = Math.hypot(ball.vx, ball.vz);
+      if (spd > 0.01) {
+        const dq = quatFromAxisAngle(ball.vz / spd, 0, -ball.vx / spd, (spd * dt) / BALL_R);
+        ball.quat = quatNorm(quatMul(dq, ball.quat));
+      }
+      if (ball.fallTimer > 0.92) {
+        if (state.mode === "attract") {
+          loadStage(0, "attract");
+        } else {
+          resetBallToStart(lvl, true);
+        }
+      }
+      return;
+    }
+
+    const ax = Math.sin(state.tiltZ) * GRAVITY;
+    const az = Math.sin(state.tiltX) * GRAVITY;
+
+    ball.vx += ax * dt;
+    ball.vz += az * dt;
+
+    const drag = Math.exp(-0.92 * dt);
+    ball.vx *= drag;
+    ball.vz *= drag;
+
+    const gdx = lvl.goal.x - ball.x;
+    const gdz = lvl.goal.z - ball.z;
+    const gDist = Math.hypot(gdx, gdz);
+    if (gDist < 0.78 && gDist > 0.001) {
+      const pull = (1 - gDist / 0.78) * 14.5;
+      ball.vx += (gdx / gDist) * pull * dt;
+      ball.vz += (gdz / gDist) * pull * dt;
+      ball.vx *= Math.exp(-1.5 * dt);
+      ball.vz *= Math.exp(-1.5 * dt);
+    }
+
+    const spd = Math.hypot(ball.vx, ball.vz);
+    if (spd > MAX_SPEED) {
+      const s = MAX_SPEED / spd;
+      ball.vx *= s;
+      ball.vz *= s;
+    }
+
+    const prevX = ball.x;
+    const prevZ = ball.z;
+    ball.x += ball.vx * dt;
+    ball.z += ball.vz * dt;
+
+    for (let i = 0; i < lvl.pistons.length; i++) {
+      const p = lvl.pistons[i];
+      collideCircleAABB(
+        ball,
+        p.x - p.w * 0.5, p.x + p.w * 0.5,
+        p.z - p.d * 0.5, p.z + p.d * 0.5,
+        p.vx, p.vz, 0.58, true
+      );
+    }
+
+    for (let i = 0; i < lvl.walls.length; i++) {
+      const w = lvl.walls[i];
+      collideCircleAABB(ball, w.minX, w.maxX, w.minZ, w.maxZ, 0, 0, 0.36, false);
+    }
+
+    const stepDx = ball.x - prevX;
+    const stepDz = ball.z - prevZ;
+    const stepDist = Math.hypot(stepDx, stepDz);
+    if (stepDist > 1e-5) {
+      const axisX = stepDz / stepDist;
+      const axisZ = -stepDx / stepDist;
+      const dq = quatFromAxisAngle(axisX, 0, axisZ, stepDist / BALL_R);
+      ball.quat = quatNorm(quatMul(dq, ball.quat));
+    }
+
+    const sup = floorSupportDistance(lvl, ball.x, ball.z);
+    if (sup.dist > 0.01) {
+      if (sup.dist < BALL_R * 0.56) {
+        const edgePush = 14.0 * (sup.dist / (BALL_R * 0.56));
+        ball.vx += (sup.dx / sup.dist) * edgePush * dt;
+        ball.vz += (sup.dz / sup.dist) * edgePush * dt;
+        if (ball.spawnDrop === 0) {
+          ball.y = BALL_R - sup.dist * 0.25;
+        }
+      } else {
+        ball.falling = true;
+        ball.fallTimer = 0;
+        ball.vy = -0.8;
+        if (state.mode === "playing") {
+          audio.updateRoll(0);
+          audio.playPitDrop();
+        }
+      }
+    } else if (ball.spawnDrop === 0) {
+      ball.y = BALL_R;
+    }
+
+    let collectedCount = 0;
+    for (let i = 0; i < lvl.gems.length; i++) {
+      const g = lvl.gems[i];
+      if (g.collected) {
+        collectedCount++;
+        continue;
+      }
+      const d = Math.hypot(ball.x - g.x, ball.z - g.z);
+      if (d < BALL_R + 0.27) {
+        g.collected = true;
+        collectedCount++;
+        spawnGemBurst(g.x, g.z, 14, false);
+        if (state.mode === "playing") {
+          audio.playGemChime(collectedCount - 1);
+        }
+      }
+    }
+
+    const goalCheckDist = Math.hypot(ball.x - lvl.goal.x, ball.z - lvl.goal.z);
+    if (goalCheckDist < 0.27 && !ball.falling) {
+      ball.enteringGoal = true;
+      ball.goalTimer = 0;
+      spawnGemBurst(lvl.goal.x, lvl.goal.z, 18, true);
+    }
+
+    if (state.mode === "playing") {
+      const rollNorm = ball.falling ? 0 : Math.min(1, Math.hypot(ball.vx, ball.vz) / 5.2);
+      audio.updateRoll(rollNorm);
+    } else {
+      audio.updateRoll(0);
+    }
+  }
+
+  let viewW = 1;
+  let viewH = 1;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    viewW = Math.max(1, Math.round(rect.width * dpr));
+    viewH = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== viewW || canvas.height !== viewH) {
+      canvas.width = viewW;
+      canvas.height = viewH;
+    }
+    gl.viewport(0, 0, viewW, viewH);
+  }
+
+  function drawArchMesh(mesh, modelMat, vpMat, camPos, ballPosLocal, ballShadowAlpha, goalPosLocal, goalGlow, time, isDynamic) {
+    const mvp = m4Multiply(vpMat, modelMat);
+    const normMat = m3FromM4Upper(modelMat);
+    gl.uniformMatrix4fv(archLoc.uMVP, false, mvp);
+    gl.uniformMatrix4fv(archLoc.uModel, false, modelMat);
+    gl.uniformMatrix3fv(archLoc.uNormalMat, false, normMat);
+    gl.uniform3fv(archLoc.uCamPos, camPos);
+    gl.uniform3fv(archLoc.uBallPos, ballPosLocal);
+    gl.uniform1f(archLoc.uBallRadius, BALL_R);
+    gl.uniform1f(archLoc.uBallShadowAlpha, ballShadowAlpha);
+    gl.uniform3fv(archLoc.uGoalPos, goalPosLocal);
+    gl.uniform1f(archLoc.uGoalGlow, goalGlow);
+    gl.uniform1f(archLoc.uTime, time);
+    gl.uniform1f(archLoc.uIsDynamic, isDynamic ? 1.0 : 0.0);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+
+  function render() {
+    resize();
+    const lvl = currentLevel();
+    const ball = state.ball;
+    const aspect = viewW / viewH;
+
+    const fovY = 42 * (Math.PI / 180);
+    const tanY = Math.tan(fovY * 0.5);
+    const tanX = tanY * aspect;
+    const reqDistH = 5.45 / tanX;
+    const reqDistV = 6.35 / tanY;
+    const dist = Math.max(reqDistH, reqDistV);
+
+    const elev = 51.5 * (Math.PI / 180);
+    const desiredCamX = state.tiltZ * 1.45 + ball.x * 0.08;
+    state.camX += (desiredCamX - state.camX) * 0.08;
+
+    const targetY = -0.35;
+    const targetZ = 0.42;
+    const camPos = [
+      state.camX,
+      targetY + Math.sin(elev) * dist,
+      targetZ + Math.cos(elev) * dist
+    ];
+    const target = [state.camX * 0.35, targetY, targetZ];
+
+    const proj = m4Perspective(fovY, aspect, 0.5, 90.0);
+    const view = m4LookAt(camPos, target, [0, 1, 0]);
+    const vpMat = m4Multiply(proj, view);
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disable(gl.BLEND);
+    gl.useProgram(bgProg);
+    gl.bindVertexArray(emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+
+    const boardMat = m4Multiply(m4RotateX(state.tiltX), m4RotateZ(-state.tiltZ));
+    const ballPosLocal = [ball.x, ball.y, ball.z];
+    const goalPosLocal = [lvl.goal.x, 0.08, lvl.goal.z];
+    const shadowAlpha = ball.alpha * (ball.enteringGoal ? Math.max(0, 1 - ball.goalTimer * 2) : 1.0);
+    const goalGlow = state.goalPulse * (0.95 + 0.14 * Math.sin(state.elapsed * 3.1));
+
+    gl.useProgram(archProg);
+    drawArchMesh(lvl.mesh, boardMat, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, false);
+
+    for (let i = 0; i < lvl.pistons.length; i++) {
+      const p = lvl.pistons[i];
+      const localM = m4Multiply(m4Translate(p.x, 0, p.z), m4Scale(p.w, 1.0, p.d));
+      const worldM = m4Multiply(boardMat, localM);
+      drawArchMesh(pistonMesh, worldM, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, true);
+    }
+
+    for (let i = 0; i < lvl.gems.length; i++) {
+      const g = lvl.gems[i];
+      if (g.collected) continue;
+      const bob = 0.42 + Math.sin(state.elapsed * 2.9 + i * 1.9) * 0.055;
+      const rotY = m4RotateY(state.elapsed * 1.95 + i * 1.2);
+      const rotX = m4RotateX(0.24 * Math.sin(state.elapsed * 1.4 + i));
+      const localM = m4Multiply(m4Translate(g.x, bob, g.z), m4Multiply(rotY, rotX));
+      const worldM = m4Multiply(boardMat, localM);
+      drawArchMesh(gemMesh, worldM, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, true);
+    }
+
+    const vOuterM = m4Multiply(
+      boardMat,
+      m4Multiply(m4Translate(lvl.goal.x, 0.055, lvl.goal.z), m4RotateY(state.elapsed * 1.35))
+    );
+    drawArchMesh(vortexOuterRing, vOuterM, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, true);
+
+    const vInnerM = m4Multiply(
+      boardMat,
+      m4Multiply(m4Translate(lvl.goal.x, 0.125 + Math.sin(state.elapsed * 3.2) * 0.02, lvl.goal.z), m4RotateY(-state.elapsed * 2.15))
+    );
+    drawArchMesh(vortexInnerRing, vInnerM, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, true);
+
+    for (let h = 0; h < 3; h++) {
+      const phase = (state.elapsed * 0.58 + h / 3) % 1.0;
+      const hy = 0.04 + phase * 0.52;
+      const sc = 1.0 - phase * 0.45;
+      const haloM = m4Multiply(
+        boardMat,
+        m4Multiply(m4Translate(lvl.goal.x, hy, lvl.goal.z), m4Scale(sc, 1.0 - phase * 0.55, sc))
+      );
+      drawArchMesh(vortexHaloRing, haloM, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, true);
+    }
+
+    for (let i = 0; i < state.particles.length; i++) {
+      const pt = state.particles[i];
+      const sc = Math.max(0.05, pt.life / pt.maxLife);
+      const localM = m4Multiply(
+        m4Translate(pt.x, pt.y, pt.z),
+        m4Multiply(m4RotateY(pt.rot), m4Multiply(m4RotateX(pt.rot * 0.7), m4Scale(sc, sc, sc)))
+      );
+      const worldM = m4Multiply(boardMat, localM);
+      drawArchMesh(pt.emerald ? vortexInnerRing : shardMesh, worldM, vpMat, camPos, ballPosLocal, shadowAlpha, goalPosLocal, goalGlow, state.elapsed, true);
+    }
+
+    if (ball.alpha > 0.01) {
+      gl.useProgram(sphereProg);
+      if (ball.alpha < 0.99) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      }
+      const ballTrans = m4Translate(ball.x, ball.y, ball.z);
+      const ballRot = m4FromQuat(ball.quat);
+      const ballScale = m4Scale(BALL_R, BALL_R, BALL_R);
+      const ballLocal = m4Multiply(ballTrans, m4Multiply(ballRot, ballScale));
+      const ballWorld = m4Multiply(boardMat, ballLocal);
+      const ballMVP = m4Multiply(vpMat, ballWorld);
+      const ballNorm = m3FromM4Upper(m4Multiply(boardMat, ballRot));
+      const goalWorldPos = m4TransformPoint(boardMat, goalPosLocal);
+
+      gl.uniformMatrix4fv(sphereLoc.uMVP, false, ballMVP);
+      gl.uniformMatrix4fv(sphereLoc.uModel, false, ballWorld);
+      gl.uniformMatrix3fv(sphereLoc.uNormalMat, false, ballNorm);
+      gl.uniform3fv(sphereLoc.uCamPos, camPos);
+      gl.uniform3fv(sphereLoc.uGoalWorldPos, goalWorldPos);
+      gl.uniform1f(sphereLoc.uGoalGlow, goalGlow);
+      gl.uniform1f(sphereLoc.uAlpha, ball.alpha);
+
+      gl.bindVertexArray(sphereMesh.vao);
+      gl.drawElements(gl.TRIANGLES, sphereMesh.count, gl.UNSIGNED_SHORT, 0);
+      gl.disable(gl.BLEND);
+    }
+
+    gl.bindVertexArray(null);
+  }
+
+  function updateTiltGauge() {
+    if (state.mode !== "playing") return;
+    const gx = 20 + (state.tiltZ / MAX_TILT) * 11.5;
+    const gy = 20 + (state.tiltX / MAX_TILT) * 11.5;
+    tiltDotEl.setAttribute("cx", gx.toFixed(2));
+    tiltDotEl.setAttribute("cy", gy.toFixed(2));
+  }
+
+  let lastFrameTime = performance.now();
+  let accumulator = 0;
+  let hudTick = 0;
+
+  function frame(now) {
+    const rawDt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+    state.elapsed += rawDt;
+    accumulator += rawDt;
+
+    let steps = 0;
+    while (accumulator >= FIXED_DT && steps < 6) {
+      stepPhysics(FIXED_DT);
+      accumulator -= FIXED_DT;
+      steps++;
+    }
+
+    render();
+    updateTiltGauge();
+
+    hudTick += rawDt;
+    if (hudTick >= 0.08) {
+      hudTick = 0;
+      const lvl = currentLevel();
+      const collected = lvl.gems.reduce((acc, g) => acc + (g.collected ? 1 : 0), 0);
+      gemCountEl.textContent = collected + "/" + lvl.gems.length;
+      timeValueEl.textContent = formatTime(state.stageTime);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function mapKey(code) {
+    if (code === "ArrowUp" || code === "KeyW") return "up";
+    if (code === "ArrowDown" || code === "KeyS") return "down";
+    if (code === "ArrowLeft" || code === "KeyA") return "left";
+    if (code === "ArrowRight" || code === "KeyD") return "right";
+    return null;
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const dir = mapKey(e.code);
+    if (dir) {
+      e.preventDefault();
+      audio.unlock();
+      if (state.mode === "attract") {
+        startPlaying(true);
+      }
+      state.keys[dir] = true;
+      return;
+    }
+    if (e.code === "KeyR") {
+      audio.unlock();
+      loadStage(state.levelIndex, "playing");
+      return;
+    }
+    if (e.code === "Space" || e.code === "Enter") {
+      if (state.mode === "attract") {
+        e.preventDefault();
+        startPlaying(true);
+      } else if (state.mode === "cleared") {
+        e.preventDefault();
+        audio.unlock();
+        loadStage((state.levelIndex + 1) % parsedLevels.length, "playing");
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const dir = mapKey(e.code);
+    if (dir) {
+      state.keys[dir] = false;
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    state.keys.up = false;
+    state.keys.down = false;
+    state.keys.left = false;
+    state.keys.right = false;
+    state.pointerDragging = false;
+    canvas.classList.remove("dragging");
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    audio.unlock();
+    if (state.mode === "attract") {
+      startPlaying(true);
+    }
+    if (state.mode !== "playing") return;
+    state.pointerDragging = true;
+    state.pointerStartX = e.clientX;
+    state.pointerStartY = e.clientY;
+    state.pointerTiltX = 0;
+    state.pointerTiltZ = 0;
+    canvas.classList.add("dragging");
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (_err) {
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (state.pointerDragging) {
+      const dx = e.clientX - state.pointerStartX;
+      const dy = e.clientY - state.pointerStartY;
+      const span = Math.min(window.innerWidth, window.innerHeight) * 0.24;
+      const nx = Math.max(-1, Math.min(1, dx / Math.max(55, span)));
+      const ny = Math.max(-1, Math.min(1, dy / Math.max(55, span)));
+      state.pointerTiltZ = nx * MAX_TILT;
+      state.pointerTiltX = ny * MAX_TILT;
+      state.inputSource = "drag";
+      return;
+    }
+
+    if (state.mode === "playing" && e.pointerType === "mouse") {
+      const rect = canvas.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+      const dead = 0.08;
+      const mag = Math.hypot(nx, ny);
+      if (mag > dead) {
+        const scaled = Math.min(1, (mag - dead) / 0.72);
+        state.hoverTiltZ = (nx / mag) * scaled * MAX_TILT;
+        state.hoverTiltX = (ny / mag) * scaled * MAX_TILT;
+      } else {
+        state.hoverTiltZ = 0;
+        state.hoverTiltX = 0;
+      }
+      if (!state.keys.up && !state.keys.down && !state.keys.left && !state.keys.right) {
+        state.inputSource = "hover";
+      }
+    }
+  });
+
+  function endDrag(e) {
+    if (!state.pointerDragging) return;
+    state.pointerDragging = false;
+    state.pointerTiltX = 0;
+    state.pointerTiltZ = 0;
+    canvas.classList.remove("dragging");
+    if (e && e.pointerId !== undefined) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch (_err) {
+      }
+    }
+  }
+
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  btnPlay.addEventListener("click", () => startPlaying(true));
+  btnReset.addEventListener("click", () => {
+    audio.unlock();
+    loadStage(state.levelIndex, "playing");
+  });
+  btnAudio.addEventListener("click", () => {
+    audio.unlock();
+    audio.setEnabled(!audio.enabled);
+    updateHud();
+  });
+  btnReplay.addEventListener("click", () => {
+    audio.unlock();
+    loadStage(state.levelIndex, "playing");
+  });
+  btnNext.addEventListener("click", () => {
+    audio.unlock();
+    loadStage((state.levelIndex + 1) % parsedLevels.length, "playing");
+  });
+
+  window.addEventListener("resize", resize);
+
+  loadStage(0, "attract");
+  resize();
+  render();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

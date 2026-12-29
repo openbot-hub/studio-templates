@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Type &amp; Contrast Studio</title>
+<style>
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+  :root {
+    color-scheme: dark;
+    --openbot-bg-canvas: #121213;
+    --openbot-bg-surface: #161618;
+    --openbot-bg-surface-raised: #1c1c1e;
+    --openbot-bg-control: #1f1f21;
+    --openbot-bg-control-hover: #262629;
+    --openbot-bg-control-active: #2e2e31;
+    --openbot-border: rgba(255, 255, 255, 0.08);
+    --openbot-border-strong: rgba(255, 255, 255, 0.14);
+    --openbot-border-focus: #979797;
+    --openbot-text-primary: #f4f4f5;
+    --openbot-text-secondary: #cbcbd0;
+    --openbot-text-muted: #8e8e93;
+    --openbot-text-dim: #626268;
+    --openbot-surface-light: #f0f0f0;
+    --openbot-text-on-light: #141414;
+    --openbot-success-text: #31cf76;
+    --openbot-success-soft: rgba(49, 207, 118, 0.14);
+    --openbot-warning-text: #ff9412;
+    --openbot-warning-soft: rgba(255, 148, 18, 0.14);
+    --openbot-danger-text: #ff6069;
+    --openbot-danger-soft: rgba(253, 47, 59, 0.16);
+    --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", "Segoe UI", sans-serif;
+    --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --openbot-radius-xs: 4px;
+    --openbot-radius-sm: 6px;
+    --openbot-radius-md: 8px;
+    --openbot-radius-pill: 999px;
+    --pal-primary: #e85a1c;
+    --pal-ink: #141312;
+    --pal-paper: #f3f1ea;
+    --pal-accent: #2c4b6e;
+    --pal-on-primary: #141312;
+    --pal-on-accent: #f4f4f5;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--openbot-bg-canvas);
+    color: var(--openbot-text-primary);
+    font-family: var(--openbot-font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .ui-button {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid transparent;
+    border-radius: var(--openbot-radius-sm);
+    font-family: var(--openbot-font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+
+  .ui-button-variant-default {
+    background: var(--openbot-surface-light);
+    color: var(--openbot-text-on-light);
+    font-weight: 600;
+  }
+
+  .ui-button-variant-default:hover {
+    opacity: 0.9;
+  }
+
+  .ui-button-variant-outline {
+    border-color: var(--openbot-border-strong);
+    background: var(--openbot-bg-control);
+    color: var(--openbot-text-secondary);
+  }
+
+  .ui-button-variant-outline:hover {
+    background: var(--openbot-bg-control-hover);
+    color: var(--openbot-text-primary);
+  }
+
+  .ui-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .ui-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--openbot-text-primary);
+    border: 2px solid var(--openbot-bg-canvas);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+    cursor: grab;
+  }
+
+  .ui-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--openbot-text-primary);
+    border: 2px solid var(--openbot-bg-canvas);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+    cursor: grab;
+  }
+
+  .studio-sheet {
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--openbot-border);
+    border-right: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-canvas);
+  }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-surface);
+    flex-wrap: wrap;
+  }
+
+  .title-lockup {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+
+  .studio-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--openbot-text-primary);
+  }
+
+  .edition-tag {
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--openbot-text-muted);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-canvas);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .preset-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border-bottom: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-canvas);
+    flex-wrap: wrap;
+  }
+
+  .preset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: var(--openbot-radius-sm);
+    border: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-surface);
+    color: var(--openbot-text-muted);
+    font-family: var(--openbot-font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .preset-btn:hover {
+    background: var(--openbot-bg-control-hover);
+    color: var(--openbot-text-primary);
+  }
+
+  .preset-btn.is-active {
+    background: var(--openbot-surface-light);
+    border-color: var(--openbot-surface-light);
+    color: var(--openbot-text-on-light);
+    font-weight: 600;
+  }
+
+  .preset-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    flex-shrink: 0;
+  }
+
+  .preset-btn.is-active .preset-dot {
+    border-color: rgba(0, 0, 0, 0.25);
+  }
+
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--openbot-border);
+  }
+
+  .swatch-card {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-surface);
+    cursor: pointer;
+    text-align: left;
+    border-top: 0;
+    border-bottom: 0;
+    border-left: 0;
+    padding: 0;
+    font-family: inherit;
+    transition: background-color 120ms ease;
+  }
+
+  .swatch-card:last-child {
+    border-right: 0;
+  }
+
+  .swatch-card:hover .swatch-meta {
+    background: var(--openbot-bg-surface-raised);
+  }
+
+  .swatch-block {
+    height: 118px;
+    width: 100%;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--openbot-border);
+    position: relative;
+  }
+
+  .swatch-top-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+  }
+
+  .swatch-copy-hint {
+    font-family: var(--openbot-font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .swatch-card:hover .swatch-copy-hint,
+  .swatch-card:focus-visible .swatch-copy-hint,
+  .swatch-card.is-copied .swatch-copy-hint {
+    opacity: 0.92;
+  }
+
+  .swatch-meta {
+    padding: 10px 11px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: background-color 120ms ease;
+  }
+
+  .swatch-head-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .swatch-role {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--openbot-text-primary);
+  }
+
+  .swatch-hex {
+    font-family: var(--openbot-font-mono);
+    font-size: 11px;
+    color: var(--openbot-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .contrast-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 3px;
+    padding-top: 6px;
+    border-top: 1px solid var(--openbot-border);
+  }
+
+  .wcag-pill {
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wcag-aaa {
+    background: var(--openbot-success-soft);
+    color: var(--openbot-success-text);
+  }
+
+  .wcag-aa {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--openbot-text-primary);
+  }
+
+  .wcag-large {
+    background: var(--openbot-warning-soft);
+    color: var(--openbot-warning-text);
+  }
+
+  .wcag-fail {
+    background: var(--openbot-danger-soft);
+    color: var(--openbot-danger-text);
+  }
+
+  .wcag-ref {
+    font-family: var(--openbot-font-mono);
+    font-size: 9.5px;
+    color: var(--openbot-text-dim);
+  }
+
+  .matrix-section {
+    padding: 9px 18px 10px;
+    border-bottom: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .matrix-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .section-kicker {
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--openbot-text-muted);
+  }
+
+  .matrix-summary {
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    color: var(--openbot-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: 56px repeat(4, minmax(0, 1fr));
+    border: 1px solid var(--openbot-border);
+    border-radius: var(--openbot-radius-sm);
+    overflow: hidden;
+    background: var(--openbot-bg-canvas);
+  }
+
+  .matrix-hdr {
+    padding: 5px 6px;
+    font-family: var(--openbot-font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--openbot-text-muted);
+    background: var(--openbot-bg-surface-raised);
+    border-right: 1px solid var(--openbot-border);
+    border-bottom: 1px solid var(--openbot-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .matrix-hdr.row-hdr {
+    justify-content: flex-start;
+    padding-left: 8px;
+  }
+
+  .matrix-hdr-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    flex-shrink: 0;
+  }
+
+  .matrix-cell {
+    appearance: none;
+    border: 0;
+    border-right: 1px solid var(--openbot-border);
+    border-bottom: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-canvas);
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    color: var(--openbot-text-secondary);
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 110ms ease;
+  }
+
+  .matrix-cell:hover:not(.is-diag) {
+    background: var(--openbot-bg-control-hover);
+  }
+
+  .matrix-cell.is-diag {
+    justify-content: center;
+    color: var(--openbot-text-dim);
+    background: rgba(255, 255, 255, 0.015);
+    cursor: default;
+  }
+
+  .matrix-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 16px;
+    border-radius: 3px;
+    font-family: var(--openbot-font-sans);
+    font-size: 9.5px;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+  }
+
+  .matrix-grade {
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  .matrix-grade.pass-aaa {
+    color: var(--openbot-success-text);
+  }
+
+  .matrix-grade.pass-aa {
+    color: var(--openbot-text-primary);
+  }
+
+  .matrix-grade.pass-lg {
+    color: var(--openbot-warning-text);
+  }
+
+  .matrix-grade.pass-fail {
+    color: var(--openbot-danger-text);
+  }
+
+  .harmony-band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 18px;
+    border-bottom: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-canvas);
+    flex-wrap: wrap;
+  }
+
+  .harmony-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--openbot-radius-md);
+    background: var(--openbot-bg-surface);
+    border: 1px solid var(--openbot-border);
+  }
+
+  .harmony-btn {
+    appearance: none;
+    height: 24px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--openbot-text-muted);
+    font-family: var(--openbot-font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .harmony-btn:hover {
+    color: var(--openbot-text-primary);
+  }
+
+  .harmony-btn[aria-selected="true"] {
+    background: var(--openbot-bg-control-active);
+    color: var(--openbot-text-primary);
+  }
+
+  .controls-band {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--openbot-border);
+    background: var(--openbot-bg-surface);
+  }
+
+  .slider-cell {
+    padding: 11px 16px 13px;
+    border-right: 1px solid var(--openbot-border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .slider-cell:last-child {
+    border-right: 0;
+  }
+
+  .slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .slider-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--openbot-text-muted);
+  }
+
+  .slider-value {
+    font-family: var(--openbot-font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--openbot-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .specimen-zone {
+    padding: 11px 18px 14px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .specimen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .specimen-left-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .specimen-metrics {
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    color: var(--openbot-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .paper-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--openbot-radius-md);
+    background: var(--openbot-bg-surface);
+    border: 1px solid var(--openbot-border);
+  }
+
+  .paper-btn {
+    appearance: none;
+    height: 24px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--openbot-text-muted);
+    font-family: var(--openbot-font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .paper-btn:hover {
+    color: var(--openbot-text-primary);
+  }
+
+  .paper-btn[aria-pressed="true"] {
+    background: var(--openbot-bg-control-active);
+    color: var(--openbot-text-primary);
+  }
+
+  .specimen-card {
+    border: 1px solid var(--openbot-border-strong);
+    border-radius: 10px;
+    padding: 14px 18px;
+    background: var(--pal-paper);
+    color: var(--pal-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .specimen-card.is-dark-paper {
+    background: var(--pal-ink);
+    color: var(--pal-paper);
+  }
+
+  .specimen-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .specimen-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: var(--pal-accent);
+    color: var(--pal-on-accent);
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .specimen-issue {
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    opacity: 0.7;
+  }
+
+  .specimen-headline {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.16;
+    letter-spacing: -0.03em;
+    max-width: 28ch;
+  }
+
+  .specimen-body {
+    font-size: 12.5px;
+    line-height: 1.5;
+    opacity: 0.82;
+    max-width: 58ch;
+  }
+
+  .specimen-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-top: 4px;
+    flex-wrap: wrap;
+  }
+
+  .specimen-primary-btn {
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--pal-primary);
+    color: var(--pal-on-primary);
+    font-family: var(--openbot-font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .specimen-secondary-btn {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font-family: var(--openbot-font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    opacity: 0.82;
+    cursor: pointer;
+  }
+
+  .specimen-ratio-note {
+    margin-left: auto;
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 20;
+    padding: 7px 12px;
+    border-radius: 7px;
+    background: #242427;
+    border: 1px solid var(--openbot-border-strong);
+    color: var(--openbot-text-primary);
+    font-family: var(--openbot-font-mono);
+    font-size: 11px;
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+
+  .toast.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 540px) {
+    .studio-sheet {
+      border-left: 0;
+      border-right: 0;
+    }
+
+    .top-bar,
+    .preset-strip,
+    .matrix-section,
+    .harmony-band,
+    .specimen-zone {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .swatch-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .swatch-card:nth-child(2) {
+      border-right: 0;
+    }
+
+    .swatch-card:nth-child(1),
+    .swatch-card:nth-child(2) {
+      border-bottom: 1px solid var(--openbot-border);
+    }
+
+    .swatch-block {
+      height: 92px;
+    }
+
+    .matrix-grid {
+      grid-template-columns: 44px repeat(4, minmax(0, 1fr));
+    }
+
+    .matrix-chip {
+      display: none;
+    }
+
+    .matrix-cell {
+      justify-content: center;
+      flex-direction: column;
+      gap: 1px;
+      padding: 4px 2px;
+    }
+
+    .controls-band {
+      grid-template-columns: 1fr;
+    }
+
+    .slider-cell {
+      border-right: 0;
+      border-bottom: 1px solid var(--openbot-border);
+      padding: 10px 12px;
+    }
+
+    .slider-cell:last-child {
+      border-bottom: 0;
+    }
+
+    .specimen-card {
+      padding: 15px 14px;
+    }
+
+    .specimen-headline {
+      font-size: 18px;
+    }
+
+    .specimen-ratio-note {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="studio-sheet">
+  <header class="top-bar">
+    <div class="title-lockup">
+      <h1 class="studio-title">Type &amp; Contrast Studio</h1>
+      <span class="edition-tag">WCAG 2.1</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ui-button ui-button-variant-outline" id="shuffleBtn">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M2 4.5H5.2L10.8 11.5H14M11.8 9.3L14 11.5L11.8 13.7M2 11.5H5.2L6.8 9.5M9.2 6.5L10.8 4.5H14M11.8 2.3L14 4.5L11.8 6.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Shuffle</span>
+      </button>
+      <button type="button" class="ui-button ui-button-variant-default" id="copyCssBtn">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M10.5 5.5V3.5C10.5 2.95 10.05 2.5 9.5 2.5H3.5C2.95 2.5 2.5 2.95 2.5 3.5V9.5C2.5 10.05 2.95 10.5 3.5 10.5H5.5" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span id="copyCssLabel">Copy CSS</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="preset-strip" id="presetStrip" aria-label="Curated architectural presets"></nav>
+
+  <section class="swatch-grid" id="swatchGrid" aria-label="Pantone palette swatches"></section>
+
+  <section class="matrix-section" aria-label="4 by 4 pairwise WCAG contrast matrix">
+    <div class="matrix-head">
+      <span class="section-kicker">Pairwise Contrast Matrix (FG / BG)</span>
+      <span class="matrix-summary" id="matrixSummary">8 / 12 AA+</span>
+    </div>
+    <div class="matrix-grid" id="contrastMatrix"></div>
+  </section>
+
+  <div class="harmony-band">
+    <span class="section-kicker">Harmony &amp; Tone</span>
+    <div class="harmony-pills" role="tablist" aria-label="Color harmony mode">
+      <button type="button" class="harmony-btn" data-harmony="balanced" role="tab" aria-selected="true">Balanced</button>
+      <button type="button" class="harmony-btn" data-harmony="analogous" role="tab" aria-selected="false">Analogous</button>
+      <button type="button" class="harmony-btn" data-harmony="complementary" role="tab" aria-selected="false">Complementary</button>
+    </div>
+  </div>
+
+  <section class="controls-band" aria-label="Palette tuning controls">
+    <div class="slider-cell">
+      <div class="slider-head">
+        <label class="slider-label" for="hueRange">Hue</label>
+        <span class="slider-value" id="hueValue">18°</span>
+      </div>
+      <input class="ui-range" id="hueRange" type="range" min="0" max="360" step="1" value="18">
+    </div>
+    <div class="slider-cell">
+      <div class="slider-head">
+        <label class="slider-label" for="chromaRange">Chroma</label>
+        <span class="slider-value" id="chromaValue">82%</span>
+      </div>
+      <input class="ui-range" id="chromaRange" type="range" min="8" max="92" step="1" value="82">
+    </div>
+    <div class="slider-cell">
+      <div class="slider-head">
+        <label class="slider-label" for="lightnessRange">Lightness</label>
+        <span class="slider-value" id="lightnessValue">51%</span>
+      </div>
+      <input class="ui-range" id="lightnessRange" type="range" min="20" max="62" step="1" value="51">
+    </div>
+  </section>
+
+  <section class="specimen-zone" aria-label="Live interface specimen">
+    <div class="specimen-header">
+      <div class="specimen-left-meta">
+        <span class="section-kicker">Live Specimen</span>
+        <span class="specimen-metrics" id="specimenMetrics">Ink/Paper 16.4:1 AAA</span>
+      </div>
+      <fieldset class="paper-toggle" aria-label="Specimen surface polarity">
+        <button type="button" class="paper-btn" id="lightPaperBtn" aria-pressed="true">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>Light</span>
+        </button>
+        <button type="button" class="paper-btn" id="darkPaperBtn" aria-pressed="false">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13 9.8A5.5 5.5 0 0 1 6.2 3a5.5 5.5 0 1 0 6.8 6.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <span>Dark</span>
+        </button>
+      </fieldset>
+    </div>
+
+    <article class="specimen-card" id="specimenCard">
+      <div class="specimen-top-row">
+        <span class="specimen-badge" id="specimenBadge">ISSUE 04 · PRINT SPEC</span>
+        <span class="specimen-issue" id="specimenPresetName">Braun Orange</span>
+      </div>
+      <h2 class="specimen-headline">Grid systems bring clarity to every interface.</h2>
+      <p class="specimen-body">Contrast ratios compute live from linearized sRGB luminance so display headlines, body copy, badges, and controls stay legible across print and screen.</p>
+      <div class="specimen-actions">
+        <button type="button" class="specimen-primary-btn" id="specimenCopyBtn">Publish tokens</button>
+        <button type="button" class="specimen-secondary-btn" id="specimenCycleBtn">Cycle harmony</button>
+        <span class="specimen-ratio-note" id="btnContrastNote">Btn 5.4:1 AA</span>
+      </div>
+    </article>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = "openbot_brand_palette_darkroom_v2";
+
+  const PRESETS = [
+    { id: "braun-orange", name: "Braun Orange", hue: 18, chroma: 82, lightness: 51, harmony: "balanced", paperHue: 44, paperSat: 20, paperLight: 95, inkLight: 8 },
+    { id: "swiss-vermilion", name: "Swiss Vermilion", hue: 358, chroma: 76, lightness: 49, harmony: "complementary", paperHue: 42, paperSat: 16, paperLight: 96, inkLight: 7 },
+    { id: "forest-editorial", name: "Forest Editorial", hue: 152, chroma: 58, lightness: 28, harmony: "balanced", paperHue: 98, paperSat: 14, paperLight: 95, inkLight: 8 },
+    { id: "cobalt-print", name: "Cobalt Print", hue: 221, chroma: 78, lightness: 44, harmony: "analogous", paperHue: 220, paperSat: 22, paperLight: 96, inkLight: 8 },
+    { id: "warm-sand", name: "Warm Sand", hue: 34, chroma: 44, lightness: 46, harmony: "complementary", paperHue: 40, paperSat: 28, paperLight: 94, inkLight: 9 }
+  ];
+
+  const HARMONY_OFFSETS = {
+    balanced: 206,
+    analogous: 36,
+    complementary: 180
+  };
+
+  const state = {
+    presetId: "braun-orange",
+    hue: 18,
+    chroma: 82,
+    lightness: 51,
+    harmony: "balanced",
+    paperHue: 44,
+    paperSat: 20,
+    paperLight: 95,
+    inkLight: 8,
+    darkPaper: false
+  };
+
+  let toastTimer = null;
+
+  const presetStripEl = document.getElementById("presetStrip");
+  const swatchGridEl = document.getElementById("swatchGrid");
+  const contrastMatrixEl = document.getElementById("contrastMatrix");
+  const matrixSummaryEl = document.getElementById("matrixSummary");
+  const hueRangeEl = document.getElementById("hueRange");
+  const chromaRangeEl = document.getElementById("chromaRange");
+  const lightnessRangeEl = document.getElementById("lightnessRange");
+  const hueValueEl = document.getElementById("hueValue");
+  const chromaValueEl = document.getElementById("chromaValue");
+  const lightnessValueEl = document.getElementById("lightnessValue");
+  const specimenCardEl = document.getElementById("specimenCard");
+  const specimenMetricsEl = document.getElementById("specimenMetrics");
+  const specimenPresetNameEl = document.getElementById("specimenPresetName");
+  const btnContrastNoteEl = document.getElementById("btnContrastNote");
+  const shuffleBtnEl = document.getElementById("shuffleBtn");
+  const copyCssBtnEl = document.getElementById("copyCssBtn");
+  const copyCssLabelEl = document.getElementById("copyCssLabel");
+  const lightPaperBtnEl = document.getElementById("lightPaperBtn");
+  const darkPaperBtnEl = document.getElementById("darkPaperBtn");
+  const specimenCopyBtnEl = document.getElementById("specimenCopyBtn");
+  const specimenCycleBtnEl = document.getElementById("specimenCycleBtn");
+  const toastEl = document.getElementById("toast");
+  const harmonyBtns = Array.from(document.querySelectorAll(".harmony-btn"));
+
+  function clamp(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.hue === "number" && typeof parsed.chroma === "number" && typeof parsed.lightness === "number") {
+        state.presetId = typeof parsed.presetId === "string" ? parsed.presetId : "custom";
+        state.hue = clamp(Math.round(parsed.hue), 0, 360);
+        state.chroma = clamp(Math.round(parsed.chroma), 8, 92);
+        state.lightness = clamp(Math.round(parsed.lightness), 20, 62);
+        state.harmony = HARMONY_OFFSETS[parsed.harmony] ? parsed.harmony : "balanced";
+        state.paperHue = typeof parsed.paperHue === "number" ? parsed.paperHue : 44;
+        state.paperSat = typeof parsed.paperSat === "number" ? parsed.paperSat : 20;
+        state.paperLight = typeof parsed.paperLight === "number" ? parsed.paperLight : 95;
+        state.inkLight = typeof parsed.inkLight === "number" ? parsed.inkLight : 8;
+        state.darkPaper = Boolean(parsed.darkPaper);
+      }
+    } catch (err) {
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+    }
+  }
+
+  function hslToRgb(h, s, l) {
+    const hh = ((h % 360) + 360) % 360;
+    const ss = clamp(s, 0, 100) / 100;
+    const ll = clamp(l, 0, 100) / 100;
+    const c = (1 - Math.abs(2 * ll - 1)) * ss;
+    const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+    const m = ll - c / 2;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    if (hh < 60) { r = c; g = x; b = 0; }
+    else if (hh < 120) { r = x; g = c; b = 0; }
+    else if (hh < 180) { r = 0; g = c; b = x; }
+    else if (hh < 240) { r = 0; g = x; b = c; }
+    else if (hh < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    return [
+      Math.round((r + m) * 255),
+      Math.round((g + m) * 255),
+      Math.round((b + m) * 255)
+    ];
+  }
+
+  function rgbToHex(r, g, b) {
+    const hex = (n) => n.toString(16).padStart(2, "0").toUpperCase();
+    return "#" + hex(r) + hex(g) + hex(b);
+  }
+
+  function relativeLuminance(rgb) {
+    const lin = rgb.map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  }
+
+  function contrastRatio(rgbA, rgbB) {
+    const l1 = relativeLuminance(rgbA);
+    const l2 = relativeLuminance(rgbB);
+    const lighter = Math.max(l1, l2);
+    const darker = Math.min(l1, l2);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  function wcagGrade(ratio) {
+    if (ratio >= 7) return { label: "AAA", short: "AAA", cls: "wcag-aaa", mCls: "pass-aaa" };
+    if (ratio >= 4.5) return { label: "AA", short: "AA", cls: "wcag-aa", mCls: "pass-aa" };
+    if (ratio >= 3) return { label: "AA Lg", short: "LG", cls: "wcag-large", mCls: "pass-lg" };
+    return { label: "Fail", short: "FAIL", cls: "wcag-fail", mCls: "pass-fail" };
+  }
+
+  function bestTextColor(bgRgb) {
+    const white = [244, 244, 245];
+    const dark = [18, 18, 19];
+    const rWhite = contrastRatio(bgRgb, white);
+    const rDark = contrastRatio(bgRgb, dark);
+    return rWhite >= rDark
+      ? { hex: "#F4F4F5", rgb: white, ratio: rWhite }
+      : { hex: "#121213", rgb: dark, ratio: rDark };
+  }
+
+  function computePalette() {
+    const primaryRgb = hslToRgb(state.hue, state.chroma, state.lightness);
+    const inkRgb = hslToRgb(state.hue, Math.min(16, Math.round(state.chroma * 0.2)), state.inkLight);
+    const paperRgb = hslToRgb(state.paperHue, state.paperSat, state.paperLight);
+    const offset = HARMONY_OFFSETS[state.harmony] || 206;
+    const accentHue = (state.hue + offset) % 360;
+    const accentSat = clamp(Math.round(state.chroma * (state.harmony === "analogous" ? 0.82 : 0.72)), 24, 78);
+    const accentLight = clamp(Math.round(state.lightness * (state.harmony === "analogous" ? 0.76 : 0.72)), 22, 44);
+    const accentRgb = hslToRgb(accentHue, accentSat, accentLight);
+
+    return [
+      { key: "primary", code: "01", short: "PRI", role: "Primary", rgb: primaryRgb, hex: rgbToHex(...primaryRgb) },
+      { key: "ink", code: "02", short: "INK", role: "Ink", rgb: inkRgb, hex: rgbToHex(...inkRgb) },
+      { key: "paper", code: "03", short: "PAP", role: "Paper", rgb: paperRgb, hex: rgbToHex(...paperRgb) },
+      { key: "accent", code: "04", short: "ACC", role: "Accent", rgb: accentRgb, hex: rgbToHex(...accentRgb) }
+    ];
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("is-visible");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove("is-visible");
+    }, 1700);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      return;
+    }
+    fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (err) {
+    }
+  }
+
+  function buildCssSnippet(palette) {
+    const map = {};
+    palette.forEach((p) => { map[p.key] = p; });
+    const onPrimary = bestTextColor(map.primary.rgb).hex;
+    const onAccent = bestTextColor(map.accent.rgb).hex;
+    return [
+      ":root {",
+      "  --color-primary: " + map.primary.hex + ";",
+      "  --color-ink: " + map.ink.hex + ";",
+      "  --color-paper: " + map.paper.hex + ";",
+      "  --color-accent: " + map.accent.hex + ";",
+      "  --color-on-primary: " + onPrimary + ";",
+      "  --color-on-accent: " + onAccent + ";",
+      "}"
+    ].join("\n");
+  }
+
+  function renderPresets() {
+    presetStripEl.innerHTML = "";
+    PRESETS.forEach((p) => {
+      const rgb = hslToRgb(p.hue, p.chroma, p.lightness);
+      const hex = rgbToHex(...rgb);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-btn" + (state.presetId === p.id ? " is-active" : "");
+      btn.innerHTML = '<span class="preset-dot" style="background:' + hex + '"></span><span>' + p.name + "</span>";
+      btn.addEventListener("click", () => {
+        state.presetId = p.id;
+        state.hue = p.hue;
+        state.chroma = p.chroma;
+        state.lightness = p.lightness;
+        state.harmony = p.harmony;
+        state.paperHue = p.paperHue;
+        state.paperSat = p.paperSat;
+        state.paperLight = p.paperLight;
+        state.inkLight = p.inkLight;
+        saveState();
+        renderAll();
+      });
+      presetStripEl.appendChild(btn);
+    });
+  }
+
+  function renderSwatches(palette) {
+    const byKey = {};
+    palette.forEach((item) => { byKey[item.key] = item; });
+
+    swatchGridEl.innerHTML = "";
+    palette.forEach((item) => {
+      const onBlock = bestTextColor(item.rgb);
+      let refRatio = 0;
+      let refTag = "";
+      if (item.key === "primary") {
+        refRatio = contrastRatio(item.rgb, onBlock.rgb);
+        refTag = "vs label";
+      } else if (item.key === "ink") {
+        refRatio = contrastRatio(item.rgb, byKey.paper.rgb);
+        refTag = "on paper";
+      } else if (item.key === "paper") {
+        refRatio = contrastRatio(item.rgb, byKey.ink.rgb);
+        refTag = "vs ink";
+      } else {
+        refRatio = contrastRatio(item.rgb, onBlock.rgb);
+        refTag = "vs label";
+      }
+
+      const grade = wcagGrade(refRatio);
+      const lumPct = Math.round(relativeLuminance(item.rgb) * 100);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "swatch-card";
+      card.setAttribute("aria-label", "Copy " + item.role + " " + item.hex);
+      card.innerHTML =
+        '<div class="swatch-block" style="background:' + item.hex + ";color:" + onBlock.hex + '">' +
+          '<div class="swatch-top-meta"><span>' + item.code + '</span><span>L' + String(lumPct).padStart(2, "0") + "</span></div>" +
+          '<span class="swatch-copy-hint">Copy hex</span>' +
+        "</div>" +
+        '<div class="swatch-meta">' +
+          '<div class="swatch-head-row">' +
+            '<span class="swatch-role">' + item.role + "</span>" +
+            '<span class="swatch-hex">' + item.hex + "</span>" +
+          "</div>" +
+          '<div class="contrast-row">' +
+            '<span class="wcag-pill ' + grade.cls + '">' + grade.label + " " + refRatio.toFixed(1) + ":1</span>" +
+            '<span class="wcag-ref">' + refTag + "</span>" +
+          "</div>" +
+        "</div>";
+
+      card.addEventListener("click", () => {
+        copyText(item.hex);
+        card.classList.add("is-copied");
+        const hint = card.querySelector(".swatch-copy-hint");
+        if (hint) hint.textContent = "Copied";
+        showToast("Copied " + item.role + " " + item.hex);
+        setTimeout(() => {
+          card.classList.remove("is-copied");
+          if (hint) hint.textContent = "Copy hex";
+        }, 1200);
+      });
+      swatchGridEl.appendChild(card);
+    });
+  }
+
+  function renderMatrix(palette) {
+    contrastMatrixEl.innerHTML = "";
+    const corner = document.createElement("div");
+    corner.className = "matrix-hdr row-hdr";
+    corner.textContent = "FG/BG";
+    contrastMatrixEl.appendChild(corner);
+
+    palette.forEach((col) => {
+      const hdr = document.createElement("div");
+      hdr.className = "matrix-hdr";
+      hdr.innerHTML = '<span class="matrix-hdr-dot" style="background:' + col.hex + '"></span><span>' + col.short + "</span>";
+      contrastMatrixEl.appendChild(hdr);
+    });
+
+    let aaCount = 0;
+    let totalPairs = 0;
+
+    palette.forEach((fg) => {
+      const rowHdr = document.createElement("div");
+      rowHdr.className = "matrix-hdr row-hdr";
+      rowHdr.innerHTML = '<span class="matrix-hdr-dot" style="background:' + fg.hex + '"></span><span>' + fg.short + "</span>";
+      contrastMatrixEl.appendChild(rowHdr);
+
+      palette.forEach((bg) => {
+        if (fg.key === bg.key) {
+          const diag = document.createElement("div");
+          diag.className = "matrix-cell is-diag";
+          diag.textContent = "—";
+          contrastMatrixEl.appendChild(diag);
+          return;
+        }
+        totalPairs += 1;
+        const ratio = contrastRatio(fg.rgb, bg.rgb);
+        const grade = wcagGrade(ratio);
+        if (ratio >= 4.5) aaCount += 1;
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "matrix-cell";
+        cell.title = fg.role + " on " + bg.role + ": " + ratio.toFixed(2) + ":1 (" + grade.label + ")";
+        cell.innerHTML =
+          '<span class="matrix-chip" style="background:' + bg.hex + ";color:" + fg.hex + '">Aa</span>' +
+          "<span>" + ratio.toFixed(1) + "</span>" +
+          '<span class="matrix-grade ' + grade.mCls + '">' + grade.short + "</span>";
+        cell.addEventListener("click", () => {
+          const snippet = "color: " + fg.hex + "; background: " + bg.hex + ";";
+          copyText(snippet);
+          showToast(fg.short + "/" + bg.short + " " + ratio.toFixed(1) + ":1 copied");
+        });
+        contrastMatrixEl.appendChild(cell);
+      });
+    });
+
+    matrixSummaryEl.textContent = aaCount + " / " + totalPairs + " pairs pass AA";
+  }
+
+  function renderSpecimen(palette) {
+    const byKey = {};
+    palette.forEach((item) => { byKey[item.key] = item; });
+
+    const onPrimary = bestTextColor(byKey.primary.rgb);
+    const onAccent = bestTextColor(byKey.accent.rgb);
+    const root = document.documentElement.style;
+    root.setProperty("--pal-primary", byKey.primary.hex);
+    root.setProperty("--pal-ink", byKey.ink.hex);
+    root.setProperty("--pal-paper", byKey.paper.hex);
+    root.setProperty("--pal-accent", byKey.accent.hex);
+    root.setProperty("--pal-on-primary", onPrimary.hex);
+    root.setProperty("--pal-on-accent", onAccent.hex);
+
+    specimenCardEl.classList.toggle("is-dark-paper", state.darkPaper);
+    lightPaperBtnEl.setAttribute("aria-pressed", state.darkPaper ? "false" : "true");
+    darkPaperBtnEl.setAttribute("aria-pressed", state.darkPaper ? "true" : "false");
+
+    const inkPaperRatio = contrastRatio(byKey.ink.rgb, byKey.paper.rgb);
+    const inkPaperGrade = wcagGrade(inkPaperRatio);
+    const btnGrade = wcagGrade(onPrimary.ratio);
+    const activePreset = PRESETS.find((p) => p.id === state.presetId);
+
+    specimenMetricsEl.textContent =
+      (state.darkPaper ? "Paper/Ink " : "Ink/Paper ") + inkPaperRatio.toFixed(1) + ":1 " + inkPaperGrade.label;
+    specimenPresetNameEl.textContent = activePreset ? activePreset.name : "Custom Mix · " + state.harmony;
+    btnContrastNoteEl.textContent = "Primary btn " + onPrimary.ratio.toFixed(1) + ":1 " + btnGrade.label;
+  }
+
+  function renderControls() {
+    hueRangeEl.value = String(state.hue);
+    chromaRangeEl.value = String(state.chroma);
+    lightnessRangeEl.value = String(state.lightness);
+    hueValueEl.textContent = state.hue + "°";
+    chromaValueEl.textContent = state.chroma + "%";
+    lightnessValueEl.textContent = state.lightness + "%";
+
+    harmonyBtns.forEach((btn) => {
+      btn.setAttribute("aria-selected", btn.dataset.harmony === state.harmony ? "true" : "false");
+    });
+  }
+
+  function renderAll() {
+    const palette = computePalette();
+    renderPresets();
+    renderSwatches(palette);
+    renderMatrix(palette);
+    renderControls();
+    renderSpecimen(palette);
+  }
+
+  function onSliderInput() {
+    state.presetId = "custom";
+    state.hue = clamp(parseInt(hueRangeEl.value, 10) || 0, 0, 360);
+    state.chroma = clamp(parseInt(chromaRangeEl.value, 10) || 40, 8, 92);
+    state.lightness = clamp(parseInt(lightnessRangeEl.value, 10) || 45, 20, 62);
+    saveState();
+    renderAll();
+  }
+
+  function shufflePalette() {
+    state.presetId = "custom";
+    state.hue = Math.floor(Math.random() * 360);
+    state.chroma = 44 + Math.floor(Math.random() * 44);
+    state.lightness = 30 + Math.floor(Math.random() * 24);
+    const modes = Object.keys(HARMONY_OFFSETS);
+    state.harmony = modes[Math.floor(Math.random() * modes.length)];
+    state.paperHue = (state.hue + 28) % 360;
+    state.paperSat = 10 + Math.floor(Math.random() * 18);
+    state.paperLight = 94 + Math.floor(Math.random() * 3);
+    saveState();
+    renderAll();
+  }
+
+  function copyCssVariables() {
+    const palette = computePalette();
+    copyText(buildCssSnippet(palette));
+    copyCssLabelEl.textContent = "Copied";
+    showToast("CSS variables copied");
+    setTimeout(() => {
+      copyCssLabelEl.textContent = "Copy CSS";
+    }, 1400);
+  }
+
+  hueRangeEl.addEventListener("input", onSliderInput);
+  chromaRangeEl.addEventListener("input", onSliderInput);
+  lightnessRangeEl.addEventListener("input", onSliderInput);
+  shuffleBtnEl.addEventListener("click", shufflePalette);
+  copyCssBtnEl.addEventListener("click", copyCssVariables);
+  specimenCopyBtnEl.addEventListener("click", copyCssVariables);
+
+  harmonyBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.harmony = btn.dataset.harmony;
+      saveState();
+      renderAll();
+    });
+  });
+
+  specimenCycleBtnEl.addEventListener("click", () => {
+    const modes = Object.keys(HARMONY_OFFSETS);
+    const idx = modes.indexOf(state.harmony);
+    state.harmony = modes[(idx + 1) % modes.length];
+    saveState();
+    renderAll();
+  });
+
+  lightPaperBtnEl.addEventListener("click", () => {
+    state.darkPaper = false;
+    saveState();
+    renderAll();
+  });
+
+  darkPaperBtnEl.addEventListener("click", () => {
+    state.darkPaper = true;
+    saveState();
+    renderAll();
+  });
+
+  loadState();
+  renderAll();
+})();
+</script>
+</body>
+</html>

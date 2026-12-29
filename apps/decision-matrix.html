@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weighted Decision Matrix</title>
+<style>
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #141414;
+  --openbot-bg-surface: #1c1c1d;
+  --openbot-bg-surface-raised: #242425;
+  --openbot-bg-control: #212121;
+  --openbot-bg-control-hover: #242425;
+  --openbot-bg-control-active: #2c2c2e;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-winner: #22ca94;
+  --openbot-winner-soft: rgba(34, 202, 148, 0.14);
+  --openbot-runner: #42a0ff;
+  --openbot-runner-soft: rgba(66, 160, 255, 0.14);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 11px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button-size-sm {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  outline: 0;
+}
+
+.ui-input::placeholder {
+  color: var(--openbot-text-dim);
+}
+
+.ui-input:focus-visible {
+  border-color: var(--openbot-border-focus);
+}
+
+.ui-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  outline: none;
+  cursor: pointer;
+}
+
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--openbot-surface-light);
+  border: 2px solid #141414;
+  cursor: grab;
+}
+
+.ui-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--openbot-surface-light);
+  border: 2px solid #141414;
+  cursor: grab;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  width: 100%;
+  max-width: 744px;
+  margin: 0 auto;
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--openbot-text-primary);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.btn-icon {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.top-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(248px, 0.88fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.card {
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-card);
+  padding: 14px 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.section-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.section-hint {
+  font-size: 11px;
+  color: var(--openbot-text-dim);
+}
+
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  justify-content: center;
+}
+
+.rank-row {
+  appearance: none;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-surface-raised);
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 42px 36px;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-family: var(--openbot-font-sans);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.rank-row:hover {
+  background: var(--openbot-bg-control-active);
+}
+
+.rank-row[data-role="winner"] {
+  border-color: rgba(34, 202, 148, 0.28);
+}
+
+.rank-row[data-role="compare"] {
+  border-color: rgba(66, 160, 255, 0.35);
+}
+
+.rank-pos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  border-radius: var(--openbot-radius-xs);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--openbot-text-muted);
+}
+
+.rank-row[data-role="winner"] .rank-pos {
+  background: var(--openbot-winner-soft);
+  color: var(--openbot-winner);
+}
+
+.rank-row[data-role="compare"] .rank-pos {
+  background: var(--openbot-runner-soft);
+  color: var(--openbot-runner);
+}
+
+.rank-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rank-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank-row[data-role="winner"] .rank-name,
+.rank-row[data-role="compare"] .rank-name {
+  color: var(--openbot-text-primary);
+}
+
+.rank-track {
+  height: 4px;
+  border-radius: var(--openbot-radius-pill);
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.rank-bar {
+  height: 100%;
+  border-radius: var(--openbot-radius-pill);
+  background: rgba(255, 255, 255, 0.25);
+  transition: width 180ms ease, background-color 140ms ease;
+}
+
+.rank-row[data-role="winner"] .rank-bar {
+  background: var(--openbot-winner);
+}
+
+.rank-row[data-role="compare"] .rank-bar {
+  background: var(--openbot-runner);
+}
+
+.rank-delta {
+  text-align: right;
+  font-size: 11px;
+  color: var(--openbot-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-row[data-role="winner"] .rank-delta {
+  color: var(--openbot-winner);
+  font-weight: 500;
+}
+
+.rank-score {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--openbot-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-row[data-role="winner"] .rank-score {
+  color: var(--openbot-text-primary);
+}
+
+.radar-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+  min-width: 0;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.legend-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 108px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dot-winner {
+  background: var(--openbot-winner);
+}
+
+.dot-runner {
+  background: var(--openbot-runner);
+}
+
+.radar-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-svg {
+  width: 100%;
+  max-width: 268px;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.weights-card {
+  padding: 12px 16px;
+}
+
+.weights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.weight-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.weight-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.weight-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.weight-pct {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.matrix-card {
+  padding: 12px 0 12px;
+}
+
+.matrix-card .section-head {
+  padding: 0 16px;
+  margin-bottom: 8px;
+}
+
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.matrix-table th {
+  padding: 7px 4px;
+  border-top: 1px solid var(--openbot-border);
+  border-bottom: 1px solid var(--openbot-border);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--openbot-text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.matrix-table th:first-child {
+  text-align: left;
+  padding-left: 16px;
+  width: 34%;
+}
+
+.matrix-table th:last-child {
+  text-align: right;
+  padding-right: 16px;
+  width: 16%;
+}
+
+.matrix-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--openbot-border);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.matrix-table td:first-child {
+  text-align: left;
+  padding-left: 16px;
+}
+
+.matrix-table td:last-child {
+  text-align: right;
+  padding-right: 16px;
+}
+
+.matrix-table tbody tr {
+  transition: background-color 110ms ease;
+}
+
+.matrix-table tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.matrix-table tr[data-role="winner"] td {
+  background: rgba(34, 202, 148, 0.03);
+}
+
+.option-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.option-rank {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--openbot-text-dim);
+  font-variant-numeric: tabular-nums;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.matrix-table tr[data-role="winner"] .option-rank {
+  color: var(--openbot-winner);
+}
+
+.matrix-table tr[data-role="compare"] .option-rank {
+  color: var(--openbot-runner);
+}
+
+.option-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.score-btn {
+  appearance: none;
+  width: 44px;
+  height: 28px;
+  border-radius: var(--openbot-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+
+.score-btn:hover {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-primary);
+}
+
+.total-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.total-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.remove-btn {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--openbot-radius-xs);
+  border: 0;
+  background: transparent;
+  color: var(--openbot-text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.remove-btn:hover:not(:disabled) {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.remove-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.remove-btn svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+
+.ui-button:focus-visible,
+.rank-row:focus-visible,
+.score-btn:focus-visible,
+.remove-btn:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 14px 12px 18px;
+  }
+
+  .top-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .weights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .matrix-table th:first-child,
+  .matrix-table td:first-child {
+    padding-left: 12px;
+    width: 31%;
+  }
+
+  .matrix-table th:last-child,
+  .matrix-table td:last-child {
+    padding-right: 12px;
+    width: 19%;
+  }
+
+  .matrix-card .section-head,
+  .add-row {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .score-btn {
+    width: 34px;
+    height: 26px;
+    font-size: 12px;
+  }
+
+  .option-rank {
+    display: none;
+  }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="header">
+    <div class="title-group">
+      <h1 class="title">Weighted Decision Matrix</h1>
+      <p class="subtitle">Architecture Selection</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="ui-button ui-button-variant-outline ui-button-size-sm" id="copyMdBtn">
+        <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="5" y="4.5" width="8" height="9" rx="1.5"/>
+          <path d="M3.5 11H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v1"/>
+        </svg>
+        <span id="copyMdLabel">Copy Markdown</span>
+      </button>
+      <button type="button" class="ui-button ui-button-variant-outline ui-button-size-sm" id="resetBtn">
+        <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3 7.5a5 5 0 1 1 1.4 3.5"/>
+          <path d="M3 4v3.5h3.5"/>
+        </svg>
+        <span>Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="top-split">
+    <section class="card" aria-label="Ranked leaderboard">
+      <div class="section-head">
+        <span class="section-label">Ranked options</span>
+        <span class="section-hint">Hover or click to compare</span>
+      </div>
+      <div class="rank-list" id="rankList"></div>
+    </section>
+
+    <section class="card" aria-label="Tradeoff radar">
+      <div class="section-head">
+        <span class="section-label">Tradeoff radar</span>
+        <span class="section-hint">1–10 scale</span>
+      </div>
+      <div class="radar-legend" id="radarLegend"></div>
+      <div class="radar-wrap">
+        <svg class="radar-svg" id="radarSvg" viewBox="0 0 268 176" role="img" aria-label="4-axis tradeoff radar chart"></svg>
+      </div>
+    </section>
+  </div>
+
+  <section class="card weights-card" aria-label="Criteria weights">
+    <div class="section-head">
+      <span class="section-label">Criteria weights</span>
+      <span class="section-hint">Auto-normalized to 100%</span>
+    </div>
+    <div class="weights-grid" id="weightsGrid"></div>
+  </section>
+
+  <section class="card matrix-card" aria-label="Score matrix">
+    <div class="section-head">
+      <span class="section-label">Score matrix</span>
+      <span class="section-hint">Click +1 · Shift or right-click -1</span>
+    </div>
+    <table class="matrix-table">
+      <thead>
+        <tr>
+          <th>Option</th>
+          <th>Impact</th>
+          <th>Speed</th>
+          <th>Cost</th>
+          <th>Risk</th>
+          <th>Score</th>
+        </tr>
+      </thead>
+      <tbody id="matrixBody"></tbody>
+    </table>
+    <form class="add-row" id="addForm">
+      <input type="text" class="ui-input" id="newOptionInput" maxlength="38" placeholder="Add option (e.g. Dedicated Bare Metal)" aria-label="New option name">
+      <button type="submit" class="ui-button ui-button-variant-default ui-button-size-sm">Add option</button>
+    </form>
+  </section>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot_studio_decision_matrix_v3";
+  var CRITERIA = [
+    { key: "impact", label: "Impact" },
+    { key: "speed", label: "Speed" },
+    { key: "cost", label: "Cost" },
+    { key: "risk", label: "Risk" }
+  ];
+
+  function createInitialState() {
+    return {
+      weights: { impact: 35, speed: 25, cost: 20, risk: 20 },
+      options: [
+        { id: "opt-1", name: "Managed Postgres", scores: { impact: 9, speed: 8, cost: 7, risk: 9 } },
+        { id: "opt-2", name: "Serverless SQL", scores: { impact: 7, speed: 9, cost: 9, risk: 7 } },
+        { id: "opt-3", name: "Self-hosted Cluster", scores: { impact: 8, speed: 5, cost: 9, risk: 5 } },
+        { id: "opt-4", name: "Multi-region Mesh", scores: { impact: 9, speed: 4, cost: 5, risk: 6 } }
+      ],
+      nextId: 5
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createInitialState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.weights || !Array.isArray(parsed.options) || parsed.options.length === 0) {
+        return createInitialState();
+      }
+      return parsed;
+    } catch (e) {
+      return createInitialState();
+    }
+  }
+
+  function saveState(next) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  var state = loadState();
+  var pinnedCompareId = null;
+  var hoveredCompareId = null;
+
+  var rankList = document.getElementById("rankList");
+  var radarLegend = document.getElementById("radarLegend");
+  var radarSvg = document.getElementById("radarSvg");
+  var weightsGrid = document.getElementById("weightsGrid");
+  var matrixBody = document.getElementById("matrixBody");
+  var addForm = document.getElementById("addForm");
+  var newOptionInput = document.getElementById("newOptionInput");
+  var copyMdBtn = document.getElementById("copyMdBtn");
+  var copyMdLabel = document.getElementById("copyMdLabel");
+  var resetBtn = document.getElementById("resetBtn");
+
+  function normalizedWeights() {
+    var rawSum = CRITERIA.reduce((acc, c) => acc + Math.max(0, Number(state.weights[c.key]) || 0), 0);
+    var out = {};
+    if (rawSum <= 0) {
+      CRITERIA.forEach((c) => { out[c.key] = 25; });
+      return out;
+    }
+    var running = 0;
+    CRITERIA.forEach((c, idx) => {
+      if (idx === CRITERIA.length - 1) {
+        out[c.key] = Math.max(0, 100 - running);
+      } else {
+        const pct = Math.round((Math.max(0, Number(state.weights[c.key]) || 0) / rawSum) * 100);
+        out[c.key] = pct;
+        running += pct;
+      }
+    });
+    return out;
+  }
+
+  function weightedScore(opt, norm) {
+    var total = 0;
+    CRITERIA.forEach((c) => {
+      total += (opt.scores[c.key] || 1) * (norm[c.key] / 100);
+    });
+    return total;
+  }
+
+  function getRanked() {
+    var norm = normalizedWeights();
+    return state.options.map((opt) => ({
+        option: opt,
+        score: weightedScore(opt, norm)
+      })).sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.option.name.localeCompare(b.option.name);
+    });
+  }
+
+  function resolveComparison(ranked) {
+    var winner = ranked[0] || null;
+    if (!winner) return { winner: null, compare: null };
+    var candidateId = hoveredCompareId || pinnedCompareId;
+    var compare = null;
+    if (candidateId && candidateId !== winner.option.id) {
+      for (let i = 0; i < ranked.length; i += 1) {
+        if (ranked[i].option.id === candidateId) {
+          compare = ranked[i];
+          break;
+        }
+      }
+    }
+    if (!compare && ranked.length > 1) {
+      compare = ranked[1];
+    }
+    return { winner: winner, compare: compare };
+  }
+
+  function paintRange(el) {
+    var min = Number(el.min);
+    var max = Number(el.max);
+    var val = Number(el.value);
+    var pct = ((val - min) / (max - min)) * 100;
+    el.style.background = "linear-gradient(to right, #f0f0f0 " + pct + "%, rgba(255,255,255,0.11) " + pct + "%)";
+  }
+
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach((k) => {
+      el.setAttribute(k, String(attrs[k]));
+    });
+    return el;
+  }
+
+  function scoreCellStyle(val) {
+    if (val >= 8) {
+      const alpha = val === 10 ? 0.22 : val === 9 ? 0.15 : 0.09;
+      const borderAlpha = val === 10 ? 0.36 : val === 9 ? 0.24 : 0.16;
+      return {
+        bg: "rgba(34, 202, 148, " + alpha + ")",
+        border: "rgba(34, 202, 148, " + borderAlpha + ")",
+        color: val >= 9 ? "#ffffff" : "#dcdcdc"
+      };
+    }
+    if (val >= 5) {
+      return {
+        bg: "#262627",
+        border: "rgba(255, 255, 255, 0.07)",
+        color: "#cfcfcf"
+      };
+    }
+    return {
+      bg: "#1f1f20",
+      border: "rgba(255, 255, 255, 0.05)",
+      color: "#7f7f7f"
+    };
+  }
+
+  function renderRadar(ranked) {
+    radarSvg.innerHTML = "";
+    radarLegend.innerHTML = "";
+    var pair = resolveComparison(ranked);
+    var winner = pair.winner;
+    var compare = pair.compare;
+    if (!winner) return;
+
+    var wLegend = document.createElement("span");
+    wLegend.className = "legend-item";
+    wLegend.innerHTML = '<span class="dot dot-winner"></span><span class="legend-label"></span>';
+    wLegend.querySelector(".legend-label").textContent = "#1 " + winner.option.name;
+    radarLegend.appendChild(wLegend);
+
+    if (compare) {
+      const cRank = ranked.indexOf(compare) + 1;
+      const cLegend = document.createElement("span");
+      cLegend.className = "legend-item";
+      cLegend.innerHTML = '<span class="dot dot-runner"></span><span class="legend-label"></span>';
+      cLegend.querySelector(".legend-label").textContent = "#" + cRank + " " + compare.option.name;
+      radarLegend.appendChild(cLegend);
+    }
+
+    var cx = 134;
+    var cy = 89;
+    var maxR = 62;
+    var angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+
+    function pt(idx, val) {
+      var r = (val / 10) * maxR;
+      return [cx + Math.cos(angles[idx]) * r, cy + Math.sin(angles[idx]) * r];
+    }
+
+    [2.5, 5, 7.5, 10].forEach((ring) => {
+      var pts = CRITERIA.map((_, i) => {
+        var p = pt(i, ring);
+        return p[0].toFixed(1) + "," + p[1].toFixed(1);
+      }).join(" ");
+      radarSvg.appendChild(svgEl("polygon", {
+        points: pts,
+        fill: "none",
+        stroke: ring === 10 ? "rgba(255,255,255,0.13)" : "rgba(255,255,255,0.06)",
+        "stroke-width": "1"
+      }));
+    });
+
+    CRITERIA.forEach((_, i) => {
+      var outer = pt(i, 10);
+      radarSvg.appendChild(svgEl("line", {
+        x1: cx,
+        y1: cy,
+        x2: outer[0].toFixed(1),
+        y2: outer[1].toFixed(1),
+        stroke: "rgba(255,255,255,0.08)",
+        "stroke-width": "1"
+      }));
+    });
+
+    function drawPoly(opt, stroke, fill) {
+      var coords = CRITERIA.map((c, i) => pt(i, opt.scores[c.key] || 1));
+      var pts = coords.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+      radarSvg.appendChild(svgEl("polygon", {
+        points: pts,
+        fill: fill,
+        stroke: stroke,
+        "stroke-width": "1.7",
+        "stroke-linejoin": "round"
+      }));
+      coords.forEach((p) => {
+        radarSvg.appendChild(svgEl("circle", {
+          cx: p[0].toFixed(1),
+          cy: p[1].toFixed(1),
+          r: "3",
+          fill: stroke,
+          stroke: "#1c1c1d",
+          "stroke-width": "1.3"
+        }));
+      });
+    }
+
+    if (compare) {
+      drawPoly(compare.option, "#42a0ff", "rgba(66, 160, 255, 0.13)");
+    }
+    drawPoly(winner.option, "#22ca94", "rgba(34, 202, 148, 0.14)");
+
+    var labelOffsets = [
+      { dx: 0, dy: -12, anchor: "middle" },
+      { dx: 12, dy: 4, anchor: "start" },
+      { dx: 0, dy: 16, anchor: "middle" },
+      { dx: -12, dy: 4, anchor: "end" }
+    ];
+
+    CRITERIA.forEach((c, i) => {
+      var edge = pt(i, 10);
+      var off = labelOffsets[i];
+      var lbl = svgEl("text", {
+        x: (edge[0] + off.dx).toFixed(1),
+        y: (edge[1] + off.dy).toFixed(1),
+        "text-anchor": off.anchor,
+        fill: "#dcdcdc",
+        "font-size": "10.5",
+        "font-weight": "500"
+      });
+      lbl.textContent = c.label;
+      radarSvg.appendChild(lbl);
+    });
+  }
+
+  function renderLeaderboard(ranked) {
+    rankList.innerHTML = "";
+    var pair = resolveComparison(ranked);
+    var topScore = ranked.length > 0 ? ranked[0].score : 10;
+
+    ranked.forEach((entry, idx) => {
+      var opt = entry.option;
+      var role = "normal";
+      if (pair.winner && opt.id === pair.winner.option.id) role = "winner";
+      else if (pair.compare && opt.id === pair.compare.option.id) role = "compare";
+
+      var delta = entry.score - topScore;
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "rank-row";
+      row.setAttribute("data-role", role);
+
+      var pos = document.createElement("span");
+      pos.className = "rank-pos";
+      pos.textContent = "#" + (idx + 1);
+
+      var main = document.createElement("span");
+      main.className = "rank-main";
+
+      var name = document.createElement("span");
+      name.className = "rank-name";
+      name.textContent = opt.name;
+
+      var track = document.createElement("span");
+      track.className = "rank-track";
+      var bar = document.createElement("span");
+      bar.className = "rank-bar";
+      bar.style.width = Math.max(6, (entry.score / 10) * 100).toFixed(1) + "%";
+      track.appendChild(bar);
+
+      main.appendChild(name);
+      main.appendChild(track);
+
+      var deltaEl = document.createElement("span");
+      deltaEl.className = "rank-delta";
+      deltaEl.textContent = idx === 0 ? "Lead" : delta.toFixed(1);
+
+      var scoreEl = document.createElement("span");
+      scoreEl.className = "rank-score";
+      scoreEl.textContent = entry.score.toFixed(1);
+
+      row.appendChild(pos);
+      row.appendChild(main);
+      row.appendChild(deltaEl);
+      row.appendChild(scoreEl);
+
+      row.addEventListener("mouseenter", () => {
+        if (hoveredCompareId !== opt.id) {
+          hoveredCompareId = opt.id;
+          refreshHighlights();
+        }
+      });
+      row.addEventListener("mouseleave", () => {
+        if (hoveredCompareId === opt.id) {
+          hoveredCompareId = null;
+          refreshHighlights();
+        }
+      });
+      row.addEventListener("click", () => {
+        pinnedCompareId = opt.id === pinnedCompareId ? null : opt.id;
+        refreshHighlights();
+      });
+
+      rankList.appendChild(row);
+    });
+  }
+
+  function renderWeights() {
+    var norm = normalizedWeights();
+    weightsGrid.innerHTML = "";
+    CRITERIA.forEach((c) => {
+      var item = document.createElement("div");
+      item.className = "weight-item";
+
+      var top = document.createElement("div");
+      top.className = "weight-top";
+
+      var name = document.createElement("label");
+      name.className = "weight-name";
+      name.setAttribute("for", "weight-" + c.key);
+      name.textContent = c.label;
+
+      var pct = document.createElement("span");
+      pct.className = "weight-pct";
+      pct.id = "pct-" + c.key;
+      pct.textContent = norm[c.key] + "%";
+
+      top.appendChild(name);
+      top.appendChild(pct);
+
+      var input = document.createElement("input");
+      input.type = "range";
+      input.className = "ui-range";
+      input.id = "weight-" + c.key;
+      input.min = "5";
+      input.max = "60";
+      input.step = "5";
+      input.value = String(state.weights[c.key]);
+      paintRange(input);
+
+      input.addEventListener("input", () => {
+        state.weights[c.key] = Number(input.value);
+        paintRange(input);
+        var nextNorm = normalizedWeights();
+        CRITERIA.forEach((crit) => {
+          var el = document.getElementById("pct-" + crit.key);
+          if (el) el.textContent = nextNorm[crit.key] + "%";
+        });
+        saveState(state);
+        var ranked = getRanked();
+        renderLeaderboard(ranked);
+        renderRadar(ranked);
+        renderMatrix(ranked);
+      });
+
+      item.appendChild(top);
+      item.appendChild(input);
+      weightsGrid.appendChild(item);
+    });
+  }
+
+  function renderMatrix(ranked) {
+    matrixBody.innerHTML = "";
+    var pair = resolveComparison(ranked);
+
+    ranked.forEach((entry, idx) => {
+      var opt = entry.option;
+      var role = "normal";
+      if (pair.winner && opt.id === pair.winner.option.id) role = "winner";
+      else if (pair.compare && opt.id === pair.compare.option.id) role = "compare";
+
+      var tr = document.createElement("tr");
+      tr.setAttribute("data-role", role);
+
+      tr.addEventListener("mouseenter", () => {
+        if (hoveredCompareId !== opt.id) {
+          hoveredCompareId = opt.id;
+          refreshHighlights();
+        }
+      });
+      tr.addEventListener("mouseleave", () => {
+        if (hoveredCompareId === opt.id) {
+          hoveredCompareId = null;
+          refreshHighlights();
+        }
+      });
+
+      var nameTd = document.createElement("td");
+      var optCell = document.createElement("div");
+      optCell.className = "option-cell";
+
+      var rankSpan = document.createElement("span");
+      rankSpan.className = "option-rank";
+      rankSpan.textContent = "#" + (idx + 1);
+
+      var nameSpan = document.createElement("span");
+      nameSpan.className = "option-name";
+      nameSpan.textContent = opt.name;
+
+      optCell.appendChild(rankSpan);
+      optCell.appendChild(nameSpan);
+      nameTd.appendChild(optCell);
+      tr.appendChild(nameTd);
+
+      CRITERIA.forEach((c) => {
+        var td = document.createElement("td");
+        var val = opt.scores[c.key];
+        var st = scoreCellStyle(val);
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "score-btn";
+        btn.textContent = String(val);
+        btn.style.background = st.bg;
+        btn.style.borderColor = st.border;
+        btn.style.color = st.color;
+        btn.setAttribute("aria-label", opt.name + " " + c.label + " score " + val);
+
+        function adjust(delta) {
+          var next = opt.scores[c.key] + delta;
+          if (next > 10) next = 1;
+          if (next < 1) next = 10;
+          opt.scores[c.key] = next;
+          saveState(state);
+          renderDynamic();
+        }
+
+        btn.addEventListener("click", (ev) => {
+          adjust(ev.shiftKey ? -1 : 1);
+        });
+        btn.addEventListener("contextmenu", (ev) => {
+          ev.preventDefault();
+          adjust(-1);
+        });
+
+        td.appendChild(btn);
+        tr.appendChild(td);
+      });
+
+      var totalTd = document.createElement("td");
+      var totalWrap = document.createElement("span");
+      totalWrap.className = "total-cell";
+
+      var totalVal = document.createElement("span");
+      totalVal.className = "total-val";
+      totalVal.textContent = entry.score.toFixed(1);
+
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "remove-btn";
+      delBtn.disabled = state.options.length <= 1;
+      delBtn.setAttribute("aria-label", "Remove " + opt.name);
+      delBtn.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
+      delBtn.addEventListener("click", () => {
+        if (state.options.length <= 1) return;
+        state.options = state.options.filter((o) => o.id !== opt.id);
+        if (pinnedCompareId === opt.id) pinnedCompareId = null;
+        if (hoveredCompareId === opt.id) hoveredCompareId = null;
+        saveState(state);
+        renderDynamic();
+      });
+
+      totalWrap.appendChild(totalVal);
+      totalWrap.appendChild(delBtn);
+      totalTd.appendChild(totalWrap);
+      tr.appendChild(totalTd);
+
+      matrixBody.appendChild(tr);
+    });
+  }
+
+  function refreshHighlights() {
+    var ranked = getRanked();
+    var pair = resolveComparison(ranked);
+    var rows = rankList.querySelectorAll(".rank-row");
+    ranked.forEach((entry, idx) => {
+      var role = "normal";
+      if (pair.winner && entry.option.id === pair.winner.option.id) role = "winner";
+      else if (pair.compare && entry.option.id === pair.compare.option.id) role = "compare";
+      if (rows[idx]) rows[idx].setAttribute("data-role", role);
+      var trs = matrixBody.querySelectorAll("tr");
+      if (trs[idx]) trs[idx].setAttribute("data-role", role);
+    });
+    renderRadar(ranked);
+  }
+
+  function renderDynamic() {
+    var ranked = getRanked();
+    renderLeaderboard(ranked);
+    renderRadar(ranked);
+    renderMatrix(ranked);
+  }
+
+  function renderAll() {
+    renderWeights();
+    renderDynamic();
+  }
+
+  addForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    var name = newOptionInput.value.trim();
+    if (!name) return;
+    var nextOpt = {
+      id: "opt-" + state.nextId,
+      name: name,
+      scores: { impact: 7, speed: 7, cost: 7, risk: 7 }
+    };
+    state.nextId += 1;
+    state.options.push(nextOpt);
+    pinnedCompareId = nextOpt.id;
+    newOptionInput.value = "";
+    saveState(state);
+    renderDynamic();
+  });
+
+  copyMdBtn.addEventListener("click", () => {
+    var norm = normalizedWeights();
+    var ranked = getRanked();
+    var header = "| Rank | Option | Impact (" + norm.impact + "%) | Speed (" + norm.speed + "%) | Cost (" + norm.cost + "%) | Risk (" + norm.risk + "%) | Weighted |";
+    var sep = "| --- | --- | ---: | ---: | ---: | ---: | ---: |";
+    var lines = [header, sep];
+    ranked.forEach((entry, idx) => {
+      var o = entry.option;
+      lines.push("| #" + (idx + 1) + " | " + o.name + " | " + o.scores.impact + " | " + o.scores.speed + " | " + o.scores.cost + " | " + o.scores.risk + " | **" + entry.score.toFixed(1) + "** |");
+    });
+    var md = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(md).catch(() => {});
+    }
+    copyMdLabel.textContent = "Markdown copied";
+    window.setTimeout(() => {
+      copyMdLabel.textContent = "Copy Markdown";
+    }, 2000);
+  });
+
+  resetBtn.addEventListener("click", () => {
+    state = createInitialState();
+    pinnedCompareId = null;
+    hoveredCompareId = null;
+    saveState(state);
+    renderAll();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

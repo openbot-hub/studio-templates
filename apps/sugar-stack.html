@@ -1,0 +1,2482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#7ccbc8">
+<title>Sugar Stack</title>
+<style>
+:root { --unit: 4px; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #3a1a3c;
+}
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  image-rendering: pixelated;
+}
+button {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button[hidden] { display: none; }
+button:focus { outline: none; }
+button:focus-visible {
+  outline: var(--unit) solid #fff8e7;
+  outline-offset: 0;
+  box-shadow: 0 0 0 calc(var(--unit) * 2) #3a1a3c;
+}
+#safe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Sugar Stack: a baker mouse stands on a growing cake"></canvas>
+<button id="main" type="button" aria-label="Play"></button>
+<button id="pause" type="button" aria-label="Pause" hidden></button>
+<button id="sound" type="button" aria-label="Sound" aria-pressed="true"></button>
+<div id="status" aria-live="polite"></div>
+<div id="safe"></div>
+<script>
+"use strict";
+const BASE_WIDTH = 64;
+const MIN_WIDTH = 7;
+const PERFECT_WINDOW = 3;
+const EASY_PERFECT_WINDOW = 4;
+const EASY_LAYERS = 6;
+const EDGE_GRACE = 2;
+const GROW_EVERY = 5;
+const GROW_AMOUNT = 8;
+const SPEED_START = 70;
+const SPEED_CAP = 148;
+const SPEED_RAMP_LAYERS = 30;
+const SLIDE_RANGE = 90;
+const MAX_PASSES = 4;
+const HOVER_HEIGHT = 31;
+const DROP_TIME = 0.15;
+const HOP_TIME = 0.34;
+const HOP_HEIGHT = 17;
+const ENTER_TIME = 0.32;
+const NEXT_LAYER_DELAY = 0.06;
+const EARLY_TAP_GUARD = 0.15;
+const RETRY_LOCK = 0.35;
+const READY_TIME = 0.8;
+const HIT_STOP = 0.08;
+const GRAVITY = 420;
+const STEP = 1 / 120;
+const MAX_FRAME = 0.1;
+
+const FACE_HEIGHT = 13;
+const LEDGE = 3;
+const LAYER_STEP = FACE_HEIGHT + LEDGE;
+const TOP_DEPTH = 6;
+const CAKE_LINE = 0.6;
+const TALL_CAKE_LINE = 0.7;
+const MIN_VIEW_WIDTH = 150;
+const TALL_VIEW_WIDTH = 180;
+const MIN_VIEW_HEIGHT = 196;
+const SKY_FACTOR = 0.72;
+const SKY_TRAVEL = 440;
+const NIGHT_LAYER = 40;
+const STORAGE_KEY = "sugar-stack-best";
+
+const PALETTE = {
+  plum: "#3a1a3c", wine: "#5e2750", mauve: "#8e4a78",
+  cream: "#fff8e7", vanilla: "#ffe9c2", butter: "#ffd591", honey: "#f3ae5f", caramel: "#d07f42", toffee: "#a0533a", cocoa: "#733641",
+  blush: "#ffd3d6", pink: "#ffa3b5", rose: "#ee6c92", berry: "#bb4078",
+  coral: "#ff6f61", cherry: "#e02f4b", ruby: "#a01c4b",
+  mintLight: "#dcf9e4", mint: "#9fe6c6", jade: "#58c0a8", teal: "#2f8c90", lagoon: "#275a72",
+  lemon: "#ffe66d", amber: "#ffb83d",
+  lilac: "#d9c8f5", violet: "#a48ddd", indigo: "#6a58b0", navy: "#3f3579",
+  furLight: "#efe4f2", fur: "#c8b2d6", furDark: "#957aad",
+  hazeA: "#fbdcae", hazeB: "#f6c1a0", hazeC: "#e89f9b", hazeD: "#cd7f95",
+};
+const NAMES = Object.keys(PALETTE);
+const C = Object.fromEntries(NAMES.map((name, i) => [name, i + 1]));
+const RGB = NAMES.map((name) => {
+  const n = parseInt(PALETTE[name].slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+});
+
+const DARKER = new Uint8Array(NAMES.length + 1);
+for (const chain of [
+  ["cream", "vanilla", "butter", "honey", "caramel", "toffee", "cocoa", "wine", "plum"],
+  ["blush", "pink", "rose", "berry", "ruby", "wine"],
+  ["coral", "cherry", "ruby"],
+  ["mintLight", "mint", "jade", "teal", "lagoon", "navy"],
+  ["lemon", "amber", "caramel"],
+  ["lilac", "violet", "indigo", "navy", "plum"],
+  ["furLight", "fur", "furDark", "mauve"],
+  ["hazeA", "hazeB", "hazeC", "hazeD", "mauve"],
+]) {
+  for (let i = 0; i < chain.length - 1; i++) DARKER[C[chain[i]]] ||= C[chain[i + 1]];
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
+const easeOut = (t) => 1 - (1 - t) ** 3;
+function hash(n) {
+  let x = Math.imul((n | 0) ^ 0x5bd1e995, 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+const pick = (list, n) => list[Math.floor(hash(n) * list.length)];
+
+function makeCanvas(w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, w);
+  canvas.height = Math.max(1, h);
+  return canvas;
+}
+
+class Pix {
+  constructor(w, h) {
+    this.w = w;
+    this.h = h;
+    this.data = new Uint8Array(w * h);
+  }
+  get(x, y) {
+    return x < 0 || y < 0 || x >= this.w || y >= this.h ? 0 : this.data[y * this.w + x];
+  }
+  set(x, y, color) {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.data[y * this.w + x] = color;
+    return this;
+  }
+  rect(x, y, w, h, color) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, color);
+    return this;
+  }
+  line(x0, y0, x1, y1, color, thick = 1) {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= steps; i++) {
+      const x = Math.round(lerp(x0, x1, i / steps));
+      const y = Math.round(lerp(y0, y1, i / steps));
+      this.rect(x, y, thick, thick, color);
+    }
+    return this;
+  }
+  ball(cx, cy, rx, ry, tones) {
+    const flat = typeof tones === "number";
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
+      for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const nx = (x - cx) / (rx + 0.2);
+        const ny = (y - cy) / (ry + 0.2);
+        if (nx * nx + ny * ny > 1) continue;
+        const light = -nx * 0.55 - ny * 0.85;
+        this.set(x, y, flat ? tones : light > 0.42 ? tones[2] : light < -0.42 ? tones[0] : tones[1]);
+      }
+    }
+    return this;
+  }
+  grid(x, y, rows, key) {
+    rows.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) if (key[row[i]]) this.set(x + i, y + j, key[row[i]]);
+    });
+    return this;
+  }
+  stamp(source, x, y) {
+    for (let j = 0; j < source.h; j++) {
+      for (let i = 0; i < source.w; i++) {
+        const color = source.data[j * source.w + i];
+        if (color) this.set(x + i, y + j, color);
+      }
+    }
+    return this;
+  }
+  touches(x, y, diagonal) {
+    if (this.get(x - 1, y) || this.get(x + 1, y) || this.get(x, y - 1) || this.get(x, y + 1)) return true;
+    return diagonal && Boolean(this.get(x - 1, y - 1) || this.get(x + 1, y - 1) || this.get(x - 1, y + 1) || this.get(x + 1, y + 1));
+  }
+  outline(color, diagonal = false) {
+    const edge = [];
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) if (!this.get(x, y) && this.touches(x, y, diagonal)) edge.push(y * this.w + x);
+    }
+    for (const i of edge) this.data[i] = color;
+    return this;
+  }
+  part(paint, lineColor) {
+    const piece = new Pix(this.w, this.h);
+    paint(piece);
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        if (!piece.get(x, y) && this.get(x, y) && piece.touches(x, y, false)) this.set(x, y, lineColor);
+      }
+    }
+    return this.stamp(piece, 0, 0);
+  }
+  flip() {
+    const out = new Pix(this.w, this.h);
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) out.data[y * this.w + x] = this.data[y * this.w + this.w - 1 - x];
+    return out;
+  }
+  rotate(angle) {
+    const size = Math.ceil(Math.hypot(this.w, this.h)) + 1;
+    const out = new Pix(size, size);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x - size / 2 + 0.5;
+        const dy = y - size / 2 + 0.5;
+        out.data[y * size + x] = this.get(Math.floor(dx * cos + dy * sin + this.w / 2), Math.floor(dy * cos - dx * sin + this.h / 2));
+      }
+    }
+    return out;
+  }
+  canvas() {
+    const canvas = makeCanvas(this.w, this.h);
+    const g = canvas.getContext("2d");
+    const image = g.createImageData(this.w, this.h);
+    for (let i = 0; i < this.data.length; i++) {
+      const color = this.data[i];
+      if (!color) continue;
+      const [r, green, b] = RGB[color - 1];
+      image.data[i * 4] = r;
+      image.data[i * 4 + 1] = green;
+      image.data[i * 4 + 2] = b;
+      image.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(image, 0, 0);
+    return canvas;
+  }
+}
+
+const CHUNKY = {
+  A: ".#####. ####### ##...## ##...## ####### ####### ##...## ##...## ##...##",
+  B: "######. ####### ##...## ######. ######. ##...## ##...## ####### ######.",
+  C: ".###### ####### ##..... ##..... ##..... ##..... ##..... ####### .######",
+  D: "#####.. ######. ##..### ##...## ##...## ##...## ##..### ######. #####..",
+  E: "####### ####### ##..... ######. ######. ##..... ##..... ####### #######",
+  F: "####### ####### ##..... ######. ######. ##..... ##..... ##..... ##.....",
+  G: ".###### ####### ##..... ##..... ##.#### ##.#### ##...## ####### .#####.",
+  H: "##...## ##...## ##...## ####### ####### ##...## ##...## ##...## ##...##",
+  I: "#### #### .##. .##. .##. .##. .##. #### ####",
+  K: "##...## ##..### ##.###. #####.. ####... #####.. ##.###. ##..### ##...##",
+  L: "##.... ##.... ##.... ##.... ##.... ##.... ##.... ###### ######",
+  M: "##...## ###.### ####### ####### ##.#.## ##...## ##...## ##...## ##...##",
+  N: "##...## ###..## ####.## ####### ##.#### ##..### ##...## ##...## ##...##",
+  O: ".#####. ####### ##...## ##...## ##...## ##...## ##...## ####### .#####.",
+  P: "######. ####### ##...## ##...## ####### ######. ##..... ##..... ##.....",
+  R: "######. ####### ##...## ##...## ####### ######. ##.###. ##..### ##...##",
+  S: ".###### ####### ##..... ######. .###### .....## .....## ####### ######.",
+  T: "######## ######## ...##... ...##... ...##... ...##... ...##... ...##... ...##...",
+  U: "##...## ##...## ##...## ##...## ##...## ##...## ##...## ####### .#####.",
+  V: "##...## ##...## ##...## ##...## ##...## ###.### .#####. ..###.. ...#...",
+  W: "##...## ##...## ##...## ##...## ##.#.## ####### ####### ###.### ##...##",
+  Y: "##..## ##..## ##..## ###### .####. ..##.. ..##.. ..##.. ..##..",
+  X: "...... ...... ##..## ##..## .####. ..##.. .####. ##..## ##..##",
+  "!": "## ## ## ## ## ## .. ## ##",
+  "?": ".####. ###### ##..## ...### ..###. ..##.. ...... ..##.. ..##..",
+  0: ".#####. ####### ##...## ##...## ##...## ##...## ##...## ####### .#####.",
+  1: "..##. .###. ####. ..##. ..##. ..##. ..##. ##### #####",
+  2: "######. ####### .....## .....## .###### ######. ##..... ####### #######",
+  3: "######. ####### .....## ..##### ..##### .....## .....## ####### ######.",
+  4: "##..##. ##..##. ##..##. ##..##. ####### ####### ....##. ....##. ....##.",
+  5: "####### ####### ##..... ######. ####### .....## .....## ####### ######.",
+  6: ".#####. ######. ##..... ######. ####### ##...## ##...## ####### .#####.",
+  7: "####### ####### .....## ....### ...###. ..###.. ..##... ..##... ..##...",
+  8: ".#####. ####### ##...## .#####. ####### ##...## ##...## ####### .#####.",
+  9: ".#####. ####### ##...## ##...## ####### .###### .....## .###### .#####.",
+};
+const THIN = {
+  A: ".##. #..# #..# #### #..# #..# #..#", B: "###. #..# #..# ###. #..# #..# ###.", C: ".### #... #... #... #... #... .###",
+  D: "###. #..# #..# #..# #..# #..# ###.", E: "#### #... #... ###. #... #... ####", F: "#### #... #... ###. #... #... #...",
+  G: ".### #... #... #.## #..# #..# .###", H: "#..# #..# #..# #### #..# #..# #..#", I: "### .#. .#. .#. .#. .#. ###",
+  K: "#..# #..# #.#. ##.. #.#. #..# #..#", L: "#... #... #... #... #... #... ####", M: "#...# ##.## #.#.# #.#.# #...# #...# #...#",
+  N: "#..# ##.# ##.# #.## #.## #..# #..#", O: ".##. #..# #..# #..# #..# #..# .##.", P: "###. #..# #..# ###. #... #... #...",
+  R: "###. #..# #..# ###. #.#. #..# #..#", S: ".### #... #... .##. ...# ...# ###.", T: "##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..",
+  U: "#..# #..# #..# #..# #..# #..# .##.", V: "#...# #...# #...# #...# #...# .#.#. ..#..", W: "#...# #...# #...# #.#.# #.#.# ##.## #...#",
+  Y: "#...# #...# .#.#. ..#.. ..#.. ..#.. ..#..",
+  a: ".... .... .### #..# #..# #..# .###", c: "... ... .## #.. #.. #.. .##", d: "...# ...# .### #..# #..# #..# .###",
+  e: ".... .... .##. #..# #### #... .###", g: ".... .... .### #..# .### ...# ###.", i: "# . # # # # #", k: "#... #... #..# #.#. ##.. #.#. #..#",
+  l: "# # # # # # #", n: ".... .... ###. #..# #..# #..# #..#", o: ".... .... .##. #..# #..# #..# .##.", p: ".... .... ###. #..# #..# ###. #...",
+  r: "... ... #.# ##. #.. #.. #..", s: "... ... .## #.. .#. ..# ##.", t: ".#. .#. ### .#. .#. .#. ..#", u: ".... .... #..# #..# #..# #..# .###",
+  w: "..... ..... #...# #...# #.#.# #.#.# .#.#.", y: ".... .... #..# #..# .### ...# ###.", b: "#... #... ###. #..# #..# #..# ###.",
+  "!": "# # # # # . #", "?": "##. ..# ..# .#. .#. ... .#.", ".": ". . . . . . #",
+  0: ".##. #..# #..# #..# #..# #..# .##.", 1: ".#. ##. .#. .#. .#. .#. ###", 2: "###. ...# ...# .##. #... #... ####", 3: "###. ...# ...# .##. ...# ...# ###.",
+  4: "#..# #..# #..# #### ...# ...# ...#", 5: "#### #... #... ###. ...# ...# ###.", 6: ".##. #... #... ###. #..# #..# .##.", 7: "#### ...# ...# ..#. ..#. .#.. .#..",
+  8: ".##. #..# #..# .##. #..# #..# .##.", 9: ".##. #..# #..# .### ...# ...# .##.",
+};
+
+function readGlyphs(source, height) {
+  const glyphs = {};
+  for (const [char, text] of Object.entries(source)) {
+    const rows = text.split(" ");
+    const glyph = new Pix(rows[0].length, height);
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "#") glyph.set(x, y, 1); });
+    glyphs[char] = glyph;
+  }
+  return glyphs;
+}
+
+function doubleSmooth(source) {
+  const out = new Pix(source.w * 2, source.h * 2);
+  for (let y = 0; y < source.h; y++) {
+    for (let x = 0; x < source.w; x++) {
+      const p = source.get(x, y);
+      const up = source.get(x, y - 1);
+      const right = source.get(x + 1, y);
+      const left = source.get(x - 1, y);
+      const down = source.get(x, y + 1);
+      out.set(x * 2, y * 2, left === up && left !== down && up !== right ? up : p);
+      out.set(x * 2 + 1, y * 2, up === right && up !== left && right !== down ? right : p);
+      out.set(x * 2, y * 2 + 1, down === left && down !== right && left !== up ? left : p);
+      out.set(x * 2 + 1, y * 2 + 1, right === down && right !== up && down !== left ? down : p);
+    }
+  }
+  return out;
+}
+
+const chunkyGlyphs = readGlyphs(CHUNKY, 9);
+const doubleAll = (glyphs) => Object.fromEntries(Object.entries(glyphs).map(([char, glyph]) => [char, doubleSmooth(glyph)]));
+const hugeGlyphs = doubleAll(chunkyGlyphs);
+const FONTS = {
+  thin: { glyphs: readGlyphs(THIN, 7), height: 7, gap: 1, space: 3 },
+  chunky: { glyphs: chunkyGlyphs, height: 9, gap: 1, space: 4 },
+  huge: { glyphs: hugeGlyphs, height: 18, gap: 2, space: 7 },
+  giant: { glyphs: doubleAll(hugeGlyphs), height: 36, gap: 4, space: 14 },
+};
+
+function textWidth(text, fontName) {
+  const font = FONTS[fontName];
+  let width = 0;
+  for (const char of text) width += (char === " " ? font.space : font.glyphs[char].w) + font.gap;
+  return width - font.gap;
+}
+function writeText(pix, text, x, y, color, fontName = "thin") {
+  const font = FONTS[fontName];
+  for (const char of text) {
+    if (char === " ") {
+      x += font.space + font.gap;
+      continue;
+    }
+    const glyph = font.glyphs[char];
+    for (let j = 0; j < glyph.h; j++) for (let i = 0; i < glyph.w; i++) if (glyph.get(i, j)) pix.set(x + i, y + j, color);
+    x += glyph.w + font.gap;
+  }
+  return x;
+}
+
+const labelCache = new Map();
+function label(text, fontName, color, shade = color) {
+  const key = `${text}|${fontName}|${color}|${shade}`;
+  let canvas = labelCache.get(key);
+  if (canvas) return canvas;
+  const height = FONTS[fontName].height;
+  const pix = new Pix(textWidth(text, fontName) + 4, height + 5);
+  writeText(pix, text, 2, 1, color, fontName);
+  if (shade !== color) {
+    for (let y = 1 + Math.ceil(height * 0.6); y < height + 1; y++) for (let x = 0; x < pix.w; x++) if (pix.get(x, y)) pix.set(x, y, shade);
+  }
+  pix.outline(C.plum, true);
+  for (let x = 0; x < pix.w; x++) {
+    for (let y = pix.h - 1; y > 0; y--) if (!pix.get(x, y) && pix.get(x, y - 1) === C.plum) { pix.set(x, y, C.plum); break; }
+  }
+  if (labelCache.size > 160) labelCache.clear();
+  canvas = pix.canvas();
+  labelCache.set(key, canvas);
+  return canvas;
+}
+
+function promptLine(parts) {
+  const widths = parts.map((part) => textWidth(part.text, "thin") + (part.key ? 8 : 0));
+  const pix = new Pix(widths.reduce((sum, w) => sum + w + 4, 0) + 8, 17);
+  pix.rect(1, 0, pix.w - 2, 17, C.plum).rect(0, 1, pix.w, 15, C.plum).rect(1, 14, pix.w - 2, 1, C.wine);
+  let x = 6;
+  parts.forEach((part, i) => {
+    if (!part.key) writeText(pix, part.text, x, 4, C.cream);
+    x += widths[i] + 4;
+  });
+  x = 6;
+  parts.forEach((part, i) => {
+    if (part.key) {
+      const w = widths[i];
+      pix.rect(x + 1, 2, w - 2, 12, C.cream).rect(x, 3, w, 10, C.cream).rect(x + 1, 13, w - 2, 1, C.honey).rect(x, 12, w, 1, C.butter);
+      writeText(pix, part.text, x + 4, 4, C.plum);
+    }
+    x += widths[i] + 4;
+  });
+  return pix.canvas();
+}
+
+const VANILLA_SPONGE = [C.caramel, C.honey, C.butter];
+const COCOA_SPONGE = [C.cocoa, C.toffee, C.caramel];
+const FLAVORS = [
+  { name: "strawberry", icing: [C.berry, C.rose, C.pink, C.blush], sponge: VANILLA_SPONGE, filling: "strawberry", sprinkles: [C.cream, C.lemon, C.mintLight] },
+  { name: "mint", icing: [C.teal, C.jade, C.mint, C.mintLight], sponge: COCOA_SPONGE, filling: "chips", sprinkles: [C.cocoa, C.cream, C.cocoa] },
+  { name: "lemon", icing: [C.caramel, C.amber, C.lemon, C.cream], sponge: VANILLA_SPONGE, filling: "lemon", sprinkles: [C.cream, C.rose, C.jade] },
+  { name: "chocolate", icing: [C.wine, C.cocoa, C.toffee, C.caramel], sponge: COCOA_SPONGE, filling: "cherry", sprinkles: [C.pink, C.cream, C.lemon] },
+  { name: "blueberry", icing: [C.navy, C.indigo, C.violet, C.lilac], sponge: VANILLA_SPONGE, filling: "blueberry", sprinkles: [C.cream, C.pink, C.mintLight] },
+  { name: "caramel", icing: [C.toffee, C.caramel, C.honey, C.butter], sponge: COCOA_SPONGE, filling: "nuts", sprinkles: [C.cream, C.cocoa, C.cream] },
+];
+const FILLINGS = {
+  strawberry: { rows: [".RR.", "RPPR", "RPPR"], key: { R: C.cherry, P: C.pink }, every: 9 },
+  lemon: { rows: ["AAAA", "LCLA", ".AA."], key: { A: C.amber, L: C.lemon, C: C.cream }, every: 10 },
+  cherry: { rows: [".RR", "RWR", "DRR"], key: { R: C.cherry, W: C.blush, D: C.ruby }, every: 11 },
+  blueberry: { rows: [".VI", "VII", "INI"], key: { V: C.violet, I: C.indigo, N: C.navy }, every: 6 },
+  chips: { rows: ["K.", "KK"], key: { K: C.cocoa }, every: 5 },
+  nuts: { rows: ["HH.", "HTT"], key: { H: C.honey, T: C.toffee }, every: 7 },
+};
+
+function icingDepths(width, seed) {
+  const depths = new Int8Array(width);
+  let x = 0;
+  let n = seed * 131;
+  while (x < width) {
+    const drip = 3 + Math.floor(hash(n++) * 3);
+    const gap = 2 + Math.floor(hash(n++) * 2);
+    const long = 4 + Math.floor(hash(n++) * 4);
+    for (let i = 0; i < drip && x < width; i++, x++) depths[x] = long - (i === 0 || i === drip - 1 ? 1 : 0);
+    for (let i = 0; i < gap && x < width; i++, x++) depths[x] = 2;
+  }
+  return depths;
+}
+
+function paintLayer(width, flavorIndex, seed, cutLeft = false, cutRight = false) {
+  const flavor = FLAVORS[flavorIndex];
+  const [deep, base, light, shine] = flavor.icing;
+  const pix = new Pix(width + 2, TOP_DEPTH + FACE_HEIGHT + 2);
+  const roundBack = [5, 3, 2, 1, 0, 0];
+  const roundFace = (y) => (y === 0 ? 0 : y === FACE_HEIGHT - 1 ? 2 : y === FACE_HEIGHT - 2 ? 1 : 0);
+  const small = width < 14;
+  for (let y = 0; y < TOP_DEPTH; y++) {
+    const inset = small ? Math.min(1, roundBack[y]) : roundBack[y];
+    const from = cutLeft ? 0 : inset;
+    const to = width - (cutRight ? 0 : inset);
+    for (let x = from; x < to; x++) {
+      let color = y === 0 ? base : light;
+      if (y >= 1 && y <= 2 && x > from + 2 && x < from + width * 0.34) color = shine;
+      if (y === 5 && x > width * 0.12 && x < width * 0.8) color = shine;
+      if (x > to - 4 && y < 5) color = base;
+      pix.set(x + 1, y + 1, color);
+    }
+  }
+  for (let i = 0; i < width / 6; i++) {
+    const x = 4 + Math.floor(hash(seed * 77 + i) * (width - 9));
+    const y = 2 + Math.floor(hash(seed * 91 + i) * 3);
+    const color = flavor.sprinkles[i % 3];
+    pix.set(x, y, color);
+    pix.set(x + 1, y, color);
+  }
+  const faceTop = TOP_DEPTH + 1;
+  const depths = icingDepths(width, seed);
+  const [spongeDark, sponge, spongeLight] = flavor.sponge;
+  for (let y = 0; y < FACE_HEIGHT; y++) {
+    const inset = small ? 0 : roundFace(y);
+    const from = cutLeft ? 0 : inset;
+    const to = width - (cutRight ? 0 : inset);
+    for (let x = from; x < to; x++) {
+      const depth = depths[x];
+      const grain = hash(seed * 1009 + x * 57 + y * 911);
+      let color;
+      if (y < depth) {
+        color = y === depth - 1 && depth > 2 ? deep : base;
+        if (y === 0) color = light;
+        if (depth > 3 && y > 0 && y < depth - 1 && depths[x - 1] < depths[x]) color = light;
+      } else if (y === depth) color = spongeDark;
+      else if (y === 7 || y === 8) color = C.cream;
+      else if (y === 9) color = C.butter;
+      else if (y === FACE_HEIGHT - 1) color = spongeDark;
+      else color = grain < 0.13 ? spongeDark : grain > 0.86 ? spongeLight : sponge;
+      if (x >= width - 4 && !cutRight) color = DARKER[color] || color;
+      if (cutLeft && x < 2 && y !== 7 && y !== 8) color = grain > 0.5 ? spongeLight : sponge;
+      if (cutRight && x >= width - 2 && y !== 7 && y !== 8) color = grain > 0.6 ? sponge : spongeDark;
+      pix.set(x + 1, faceTop + y, color);
+    }
+  }
+  const filling = FILLINGS[flavor.filling];
+  const pieceWidth = filling.rows[0].length;
+  for (let x = 3 + (seed % 4); x + pieceWidth < width - 3; x += filling.every + Math.floor(hash(seed + x) * 3)) {
+    pix.grid(x + 1, faceTop + (filling.rows.length === 2 ? 7 : 7), filling.rows, filling.key);
+  }
+  return pix.outline(C.plum);
+}
+
+const CHUNK_TURNS = 12;
+function chunkFrames(pix) {
+  return Array.from({ length: CHUNK_TURNS }, (_, i) => pix.rotate((i / CHUNK_TURNS) * Math.PI * 2).canvas());
+}
+
+function paintStand() {
+  const pix = new Pix(98, 20);
+  pix.part((p) => p.rect(39, 8, 20, 9, C.jade).rect(42, 8, 5, 9, C.mint).rect(54, 8, 5, 9, C.teal).rect(34, 15, 30, 3, C.jade).rect(36, 15, 14, 1, C.mintLight).rect(34, 17, 30, 1, C.teal), C.plum);
+  pix.part((p) => {
+    p.ball(48.5, 5, 46, 4, C.mint);
+    p.ball(48.5, 4, 45, 3, C.mintLight);
+    p.ball(48.5, 4, 40, 2, C.mint);
+    for (let x = 6; x < 92; x += 5) {
+      const y = 6 + Math.round(3 * Math.sqrt(Math.max(0, 1 - ((x + 1 - 48.5) / 47) ** 2)));
+      p.rect(x, y, 3, 2, x < 60 ? C.cream : C.mint).set(x + 1, y + 2, C.jade);
+    }
+  }, C.plum);
+  return pix.outline(C.plum);
+}
+
+const FUR = [C.furDark, C.fur, C.furLight];
+const SKIN = [C.rose, C.pink, C.blush];
+const WHITE = [C.butter, C.cream, C.cream];
+const MOUSE_WIDTH = 44;
+const MOUSE_HEIGHT = 46;
+const MOUSE_FOOT = 42;
+
+const EYES = {
+  open: [".KK...KK.", "KWKK.KWKK", "KKKK.KKKK", ".KK...KK."],
+  blink: [".........", ".........", "KKKK.KKKK", "........."],
+  happy: [".KK...KK.", "KKKK.KKKK", "K..K.K..K", "........."],
+  wide: [".WW...WW.", "WWWW.WWWW", "WKKW.WKKW", "WKKW.WKKW", ".WW...WW."],
+  dizzy: ["KK.....KK", "..KK.KK..", "..KK.KK..", "KK.....KK"],
+};
+const MOUTHS = {
+  smile: [".NNN.", "..N..", "K.K.K", ".K.K."],
+  grin: [".NNN.", "KKKKK", "KRRRK", ".KPK."],
+  gasp: [".NNN.", "..K..", ".KRK.", ".KRK.", "..K.."],
+  wobble: [".NNN.", ".....", ".K.K.", "K.K.K"],
+};
+
+function paintMouse({ squash = 0, arms = "down", eyes = "open", mouth = "smile", ear = 0, hat = 0, look = 0, tail = 0, feet = true, tilt = 0 }) {
+  const pix = new Pix(MOUSE_WIDTH, MOUSE_HEIGHT);
+  const cx = 22;
+  const ground = MOUSE_FOOT - 1;
+  const headY = ground - 14 + squash;
+  const wide = squash * 0.6;
+  const line = C.plum;
+  pix.part((p) => {
+    p.line(cx - 7, ground - 2, cx - 12, ground - 2, C.pink, 2);
+    p.line(cx - 12, ground - 2, cx - 15, ground - 5 - tail, C.pink, 2);
+    p.line(cx - 15, ground - 5 - tail, cx - 14, ground - 8 - tail, C.rose, 2);
+  }, line);
+  if (feet) pix.part((p) => p.ball(cx - 4.5, ground - 0.5, 3, 1.4, SKIN).ball(cx + 5, ground - 0.5, 3, 1.4, SKIN), line);
+  pix.part((p) => {
+    p.ball(cx, ground - 6 + squash * 0.5, 9 + wide, 6 - squash * 0.4, FUR);
+    p.ball(cx + 0.5, ground - 5 + squash * 0.5, 5.5 + wide, 4 - squash * 0.3, [C.vanilla, C.cream, C.cream]);
+  }, line);
+  for (const side of [-1, 1]) {
+    pix.part((p) => {
+      p.ball(cx + side * (9 + wide * 0.5), headY - 6 + ear, 4.6, 4.6, FUR);
+      p.ball(cx + side * (9 + wide * 0.5) + 0.2, headY - 5.5 + ear, 2.6, 2.8, SKIN);
+    }, line);
+  }
+  pix.part((p) => {
+    p.ball(cx, headY, 10.6 + wide, 7.4 - squash * 0.2, FUR);
+    p.ball(cx + look, headY + 3, 5.4, 3.4, [C.furLight, C.cream, C.cream]);
+  }, line);
+  const faceX = cx - 4 + look;
+  pix.grid(faceX, headY - 3, EYES[eyes], { K: C.plum, W: C.cream });
+  pix.grid(cx - 2 + look, headY + 2, MOUTHS[mouth], { N: C.rose, K: C.plum, R: C.cherry, P: C.pink });
+  pix.rect(cx - 8 + look, headY + 2, 3, 2, C.pink).rect(cx + 6 + look, headY + 2, 3, 2, C.pink);
+  pix.part((p) => {
+    const y = headY + 7 - Math.max(0, squash - 1);
+    p.rect(cx - 7, y, 15, 2, C.cherry).rect(cx - 5, y + 2, 11, 1, C.ruby).rect(cx - 6, y, 5, 1, C.coral);
+    p.rect(cx + 3, y + 2, 3, 3, C.cherry).set(cx + 5, y + 4, C.ruby);
+  }, line);
+  pix.part((p) => {
+    const at = { down: [9, ground - 6], up: [12, headY + 2], out: [12, ground - 8], cling: [7, ground - 5] }[arms];
+    p.ball(cx - at[0], at[1] + squash * 0.3, 2.2, 2.4, FUR);
+    p.ball(cx + at[0], at[1] + squash * 0.3, 2.2, 2.4, FUR);
+  }, line);
+  pix.part((p) => {
+    const y = headY - 7 - hat;
+    p.ball(cx - 4 + tilt, y - 6, 4, 3.6, WHITE);
+    p.ball(cx + 5 + tilt, y - 6, 4, 3.6, [C.honey, C.vanilla, C.cream]);
+    p.ball(cx + tilt, y - 8, 4.6, 4, WHITE);
+    p.rect(cx - 5 + tilt, y - 5, 11, 3, C.cream).rect(cx + 3 + tilt, y - 5, 3, 3, C.vanilla);
+    p.rect(cx - 2 + tilt, y - 5, 1, 3, C.butter).rect(cx + 2 + tilt, y - 5, 1, 3, C.butter);
+    p.rect(cx - 5, y - 2, 11, 3, C.cherry).rect(cx - 4, y - 2, 4, 1, C.coral).rect(cx - 5, y, 11, 1, C.ruby);
+  }, line);
+  return pix.outline(C.plum);
+}
+
+function paintSplat(frame) {
+  const pix = new Pix(MOUSE_WIDTH + 12, MOUSE_HEIGHT);
+  pix.stamp(paintMouse({ eyes: frame === 1 ? "blink" : "dizzy", mouth: "wobble", squash: 0, ear: 2, arms: "cling", feet: false, hat: -1, tilt: frame === 1 ? 2 : 3 }), 6, 0);
+  const cx = 28;
+  const ground = MOUSE_FOOT;
+  pix.part((p) => {
+    const tones = [C.butter, C.cream, C.cream];
+    p.ball(cx - 13, ground - 3, 7, 3.6, tones).ball(cx + 13, ground - 3, 7, 3.6, tones);
+    p.ball(cx - 7, ground - 4, 6, 4.4, tones).ball(cx + 8, ground - 4, 6, 4.4, tones);
+    p.ball(cx, ground - 3, 9, 3.6, tones);
+    p.rect(cx - 17, ground, 35, 1, C.butter).rect(cx - 15, ground - 1, 31, 1, C.vanilla);
+    p.rect(cx - 10, ground - 3, 4, 1, C.vanilla).rect(cx + 4, ground - 2, 6, 1, C.vanilla);
+    p.rect(cx - 15, ground - 4, 2, 1, C.cherry).rect(cx + 14, ground - 3, 2, 1, C.jade).rect(cx + 1, ground - 1, 2, 1, C.rose);
+  }, C.plum);
+  pix.part((p) => p.ball(cx + 10, ground - 16, 3, 2, [C.butter, C.cream, C.cream]), C.furDark);
+  return pix.outline(C.plum);
+}
+
+const mouse = {
+  idle: [-1, 0, 1].map((look) => [0, 1].map((squash) => paintMouse({ squash, look: look * 2, tail: squash }).canvas())),
+  blink: paintMouse({ eyes: "blink" }).canvas(),
+  crouch: paintMouse({ squash: 3, eyes: "blink", arms: "down" }).canvas(),
+  rise: paintMouse({ squash: -2, arms: "up", eyes: "open", mouth: "grin", ear: 2, tail: -3 }).canvas(),
+  fall: paintMouse({ squash: -1, arms: "out", eyes: "wide", mouth: "gasp", ear: -2, hat: 2, tail: 3 }).canvas(),
+  land: paintMouse({ squash: 2, arms: "out", eyes: "happy", mouth: "smile", ear: 1 }).canvas(),
+  cheer: [
+    paintMouse({ squash: 0, arms: "up", eyes: "happy", mouth: "grin", tail: 3 }).canvas(),
+    paintMouse({ squash: -1, arms: "up", eyes: "happy", mouth: "grin", ear: 1, hat: 1 }).canvas(),
+  ],
+  worry: [0, 1].map((n) => paintMouse({ squash: n, arms: "out", eyes: "wide", mouth: "wobble" }).canvas()),
+  shock: paintMouse({ squash: 0, arms: "up", eyes: "wide", mouth: "gasp", ear: -1, hat: 3 }).canvas(),
+  splat: [paintSplat(0).canvas(), paintSplat(1).canvas()],
+};
+
+const LOGO_STYLES = {
+  cream: { top: C.cream, middle: C.vanilla, low: C.butter, edge: C.honey, icing: C.rose, icingLight: C.pink, icingDeep: C.berry, sprinkles: [C.lemon, C.mintLight, C.cream] },
+  rose: { top: C.coral, middle: C.cherry, low: C.cherry, edge: C.ruby, icing: C.cream, icingLight: C.cream, icingDeep: C.butter, sprinkles: [C.jade, C.rose, C.amber] },
+};
+
+function paintLogo(lines, zoom, cherryAt) {
+  const font = zoom === 2 ? "giant" : "huge";
+  const wordGap = 9 * zoom;
+  const rowStep = zoom === 2 ? 44 : 23;
+  const pad = 5 * zoom;
+  const topPad = 9 * zoom;
+  const drop = zoom === 2 ? 9 : 6;
+  const widths = lines.map((line) => line.reduce((sum, word) => sum + textWidth(word.text, font) + wordGap, -wordGap));
+  const width = Math.max(...widths) + pad * 2;
+  const height = topPad + rowStep * (lines.length - 1) + 18 * zoom + drop + 6;
+  const face = new Pix(width, height);
+  const owner = new Pix(width, height);
+  const styles = [];
+  lines.forEach((line, row) => {
+    let x = Math.floor((width - widths[row]) / 2);
+    for (const word of line) {
+      styles.push({ ...LOGO_STYLES[word.style], y: topPad + row * rowStep });
+      x = writeText(owner, word.text, x, topPad + row * rowStep, styles.length, font) - FONTS[font].gap + wordGap;
+    }
+  });
+  const near = (x, y, r) => {
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.abs(i) + Math.abs(j) < r * 2 && owner.get(x + i, y + j)) return true;
+    return false;
+  };
+  const halo = new Pix(width, height);
+  const core = new Pix(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (near(x, y, zoom + 1)) halo.set(x, y, 1);
+      if (near(x, y, zoom)) core.set(x, y, 1);
+    }
+  }
+  for (let e = drop; e >= 0; e--) {
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (halo.get(x, y - e)) face.set(x, y, C.plum);
+  }
+  for (let e = drop - 1; e >= 3; e--) {
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (core.get(x, y - e)) face.set(x, y, e === drop - 1 ? C.wine : C.mauve);
+  }
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (halo.get(x, y)) face.set(x, y, C.plum);
+  const drips = icingDepths(Math.ceil(width / zoom), 5);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const style = styles[owner.get(x, y) - 1];
+      if (!style) continue;
+      const row = Math.floor((y - style.y) / zoom);
+      const line = y - style.y;
+      let color = row < 10 ? style.top : row < 14 ? style.middle : style.low;
+      if (!owner.get(x, y + 1)) color = style.edge;
+      else if (!owner.get(x + 1, y) && row > 3) color = style.low;
+      const drip = drips[Math.floor(x / zoom)];
+      const rounded = zoom === 2 && x % 2 !== (drips[Math.floor(x / zoom) - 1] < drip ? 1 : 0) && drip !== drips[Math.floor(x / zoom) + (x % 2 ? 1 : -1)] ? 1 : 0;
+      const reach = (drip + 3) * zoom - rounded;
+      if (line < reach) {
+        color = line === reach - 1 ? style.icingDeep : style.icing;
+        if (row === 1 || (row === 2 && !owner.get(x - 1, y))) color = style.icingLight;
+        if (row > 1 && line < reach - 2 && hash(Math.floor(x / zoom) * 31 + y * 877) < 0.07) color = pick(style.sprinkles, x + y);
+      }
+      face.set(x, y, color);
+    }
+  }
+  if (cherryAt !== undefined) {
+    const x = Math.floor((width - widths[0]) / 2) + cherryAt;
+    const z = zoom;
+    face.part((p) => {
+      p.line(x + 4 * z, 3 * z, x + 7 * z, 0, C.jade, z);
+      p.ball(x + 3 * z, 6 * z, 4 * z, 3.6 * z, [C.ruby, C.cherry, C.coral]);
+      p.rect(x, 4 * z, 2 * z, z, C.cream).rect(x, 5 * z, z, z, C.cream);
+    }, C.plum);
+    face.outline(C.plum);
+  }
+  return face.canvas();
+}
+
+const TILE_TONES = { light: C.cream, base: C.vanilla, low: C.butter, lip: C.mauve };
+const BUTTON_TONES = { light: C.coral, base: C.cherry, low: C.ruby, lip: C.wine };
+
+function paintPlate(w, h, tones, pressed, decorate) {
+  const pix = new Pix(w, h + 1);
+  const top = pressed ? 2 : 0;
+  const lip = 3;
+  const bottom = h - 1;
+  pix.rect(1, top, w - 2, h - top, C.plum).rect(0, top + 1, w, h - 2 - top, C.plum);
+  pix.rect(1, bottom - lip, w - 2, lip, tones.lip);
+  const faceBottom = pressed ? bottom - 1 : bottom - lip;
+  pix.rect(1, top + 1, w - 2, faceBottom - top - 1, tones.base);
+  pix.rect(1, top + 1, w - 2, 2, tones.light).rect(1, top + 1, 1, faceBottom - top - 1, tones.light);
+  pix.rect(1, faceBottom - 2, w - 2, 2, tones.low);
+  pix.set(1, top + 1, C.plum);
+  pix.set(w - 2, top + 1, C.plum);
+  decorate(pix, top, faceBottom);
+  return pix.canvas();
+}
+
+const ICONS = {
+  pause: ["KK.KK", "KK.KK", "KK.KK", "KK.KK", "KK.KK", "KK.KK", "KK.KK"],
+  resume: ["KK....", "KKKK..", "KKKKKK", "KKKKKK", "KKKK..", "KK...."],
+  sound: ["...K...K.", "..KK.K..K", "KKKK..K.K", "KKKK..K.K", "KKKK..K.K", "..KK.K..K", "...K...K."],
+  muted: ["...K.....", "..KK.R.R.", "KKKK.R.R.", "KKKK..R..", "KKKK.R.R.", "..KK.R.R.", "...K....."],
+  crown: ["R....R....R", "A...AAA...A", "AA.AALAA.AA", "ALLALLLALLA", "ALLLLLLLLLA", "HHHHHHHHHHH", "RRTRRTRRTRR"],
+};
+const ICON_KEY = { K: C.plum, R: C.cherry, A: C.amber, L: C.lemon, H: C.caramel, T: C.toffee };
+
+function iconTile(name) {
+  const rows = ICONS[name];
+  const w = 18;
+  return [false, true].map((pressed) => paintPlate(w, 18, TILE_TONES, pressed, (pix, top, bottom) => {
+    pix.grid(Math.floor((w - rows[0].length) / 2), Math.floor((top + bottom + 1 - rows.length) / 2), rows, ICON_KEY);
+  }));
+}
+
+function mainButton(text, withArrow) {
+  const w = 72;
+  return [false, true].map((pressed) => paintPlate(w, 24, BUTTON_TONES, pressed, (pix, top) => {
+    const wordWidth = textWidth(text, "chunky") + (withArrow ? 11 : 0);
+    const x = Math.floor((w - wordWidth) / 2);
+    const word = new Pix(w, 24);
+    if (withArrow) {
+      const arrow = ["##.....", "####...", "######.", "#######", "#######", "######.", "####...", "##....."];
+      word.grid(x, top + 6, arrow, { "#": C.cream });
+    }
+    writeText(word, text, x + (withArrow ? 11 : 0), top + 6, C.cream, "chunky");
+    for (let y = 23; y >= 0; y--) for (let i = 0; i < w; i++) if (word.get(i, y)) pix.set(i, y + 1, C.plum);
+    pix.stamp(word, 0, 0);
+    pix.rect(3, top + 2, 4, 1, C.blush);
+  }));
+}
+
+function bestTile(best) {
+  const text = String(best);
+  const w = 11 + textWidth("BEST", "thin") + textWidth(text, "chunky") + 17;
+  return paintPlate(w, 18, TILE_TONES, false, (pix, top) => {
+    pix.grid(5, top + 4, ICONS.crown, ICON_KEY);
+    const x = writeText(pix, "BEST", 19, top + 4, C.plum);
+    writeText(pix, text, x + 2, top + 3, C.cherry, "chunky");
+  });
+}
+
+const GLASS_WARM = [C.honey, C.amber, C.butter, C.cream];
+const GLASS_COOL = [C.teal, C.jade, C.mint, C.mintLight];
+
+function paintGlass(pix, x, y, w, h, tones) {
+  pix.rect(x, y, w, h, tones[1]);
+  pix.rect(x, y, w, Math.floor(h * 0.35), tones[0]);
+  for (let i = 0; i < h; i++) {
+    const at = x + Math.floor((h - i) * 0.6);
+    if (at + 1 < x + w) pix.rect(at, y + i, 2, 1, tones[2]);
+    if (at + 4 < x + w) pix.set(at + 4, y + i, tones[3]);
+  }
+}
+
+function paintWindow(pix, x, y, w, h, { glass = GLASS_WARM, shutter = null, box = null }) {
+  if (shutter) {
+    for (const sx of [x - 7, x + w + 1]) {
+      pix.rect(sx, y - 1, 6, h + 2, C.plum).rect(sx + 1, y, 4, h, shutter[1]).rect(sx + 1, y, 1, h, shutter[0]);
+      for (let j = 2; j < h - 1; j += 3) pix.rect(sx + 2, y + j, 3, 1, shutter[2]);
+    }
+  }
+  pix.rect(x - 1, y - 1, w + 2, h + 2, C.plum);
+  pix.rect(x, y, w, h, C.cream);
+  paintGlass(pix, x + 1, y + 1, w - 2, h - 2, glass);
+  pix.rect(x + Math.floor(w / 2), y, 1, h, C.vanilla).rect(x, y + Math.floor(h * 0.45), w, 1, C.vanilla);
+  pix.rect(x - 2, y + h, w + 4, 3, C.plum).rect(x - 1, y + h, w + 2, 1, C.cream).rect(x - 1, y + h + 1, w + 2, 1, C.butter);
+  if (box) {
+    const by = y + h - 3;
+    pix.rect(x - 2, by, w + 4, 6, C.plum).rect(x - 1, by + 1, w + 2, 4, C.caramel).rect(x - 1, by + 1, w + 2, 1, C.honey).rect(x - 1, by + 4, w + 2, 1, C.toffee);
+    for (let i = -1; i < w + 1; i++) {
+      const n = hash(x * 13 + i * 7 + y);
+      const tall = 1 + Math.floor(n * 3);
+      pix.rect(x + i, by - tall + 1, 1, tall, n > 0.5 ? C.jade : C.teal);
+      if (i % 3 === 0) pix.rect(x + i, by - tall, 2, 2, box).set(x + i, by - tall, C.blush);
+    }
+  }
+}
+
+function paintAwning(pix, x, y, w, a, b) {
+  const h = 12;
+  pix.rect(x - 1, y - 1, w + 2, h + 2, C.plum);
+  for (let i = 0; i < w; i++) {
+    const stripe = Math.floor(i / 6) % 2 ? a : b;
+    for (let j = 0; j < h; j++) pix.set(x + i, y + j, j < 2 ? stripe[0] : j > h - 4 ? stripe[2] : stripe[1]);
+  }
+  for (let i = 0; i < w; i += 6) {
+    const stripe = Math.floor(i / 6) % 2 ? a : b;
+    const span = Math.min(6, w - i);
+    pix.rect(x + i - 1, y + h, span + 2, 4, C.plum).rect(x + i, y + h + 4, span, 1, C.plum);
+    pix.rect(x + i, y + h, span, 3, stripe[1]).rect(x + i + 1, y + h + 3, Math.max(0, span - 2), 1, stripe[2]);
+  }
+}
+
+const SIGN_ICONS = {
+  cupcake: { rows: ["....RR....", "...PPPP...", "..PPPWPP..", ".PWPPPPPP.", ".DPPPPPPD.", "..HTHTHT..", "..HTHTHT..", "...HTHT..."], key: { R: C.cherry, P: C.pink, W: C.cream, D: C.rose, H: C.honey, T: C.caramel } },
+  cup: { rows: ["..W..W....", "...W..W...", "CCCCCCCC..", "CRCCRCCCCC", "CCCCCCCC.C", "CCCRCCCBCC", ".CCCCCB...", "BBBBBBBBB."], key: { C: C.cream, R: C.cherry, B: C.butter, W: C.vanilla } },
+  candy: { rows: ["..........", "P...RR...P", "PPCRRCRCPP", ".PRRCRRRP.", ".PRCRRCRP.", "PPRRRCRRPP", "P...RR...P", ".........."], key: { P: C.pink, R: C.cherry, C: C.cream } },
+  flower: { rows: ["...PP.....", ".PPPPPP...", ".PPLLPP...", "PPPLLPPP..", ".PPPPPP...", "..PPPP.J..", "....J.JJ..", "....JJJ..."], key: { P: C.rose, L: C.lemon, J: C.jade } },
+};
+
+const DISPLAY = {
+  bread: [
+    ["..HHHHHH..", ".HBHHBHHC.", "HHHHHHHHHC", "CCCCCCCCCC"],
+    ["..HH..", ".HBHC.", "HHC.HC", "HC...C"],
+    [".PPPP.", "PWPPPD", "PPPPDD", "HTHTHT", ".THTH."],
+  ],
+  tea: [
+    ["...J...", ".MMMMM.", "MWMMMMJ", "MMMMMJJ", ".JJJJJ."],
+    ["CCCCC.", "CCCCCC", ".CCC.."],
+    [".RR.", "RRRR", "TTTT", "TTTT"],
+  ],
+  sweets: [
+    [".RR.", "RWRR", "RRRD", ".DD.", ".CC.", ".CC."],
+    ["CCCCC", "PLJPL", "LPLJP", "JLPLJ", "CCCCC"],
+    [".LL.", "LWLA", "LLAA", ".CC.", ".CC."],
+  ],
+  flowers: [
+    [".P.L.", "PPLLL", ".JPJ.", "TTTT.", ".TT.."],
+    ["R.R.R", "RRRRR", ".JJJ.", ".MMM.", ".MMM."],
+    [".L.V.", "LLVVV", ".JLJ.", "HHHH.", ".HH.."],
+  ],
+};
+const DISPLAY_KEY = { H: C.caramel, B: C.butter, C: C.cream, P: C.rose, W: C.cream, D: C.berry, T: C.toffee, J: C.teal, M: C.mint, R: C.cherry, L: C.lemon, A: C.amber, V: C.violet };
+
+function paintHouse(o) {
+  const w = o.width;
+  const ground = 50;
+  const upper = 36 * o.floors;
+  const chimney = 12;
+  const H = ground + upper + o.roofHeight + chimney;
+  const pix = new Pix(w + 12, H);
+  const ox = 6;
+  const [wallLight, wall, wallDark] = o.wall;
+  const roofBase = chimney + o.roofHeight;
+  pix.rect(ox, roofBase - 2, w, H - roofBase + 2, wall);
+  for (let i = 0; i < w * 1.3; i++) {
+    const x = ox + 3 + Math.floor(hash(o.seed * 7 + i * 3) * (w - 10));
+    const y = roofBase + 6 + Math.floor(hash(o.seed * 11 + i * 5) * (H - roofBase - 12) / 4) * 4;
+    pix.rect(x, y, 4, 1, i % 3 ? wallDark : wallLight);
+  }
+  pix.rect(ox, roofBase, 2, H - roofBase, wallLight).rect(ox + w - 5, roofBase, 5, H - roofBase, wallDark);
+  for (let y = roofBase + 4; y < H - 6; y += 8) pix.rect(ox + w - 7, y, 7, 4, wallDark).rect(ox, y, 5, 4, wallLight);
+
+  const [roofLight, roof, roofDark] = o.roof;
+  const chimneyX = ox + Math.floor(w * (o.chimneyAt || 0.7));
+  pix.part((p) => p.rect(chimneyX, 3, 10, o.roofHeight, C.caramel).rect(chimneyX, 3, 3, o.roofHeight, C.honey).rect(chimneyX + 8, 3, 2, o.roofHeight, C.toffee).rect(chimneyX - 1, 1, 12, 3, C.butter).rect(chimneyX - 1, 3, 12, 1, C.caramel), C.plum);
+  pix.part((p) => {
+    for (let j = 0; j < o.roofHeight; j++) {
+      const t = j / o.roofHeight;
+      const inset = o.gable ? Math.round((1 - t) * (w / 2 - 6)) - 4 : Math.round((1 - t) * 9) - 4;
+      for (let x = ox + inset; x < ox + w - inset; x++) {
+        const scale = (x + (Math.floor(j / 4) % 2) * 3) % 6;
+        const inRow = j % 4;
+        let color = roof;
+        if (inRow === 3 || (inRow === 2 && scale === 0)) color = roofDark;
+        else if (inRow === 0 && scale > 1 && scale < 4) color = roofLight;
+        if (j < 2) color = roofLight;
+        if (x > ox + w - inset - 8 && color === roof) color = roofDark;
+        p.set(x, chimney + j, color);
+      }
+    }
+  }, C.plum);
+  if (o.dormer) {
+    const dx = ox + Math.floor(w / 2) - 9;
+    const dy = chimney + o.roofHeight - 21;
+    pix.part((p) => {
+      for (let j = 0; j < 7; j++) p.rect(dx + 8 - j - 1, dy + j, 4 + j * 2, 1, j === 6 ? roofDark : roofLight);
+      p.rect(dx + 2, dy + 7, 16, 12, wall).rect(dx + 2, dy + 7, 2, 12, wallLight);
+    }, C.plum);
+    paintWindow(pix, dx + 6, dy + 8, 8, 9, {});
+  }
+  pix.part((p) => p.rect(ox - 4, roofBase - 1, w + 8, 5, C.cream).rect(ox - 4, roofBase + 1, w + 8, 1, C.vanilla).rect(ox - 4, roofBase + 2, w + 8, 2, C.butter), C.plum);
+  for (let x = ox; x < ox + w; x += 5) pix.rect(x, roofBase + 5, 3, 2, C.butter);
+
+  for (let floor = 0; floor < o.floors; floor++) {
+    const y = roofBase + 13 + floor * 36;
+    const count = w > 60 ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const x = ox + Math.floor((w * (i + 0.5)) / count) - 7;
+      paintWindow(pix, x, y, 14, 17, { glass: (i + floor + o.seed) % 3 ? GLASS_WARM : GLASS_COOL, shutter: o.shutter, box: floor === o.floors - 1 ? o.flowers : null });
+    }
+  }
+
+  const shopTop = H - ground;
+  pix.rect(ox - 1, shopTop - 1, w + 2, 11, C.plum).rect(ox, shopTop, w, 9, o.signTone[1]).rect(ox, shopTop, w, 1, o.signTone[0]).rect(ox, shopTop + 8, w, 1, o.signTone[2]);
+  writeText(pix, o.sign, ox + (o.signAt || Math.floor(w / 2)) - Math.floor(textWidth(o.sign, "thin") / 2), shopTop + 1, C.cream);
+  const doorW = 17;
+  const doorX = o.doorLeft ? ox + 5 : ox + w - doorW - 5;
+  const winX = o.doorLeft ? ox + doorW + 11 : ox + 5;
+  const winW = w - doorW - 17;
+  const winY = shopTop + 21;
+  pix.rect(winX - 1, winY - 1, winW + 2, 22, C.plum).rect(winX, winY, winW, 20, C.cream).rect(winX + 1, winY + 1, winW - 2, 18, C.amber);
+  pix.rect(winX + 1, winY + 1, winW - 2, 6, C.honey).rect(winX + 3, winY + 8, winW - 6, 9, C.butter);
+  for (const [shelfY, start] of [[winY + 11, 0], [winY + 19, 1]]) {
+    pix.rect(winX + 1, shelfY, winW - 2, 1, C.toffee);
+    let x = winX + 3;
+    for (let i = start; x < winX + winW - 8; i++) {
+      const item = DISPLAY[o.display][i % 3];
+      pix.grid(x, shelfY - item.length, item, DISPLAY_KEY);
+      x += item[0].length + 2;
+    }
+  }
+  for (let j = 0; j < 9; j++) pix.set(winX + winW - 4 - j, winY + 2 + j, C.cream);
+  pix.rect(winX - 2, winY + 20, winW + 4, 4, C.plum).rect(winX - 1, winY + 20, winW + 2, 2, C.cream).rect(winX - 1, winY + 22, winW + 2, 1, C.butter);
+  pix.rect(doorX - 1, shopTop + 18, doorW + 2, 32, C.plum).rect(doorX, shopTop + 19, doorW, 31, o.door[1]).rect(doorX, shopTop + 19, 2, 31, o.door[0]).rect(doorX + doorW - 2, shopTop + 19, 2, 31, o.door[2]);
+  pix.rect(doorX + 3, shopTop + 21, doorW - 6, 17, C.plum);
+  paintGlass(pix, doorX + 4, shopTop + 22, doorW - 8, 15, GLASS_WARM);
+  pix.rect(doorX + 4, shopTop + 41, doorW - 8, 6, o.door[2]).rect(doorX + 4, shopTop + 41, doorW - 8, 1, o.door[0]).rect(doorX + doorW - 4, shopTop + 39, 2, 2, C.lemon);
+  pix.rect(ox, H - 4, doorX - ox - 1, 4, C.wine).rect(doorX + doorW + 1, H - 4, ox + w - doorX - doorW - 1, 4, C.wine);
+  pix.rect(ox, H - 4, doorX - ox - 1, 1, C.mauve).rect(doorX + doorW + 1, H - 4, ox + w - doorX - doorW - 1, 1, C.mauve);
+  paintAwning(pix, ox - 3, shopTop + 11, w + 6, o.awning, [C.cream, C.vanilla, C.butter]);
+  const icon = SIGN_ICONS[o.icon];
+  const signX = o.doorLeft ? ox + 4 : ox + w - 16;
+  pix.outline(C.plum);
+  return { canvas: pix.canvas(), w: pix.w, h: H, icon, signX, chimneyX: chimneyX + 5, windowY: roofBase + 13, windowX: ox + Math.floor(w * 0.75) - 7 };
+}
+
+const PINK_WALL = [C.blush, C.pink, C.rose];
+const CREAM_WALL = [C.cream, C.vanilla, C.butter];
+const MINT_WALL = [C.mintLight, C.mint, C.jade];
+const HONEY_WALL = [C.vanilla, C.butter, C.honey];
+const LILAC_WALL = [C.furLight, C.lilac, C.fur];
+const CHERRY_SET = [C.coral, C.cherry, C.ruby];
+const ROSE_SET = [C.pink, C.rose, C.berry];
+const JADE_SET = [C.mint, C.jade, C.teal];
+const TOFFEE_SET = [C.caramel, C.toffee, C.cocoa];
+const VIOLET_SET = [C.lilac, C.violet, C.indigo];
+const AMBER_SET = [C.lemon, C.amber, C.caramel];
+
+const HOUSES = {
+  bakery: paintHouse({ seed: 1, width: 84, floors: 1, roofHeight: 28, dormer: true, chimneyAt: 0.12, wall: PINK_WALL, roof: TOFFEE_SET, shutter: JADE_SET, flowers: C.cherry, sign: "BAKERY", signAt: 59, signTone: TOFFEE_SET, awning: CHERRY_SET, display: "bread", icon: "cupcake", door: JADE_SET }),
+  tea: paintHouse({ seed: 2, width: 78, floors: 1, roofHeight: 24, chimneyAt: 0.74, wall: CREAM_WALL, roof: ROSE_SET, shutter: ROSE_SET, flowers: C.rose, sign: "TEA ROOM", signAt: 23, signTone: JADE_SET, awning: JADE_SET, display: "tea", icon: "cup", door: CHERRY_SET, doorLeft: true }),
+  sweets: paintHouse({ seed: 3, width: 66, floors: 2, roofHeight: 30, gable: true, chimneyAt: 0.72, wall: MINT_WALL, roof: VIOLET_SET, shutter: null, flowers: C.rose, sign: "SWEETS", signTone: ROSE_SET, awning: ROSE_SET, display: "sweets", icon: "candy", door: VIOLET_SET }),
+  flowers: paintHouse({ seed: 4, width: 72, floors: 2, roofHeight: 24, chimneyAt: 0.2, wall: HONEY_WALL, roof: JADE_SET, shutter: TOFFEE_SET, flowers: C.cherry, sign: "FLOWERS", signTone: JADE_SET, awning: AMBER_SET, display: "flowers", icon: "flower", door: TOFFEE_SET, doorLeft: true }),
+  corner: paintHouse({ seed: 5, width: 64, floors: 1, roofHeight: 30, gable: true, chimneyAt: 0.74, wall: LILAC_WALL, roof: CHERRY_SET, shutter: JADE_SET, flowers: C.amber, sign: "COOKIES", signTone: TOFFEE_SET, awning: VIOLET_SET, display: "bread", icon: "cupcake", door: ROSE_SET }),
+};
+const LEFT_ROW = ["bakery", "flowers", "corner", "sweets", "tea"];
+const RIGHT_ROW = ["tea", "sweets", "corner", "flowers", "bakery"];
+
+function paintHangingSign(icon) {
+  const pix = new Pix(19, 24);
+  pix.part((p) => p.ball(9, 14, 7.6, 7.6, C.butter).ball(9, 13.6, 7, 7, C.cream), C.plum);
+  pix.grid(5, 10, icon.rows, icon.key);
+  pix.outline(C.plum);
+  pix.rect(0, 1, 19, 2, C.plum).rect(5, 3, 1, 4, C.plum).rect(13, 3, 1, 4, C.plum);
+  return pix.canvas();
+}
+const HANGING_SIGNS = Object.fromEntries(Object.entries(HOUSES).map(([name, house]) => [name, paintHangingSign(house.icon)]));
+
+const CAT_KEY = { O: C.caramel, L: C.honey, D: C.toffee, K: C.plum, P: C.pink, W: C.cream };
+const CAT = [
+  ["O....O....", "OPOOPO....", "OOOOOO....", "OKOOKO..OO", "OOPPOO...O", ".WWWWOOO.O", ".OWWOOODOO", ".OWOOODOOO", ".OWOOOOODO"],
+  ["O....O....", "OPOOPO....", "OOOOOO....", "DDOODD....", "OOPPOO..OO", ".WWWWOOO.O", ".OWWOOODOO", ".OWOOODOOO", ".OWOOOOODO"],
+].map((rows) => new Pix(13, 11).grid(1, 1, rows, CAT_KEY).outline(C.plum).canvas());
+
+function paintLamp() {
+  const pix = new Pix(20, 76);
+  pix.part((p) => p.rect(9, 20, 2, 52, C.lagoon).rect(9, 20, 1, 52, C.jade).rect(7, 66, 6, 4, C.lagoon).rect(5, 70, 10, 5, C.lagoon).rect(5, 70, 4, 5, C.teal).rect(7, 30, 6, 2, C.teal), C.plum);
+  pix.part((p) => {
+    p.rect(6, 6, 8, 11, C.lemon).rect(8, 8, 4, 7, C.cream).rect(12, 6, 2, 11, C.amber);
+    p.rect(4, 4, 12, 2, C.teal).rect(6, 2, 8, 2, C.teal).rect(9, 0, 2, 2, C.jade).rect(6, 17, 8, 2, C.lagoon);
+  }, C.plum);
+  return pix.outline(C.plum).canvas();
+}
+const lampSprite = paintLamp();
+
+function paintGlow(radius, color, strength) {
+  const canvas = makeCanvas(radius * 2 + 1, radius * 2 + 1);
+  const g = canvas.getContext("2d");
+  g.fillStyle = color;
+  for (let y = -radius; y <= radius; y++) {
+    for (let x = -radius; x <= radius; x++) {
+      const d = Math.hypot(x, y) / radius;
+      if (d > 1) continue;
+      const level = Math.ceil((1 - d) * 4) / 4;
+      g.globalAlpha = level * strength;
+      g.fillRect(x + radius, y + radius, 1, 1);
+    }
+  }
+  return canvas;
+}
+const lampGlow = paintGlow(22, PALETTE.lemon, 0.34);
+const lanternGlow = paintGlow(17, PALETTE.amber, 0.3);
+
+const STREET_WIDTH = 128;
+const STREET_HEIGHT = 260;
+function paintStreet() {
+  const pix = new Pix(STREET_WIDTH, STREET_HEIGHT);
+  pix.rect(0, 0, STREET_WIDTH, 9, C.butter).rect(0, 0, STREET_WIDTH, 1, C.wine).rect(0, 1, STREET_WIDTH, 2, C.honey);
+  for (let x = 0; x < STREET_WIDTH; x += 16) pix.line(x + 2, 1, x, 8, C.honey);
+  pix.rect(0, 7, STREET_WIDTH, 1, C.cream).rect(0, 8, STREET_WIDTH, 3, C.caramel).rect(0, 11, STREET_WIDTH, 1, C.wine);
+  let y = 12;
+  for (let row = 0; y < STREET_HEIGHT; row++) {
+    const h = Math.min(11, 4 + Math.floor(row * 0.8));
+    const stone = [8, 8, 8, 16, 16, 16][Math.min(5, row)];
+    pix.rect(0, y, STREET_WIDTH, h, C.mauve);
+    for (let x = 0; x < STREET_WIDTH; x += stone) {
+      const at = x + (row % 2 ? stone / 2 : 0);
+      const n = hash(row * 97 + x);
+      const tones = n < 0.3 ? [C.hazeC, C.hazeB, C.hazeA] : n < 0.72 ? [C.hazeD, C.hazeC, C.hazeB] : [C.hazeD, C.hazeC, C.hazeC];
+      for (let j = 0; j < h - 1; j++) {
+        for (let i = 0; i < stone - 1; i++) {
+          const corner = (i === 0 || i === stone - 2) && (j === 0 || j === h - 2);
+          if (corner) continue;
+          pix.set((at + i) % STREET_WIDTH, y + j, j === 0 ? tones[2] : j === h - 2 ? tones[0] : tones[1]);
+        }
+      }
+    }
+    y += h;
+  }
+  return pix.canvas();
+}
+const streetTile = paintStreet();
+
+function paintTable() {
+  const w = 156;
+  const h = 72;
+  const pix = new Pix(w + 2, h);
+  pix.rect(9, 52, 5, 18, C.toffee).rect(9, 52, 2, 18, C.caramel).rect(w - 13, 52, 5, 18, C.toffee).rect(w - 13, 52, 2, 18, C.caramel);
+  pix.part((p) => {
+    p.rect(4, 1, w - 6, 1, C.cream).rect(2, 2, w - 2, 4, C.cream).rect(2, 5, w - 2, 1, C.vanilla);
+    for (let x = 1; x <= w; x++) {
+      const fold = Math.sin(x * 0.33) + Math.sin(x * 0.13 + 1);
+      const drop = 54 + Math.round(fold * 1.4);
+      for (let y = 6; y < drop; y++) {
+        const column = Math.floor((x + 1) / 7) % 2;
+        const row = Math.floor((y - 6) / 7) % 2;
+        let tones = column && row ? [C.jade, C.teal] : column || row ? [C.mint, C.jade] : [C.mintLight, C.mint];
+        if (y >= drop - 5) tones = [C.cream, C.butter];
+        p.set(x, y, y === 6 ? C.jade : fold < -0.9 ? tones[1] : tones[0]);
+      }
+      if (x % 6 > 0) p.set(x, drop, C.cream);
+      if (x % 6 > 1 && x % 6 < 5) p.set(x, drop + 1, C.vanilla);
+      if (x % 6 === 3) p.set(x, drop - 3, C.rose);
+    }
+  }, C.plum);
+  return pix.outline(C.plum).canvas();
+}
+const tableSprite = paintTable();
+
+function paintBowl() {
+  const pix = new Pix(30, 26);
+  pix.part((p) => p.line(19, 1, 14, 12, C.caramel, 2).line(19, 1, 18, 4, C.honey), C.plum);
+  pix.part((p) => p.ball(9, 11, 5, 4, WHITE).ball(16, 11, 6, 4, WHITE).ball(12, 8, 5, 4, WHITE).rect(11, 4, 2, 1, C.cream), C.butter);
+  pix.part((p) => {
+    for (let j = 0; j < 12; j++) {
+      const inset = Math.round((j * j) / 24);
+      p.rect(2 + inset, 12 + j, 23 - inset * 2, 1, C.rose).rect(2 + inset, 12 + j, 4, 1, C.pink).rect(20 - inset, 12 + j, 5, 1, C.berry);
+    }
+    p.rect(1, 12, 25, 2, C.pink).rect(1, 12, 10, 1, C.blush).rect(5, 17, 15, 1, C.cream).rect(6, 19, 13, 1, C.cream);
+  }, C.plum);
+  return pix.outline(C.plum).canvas();
+}
+function paintJar() {
+  const pix = new Pix(28, 24);
+  pix.part((p) => {
+    p.rect(2, 6, 11, 16, C.mintLight).rect(3, 9, 9, 12, C.cream);
+    for (let i = 0; i < 42; i++) p.set(3 + Math.floor(hash(i) * 9), 10 + Math.floor(hash(i + 90) * 11), pick([C.rose, C.amber, C.jade, C.violet, C.cherry], i * 3));
+    p.rect(2, 6, 1, 15, C.cream).rect(12, 6, 1, 16, C.mint).rect(3, 2, 9, 4, C.cherry).rect(3, 2, 4, 1, C.coral).rect(3, 5, 9, 1, C.ruby);
+  }, C.plum);
+  pix.part((p) => p.grid(15, 11, SIGN_ICONS.cupcake.rows, SIGN_ICONS.cupcake.key), C.plum);
+  return pix.outline(C.plum).canvas();
+}
+const bowlSprite = paintBowl();
+const jarSprite = paintJar();
+const standSprite = paintStand().canvas();
+
+const FLAG_SETS = [CHERRY_SET, [C.cream, C.vanilla, C.butter], JADE_SET, AMBER_SET, ROSE_SET];
+function paintBunting(span, sag, seed, clearCenter = 0) {
+  return [0, 1].map((wave) => {
+    const pix = new Pix(span + 2, sag + 14);
+    const rope = (x) => Math.round(sag * (1 - ((x - span / 2) / (span / 2)) ** 2));
+    for (let x = 0; x <= span; x++) pix.set(x, rope(x) + 1, C.wine);
+    for (let x = 5, n = seed; x < span - 9; x += 11, n++) {
+      if (Math.abs(x + 4 - span / 2) < clearCenter) continue;
+      const tones = FLAG_SETS[n % FLAG_SETS.length];
+      const y = rope(x + 4) + 2;
+      const lean = (n + wave) % 2;
+      const flag = new Pix(pix.w, pix.h);
+      for (let j = 0; j < 8; j++) {
+        const inset = Math.floor(j / 2);
+        for (let i = inset; i < 8 - inset; i++) flag.set(x + i + (j > 4 ? lean : 0), y + j, j < 1 ? tones[2] : i < 3 ? tones[0] : i > 5 ? tones[2] : tones[1]);
+      }
+      flag.outline(C.plum);
+      pix.stamp(flag, 0, 0);
+    }
+    return pix.canvas();
+  });
+}
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const AFTERNOON = [[0, "#ffd58c"], [0.2, "#ffe3a6"], [0.38, "#fff0cb"], [0.55, "#dcf3d8"], [0.76, "#a9e2d0"], [1, "#7fcfca"]];
+const EVENING = [[0.1, "#78c3cf"], [0.2, "#8bb6d8"], [0.3, "#b3aee0"], [0.4, "#e6a5cb"], [0.5, "#f58cab"], [0.6, "#d86a9f"], [0.7, "#a4529a"], [0.8, "#6d3f8c"], [0.9, "#432e74"], [1, "#2a2059"]];
+const NIGHT_TOP = "#2a2059";
+const SKY_LEVELS = 7;
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+function paintSky(width, viewHeight, horizon) {
+  const height = viewHeight + SKY_TRAVEL;
+  const stops = [[0, "#ffd58c"]];
+  for (const [t, color] of AFTERNOON) stops.push([viewHeight - horizon + t * horizon, color]);
+  for (const [t, color] of EVENING) stops.push([viewHeight + t * SKY_TRAVEL * 0.92, color]);
+  stops.push([height + 99, NIGHT_TOP]);
+  const canvas = makeCanvas(width, height);
+  const g = canvas.getContext("2d");
+  const image = g.createImageData(width, height);
+  let s = 0;
+  for (let up = 0; up < height; up++) {
+    while (up > stops[s + 1][0]) s++;
+    const from = hexToRgb(stops[s][1]);
+    const to = hexToRgb(stops[s + 1][1]);
+    const t = ((up - stops[s][0]) / (stops[s + 1][0] - stops[s][0])) * SKY_LEVELS;
+    const y = height - 1 - up;
+    for (let x = 0; x < width; x++) {
+      const threshold = (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
+      const spread = clamp((t - Math.floor(t) - 0.5) * 2.2 + 0.5, 0, 1);
+      const level = Math.min(SKY_LEVELS, Math.floor(t) + (spread > threshold ? 1 : 0)) / SKY_LEVELS;
+      const i = (y * width + x) * 4;
+      image.data[i] = Math.round(lerp(from[0], to[0], level));
+      image.data[i + 1] = Math.round(lerp(from[1], to[1], level));
+      image.data[i + 2] = Math.round(lerp(from[2], to[2], level));
+      image.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(image, 0, 0);
+  return canvas;
+}
+
+function paintCloud(width, seed, [rim, light, middle, low]) {
+  const height = Math.round(width * 0.42) + 6;
+  const pix = new Pix(width, height);
+  const base = height - 4;
+  const puffs = [];
+  const count = 4 + Math.floor(width / 26);
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const bulge = Math.sin(t * Math.PI) ** 0.8;
+    const r = width * (0.09 + 0.12 * bulge) * (0.8 + hash(seed * 17 + i) * 0.45);
+    puffs.push([lerp(r + 1, width - r - 1, t), base - r * 0.55 - bulge * width * 0.09 * hash(seed * 29 + i), r]);
+  }
+  const under = (y) => y <= base;
+  const disc = (cx, cy, r, color) => {
+    for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (under(y) && (x - cx) ** 2 + (y - cy) ** 2 <= r * r) pix.set(x, y, color);
+  };
+  const order = puffs.map((_, i) => i).sort((a, b) => puffs[a][1] - puffs[b][1]);
+  for (const i of order) {
+    const [x, y, r] = puffs[i];
+    disc(x, y, r, rim);
+    disc(x + 0.6, y + 1.8, r - 0.8, light);
+    disc(x + 1.6, y + r * 0.42, r * 0.82, middle);
+    disc(x + 2, y + r * 0.8, r * 0.66, low);
+  }
+  for (let i = 0; i < 5; i++) {
+    const w = Math.floor(width * (0.3 + hash(seed + i * 3) * 0.4));
+    pix.rect(Math.floor(hash(seed + i * 5) * (width - w)), base - 1 + i, w, 1, i < 2 ? middle : low);
+  }
+  return pix.canvas();
+}
+const CLOUD_TONES = {
+  day: [C.cream, C.vanilla, C.hazeA, C.hazeB],
+  dusk: [C.blush, C.pink, C.rose, C.berry],
+  night: [C.violet, C.indigo, C.navy, C.navy],
+};
+const CLOUDS = Object.fromEntries(Object.entries(CLOUD_TONES).map(([name, tones]) => [name, [44, 62, 86, 118].map((w, i) => paintCloud(w, i * 3 + 2, tones))]));
+
+function paintBalloon(a, b, seed) {
+  const pix = new Pix(38, 58);
+  pix.part((p) => p.line(12, 34, 15, 46, C.wine).line(25, 34, 22, 46, C.wine), C.plum);
+  pix.part((p) => {
+    for (let y = 1; y < 41; y++) {
+      const t = (y - 18) / (y < 18 ? 17 : 23);
+      const half = Math.round(17 * Math.sqrt(Math.max(0, 1 - t * t * (y < 18 ? 1 : 0.92))));
+      for (let x = -half; x <= half; x++) {
+        const u = x / Math.max(1, half);
+        const stripe = Math.abs(u) < 0.24 ? a : Math.abs(u) < 0.68 ? b : a;
+        const lit = u * 0.8 + t * 0.6;
+        let color = lit < -0.45 ? stripe[0] : lit > 0.42 ? stripe[2] : stripe[1];
+        if (y > 22 && y < 27) color = lit < -0.3 ? C.cream : lit > 0.5 ? C.butter : C.vanilla;
+        if (y === 24 && (x + 40 + seed) % 4 < 2) color = C.cherry;
+        p.set(18 + x, y, color);
+      }
+    }
+  }, C.plum);
+  pix.part((p) => {
+    p.rect(13, 47, 12, 9, C.caramel).rect(13, 47, 4, 9, C.honey).rect(22, 47, 3, 9, C.toffee).rect(12, 46, 14, 2, C.butter);
+    for (let i = 0; i < 12; i += 3) p.set(14 + i, 50, C.toffee);
+  }, C.plum);
+  return pix.outline(C.plum).canvas();
+}
+const BALLOONS = [paintBalloon(CHERRY_SET, [C.cream, C.vanilla, C.butter], 0), paintBalloon(JADE_SET, AMBER_SET, 1), paintBalloon(VIOLET_SET, ROSE_SET, 2)];
+
+function paintLantern() {
+  const pix = new Pix(15, 20);
+  pix.rect(6, 0, 3, 2, C.toffee);
+  pix.part((p) => {
+    p.ball(7, 8, 6, 6, [C.amber, C.lemon, C.cream]);
+    p.rect(3, 4, 9, 1, C.amber).rect(2, 8, 11, 1, C.amber).rect(3, 12, 9, 1, C.honey);
+  }, C.cherry);
+  pix.rect(5, 15, 5, 2, C.toffee).rect(7, 17, 1, 3, C.cherry);
+  return pix.outline(C.plum).canvas();
+}
+const lanternSprite = paintLantern();
+
+const BIRDS = [["K.....K", ".KK.KK.", "..WKW.."], [".......", "KKKKKKK", "..WWW.."], [".......", "..KKK..", ".KWWWK.", "K.....K"]]
+  .map((rows) => new Pix(7, 4).grid(0, 0, rows, { K: C.wine, W: C.cream }).canvas());
+
+function paintMoon() {
+  const r = 23;
+  const pix = new Pix(r * 2 + 3, r * 2 + 3);
+  pix.ball(r + 1, r + 1, r, r, [C.amber, C.lemon, C.lemon]);
+  pix.ball(r - 1, r - 1, r - 4, r - 4, C.lemon);
+  for (let i = 0; i < 110; i++) {
+    const a = 2.6 + hash(i) * 2.2;
+    pix.set(r + 1 + Math.cos(a) * (r - 2 - hash(i + 200) * 2), r + 1 + Math.sin(a) * (r - 2 - hash(i + 200) * 2), C.cream);
+  }
+  for (const [x, y, s] of [[15, 15, 5], [31, 20, 3.5], [20, 32, 6], [35, 33, 4], [27, 9, 2.2], [9, 25, 2.2], [31, 41, 2.4]]) {
+    pix.ball(x, y, s, s * 0.9, C.caramel).ball(x + 0.5, y + 1, s - 0.8, s * 0.9 - 0.9, C.amber);
+  }
+  return pix.canvas();
+}
+const moonSprite = paintMoon();
+const moonGlow = paintGlow(48, "#ffb3c8", 0.2);
+
+function paintSun() {
+  const r = 70;
+  const canvas = makeCanvas(r * 2, r * 2);
+  const g = canvas.getContext("2d");
+  for (const [radius, color, alpha] of [[69, "#ffe08a", 0.26], [54, "#ffd873", 0.4], [41, "#ffd060", 0.55], [29, "#ffe795", 1]]) {
+    g.fillStyle = color;
+    g.globalAlpha = alpha;
+    for (let y = -radius; y <= radius; y++) {
+      const half = Math.floor(Math.sqrt(radius * radius - y * y));
+      g.fillRect(r - half, r + y, half * 2, 1);
+    }
+  }
+  return canvas;
+}
+const sunSprite = paintSun();
+
+const TOWN_WIDTH = 256;
+function paintTown({ seed, low, high, body, side, roof, roofLight, glass, narrow, tower }) {
+  const height = high + 46;
+  const pix = new Pix(TOWN_WIDTH, height);
+  let x = 0;
+  let n = seed * 100;
+  while (x < TOWN_WIDTH) {
+    const w = Math.min(TOWN_WIDTH - x, narrow + Math.floor(hash(n++) * narrow * 0.7));
+    const h = low + Math.floor(hash(n++) * (high - low));
+    const top = height - h;
+    const style = hash(n++);
+    pix.rect(x, top, w, h, body).rect(x + w - Math.ceil(w * 0.28), top, Math.ceil(w * 0.28), h, side);
+    const rise = style < 0.55 ? Math.floor(w / 2) : style < 0.8 ? 6 : 3;
+    for (let j = 0; j < rise; j++) {
+      const inset = style < 0.55 ? rise - j - 1 : style < 0.8 ? Math.floor((rise - j) * 0.6) : 0;
+      pix.rect(x + inset, top - rise + j, w - inset * 2, 1, roof).set(x + inset, top - rise + j, roofLight);
+      if (j === 0) pix.rect(x + inset, top - rise, w - inset * 2, 1, roofLight);
+    }
+    if (style > 0.35 && w > 12) pix.rect(x + w - 6, top - rise - 3, 3, rise + 1, side).rect(x + w - 7, top - rise - 4, 5, 1, roofLight);
+    for (let wy = top + 4; wy < height - 3; wy += 7) {
+      for (let wx = x + 3; wx < x + w - 3; wx += 5) if (hash(wx * 71 + wy * 13) < 0.62) pix.rect(wx, wy, 2, 3, glass);
+    }
+    x += w;
+  }
+  for (const [tx, tw, th, kind] of tower) {
+    const top = height - th;
+    pix.rect(tx, top, tw, th, body).rect(tx, top, 2, th, roofLight).rect(tx + tw - 4, top, 4, th, side);
+    const rise = kind === "dome" ? Math.floor(tw / 2) : tw;
+    for (let j = 0; j < rise; j++) {
+      const t = j / rise;
+      const half = kind === "dome" ? Math.sqrt(1 - (1 - t) ** 2) * (tw / 2 + 1) : t * (tw / 2 + 2);
+      const from = Math.round(tx + tw / 2 - half);
+      pix.rect(from, top - rise + j, Math.max(1, Math.round(half * 2)), 1, roof).rect(from, top - rise + j, Math.max(1, Math.round(half * 0.6)), 1, roofLight);
+    }
+    pix.rect(tx + Math.floor(tw / 2), top - rise - 5, 1, 6, roof).rect(tx - 1, top, tw + 2, 2, roofLight);
+    pix.ball(tx + tw / 2 - 0.5, top + 9, 4, 4, glass).set(tx + tw / 2 - 1, top + 8, side).set(tx + tw / 2 - 1, top + 7, side).set(tx + tw / 2, top + 9, side);
+  }
+  return { canvas: pix.canvas(), height, base: PALETTE[NAMES[side - 1]] };
+}
+const NEAR_TOWN = paintTown({ seed: 3, low: 14, high: 36, narrow: 17, body: C.hazeC, side: C.hazeD, roof: C.hazeD, roofLight: C.hazeB, glass: C.lemon, tower: [[62, 14, 48, "spire"], [196, 16, 42, "dome"]] });
+const FAR_TOWN = paintTown({ seed: 8, low: 32, high: 50, narrow: 14, body: C.hazeB, side: C.hazeC, roof: C.hazeC, roofLight: C.hazeA, glass: C.cream, tower: [[28, 12, 68, "spire"], [98, 13, 60, "dome"], [166, 11, 74, "spire"], [232, 12, 60, "spire"]] });
+
+function paintHills() {
+  const height = 96;
+  const pix = new Pix(TOWN_WIDTH, height);
+  const wave = (x, k, phase) => Math.sin(((x + phase) / TOWN_WIDTH) * Math.PI * 2 * k);
+  for (let x = 0; x < TOWN_WIDTH; x++) {
+    const back = Math.round(16 + wave(x, 2, 20) * 8 + wave(x, 5, 60) * 3);
+    const front = Math.round(30 + wave(x, 3, 130) * 7 + wave(x, 4, 10) * 3);
+    for (let y = back; y < height; y++) pix.set(x, y, y < back + 2 ? C.mintLight : C.mint);
+    for (let y = front; y < height; y++) pix.set(x, y, y < front + 2 ? C.mint : C.jade);
+    if (hash(x * 3) < 0.16) pix.ball(x, back - 1, 2.5, 3, [C.jade, C.mint, C.mintLight]);
+    if (hash(x * 5 + 1) < 0.14) pix.ball(x, front - 1, 3, 3.4, [C.teal, C.jade, C.mint]);
+  }
+  return pix.canvas();
+}
+const hillsSprite = paintHills();
+
+const SMOKE = [2, 3, 4, 5].map((r) => new Pix(r * 2 + 3, r * 2 + 3).ball(r + 1, r + 1, r, r, [C.butter, C.vanilla, C.cream]).canvas());
+
+const audio = { context: null, master: null, noise: null, on: true };
+const CHIME_NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
+
+function wakeAudio() {
+  if (!audio.on) return;
+  try {
+    if (!audio.context) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      audio.context = new Context();
+      audio.master = audio.context.createGain();
+      audio.master.gain.value = 0.2;
+      audio.master.connect(audio.context.destination);
+      audio.noise = audio.context.createBuffer(1, 12000, 24000);
+      const samples = audio.noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    if (audio.context.state === "suspended") audio.context.resume().catch(() => {});
+  } catch {
+    audio.on = false;
+  }
+}
+function tone(from, to, duration, volume, type = "sine", delay = 0) {
+  if (!audio.on || !audio.context) return;
+  const start = audio.context.currentTime + delay;
+  const oscillator = audio.context.createOscillator();
+  const gain = audio.context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(30, to), start + duration);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain).connect(audio.master);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.02);
+}
+function rustle(frequency, duration, volume, delay = 0) {
+  if (!audio.on || !audio.context) return;
+  const start = audio.context.currentTime + delay;
+  const source = audio.context.createBufferSource();
+  const filter = audio.context.createBiquadFilter();
+  const gain = audio.context.createGain();
+  source.buffer = audio.noise;
+  filter.type = "bandpass";
+  filter.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  source.connect(filter).connect(gain).connect(audio.master);
+  source.start(start, 0, duration + 0.02);
+}
+const sounds = {
+  hop: () => tone(300, 620, 0.1, 0.25, "triangle"),
+  land: () => { tone(170, 85, 0.13, 0.7); rustle(700, 0.07, 0.35); },
+  cut: () => { rustle(2600, 0.09, 0.3); tone(360, 200, 0.1, 0.18, "triangle", 0.02); },
+  perfect: (combo) => {
+    const note = CHIME_NOTES[Math.min(combo - 1, CHIME_NOTES.length - 1)];
+    tone(note, note, 0.36, 0.42);
+    tone(note * 2, note * 2, 0.24, 0.16, "triangle", 0.03);
+  },
+  grow: () => [523, 659, 784, 1047].forEach((note, i) => { tone(note, note, 0.2, 0.26, "triangle", i * 0.05); }),
+  miss: () => { tone(520, 110, 0.42, 0.34, "triangle"); rustle(500, 0.24, 0.5, 0.3); tone(130, 60, 0.2, 0.7, "sine", 0.3); },
+  best: () => [659, 784, 988, 1319].forEach((note, i) => { tone(note, note, 0.28, 0.3, "triangle", i * 0.09); }),
+  button: () => tone(420, 640, 0.07, 0.3, "triangle"),
+};
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function loadBest() {
+  try {
+    return Math.max(0, Number.parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10) || 0);
+  } catch {
+    return 0;
+  }
+}
+function saveBest(value) {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(value));
+  } catch {
+    return;
+  }
+}
+
+const MAX_PARTICLES = 220;
+const particles = Array.from({ length: MAX_PARTICLES }, () => ({ life: 0, x: 0, y: 0, vx: 0, vy: 0, size: 1, color: "", weight: 1, star: false }));
+let nextParticle = 0;
+function emit(x, y, vx, vy, life, color, size = 1, weight = 1, star = false) {
+  const p = particles[nextParticle];
+  nextParticle = (nextParticle + 1) % MAX_PARTICLES;
+  p.x = x;
+  p.y = y;
+  p.vx = vx;
+  p.vy = vy;
+  p.life = life;
+  p.color = color;
+  p.size = size;
+  p.weight = weight;
+  p.star = star;
+}
+const spread = (amount) => (Math.random() * 2 - 1) * amount;
+
+const game = {
+  phase: "title",
+  time: 0,
+  phaseTime: 0,
+  score: 0,
+  best: loadBest(),
+  bestAtStart: 0,
+  newBest: false,
+  layers: [],
+  mover: null,
+  chunks: [],
+  popups: [],
+  combo: 0,
+  camera: LAYER_STEP,
+  shake: 0,
+  freeze: 0,
+  ready: 0,
+  scorePop: 0,
+  nextLayerIn: 0,
+  thud: 0,
+  ring: null,
+  sway: 0,
+  hero: { x: 0, y: LAYER_STEP, fromX: 0, fromY: 0, toX: 0, toY: 0, hop: 0, missed: false, mood: "idle", moodTime: 0 },
+};
+
+const topLayer = () => game.layers[game.layers.length - 1];
+const topHeight = () => game.layers.length * LAYER_STEP;
+const layerCenter = (layer) => layer.left + layer.width / 2;
+const speedFor = (score) => SPEED_START + (SPEED_CAP - SPEED_START) * (1 - Math.exp(-score / SPEED_RAMP_LAYERS));
+const slideRange = () => Math.min(SLIDE_RANGE, Math.floor(view.width / 2) - 2);
+const perfectWindow = () => (game.score < EASY_LAYERS ? EASY_PERFECT_WINDOW : PERFECT_WINDOW);
+
+function makeLayer(left, width, flavor, cutLeft = false, cutRight = false) {
+  const seed = game.layers.length + 3;
+  return { left, width, flavor, sprite: paintLayer(width, flavor, seed, cutLeft, cutRight).canvas() };
+}
+
+function resetRun() {
+  game.layers = [];
+  game.layers.push(makeLayer(-BASE_WIDTH / 2, BASE_WIDTH, 0));
+  game.score = 0;
+  game.combo = 0;
+  game.newBest = false;
+  game.bestAtStart = game.best;
+  game.mover = null;
+  game.chunks = [];
+  game.popups = [];
+  game.ring = null;
+  game.camera = LAYER_STEP;
+  game.shake = 0;
+  game.freeze = 0;
+  game.ready = 0;
+  game.thud = 0;
+  game.nextLayerIn = 0;
+  for (const p of particles) p.life = 0;
+  Object.assign(game.hero, { x: 0, y: LAYER_STEP, hop: 0, mood: "idle", moodTime: 0 });
+}
+
+function setPhase(phase) {
+  game.phase = phase;
+  game.phaseTime = 0;
+  syncButtons();
+}
+
+function startRun() {
+  const fromOver = game.phase === "over";
+  if (fromOver) view.beginWhip();
+  resetRun();
+  setPhase("playing");
+  sounds.button();
+  spawnLayer();
+  statusLine.textContent = "";
+}
+
+function spawnLayer() {
+  const width = topLayer().width;
+  const side = game.score % 2 ? 1 : -1;
+  const outside = Math.max(SLIDE_RANGE + 20, view.width / 2 + width / 2 + 8);
+  const flavor = (game.score + 1) % FLAVORS.length;
+  game.mover = {
+    x: side * outside,
+    fromX: side * outside,
+    width,
+    side,
+    direction: -side,
+    speed: speedFor(game.score),
+    state: "enter",
+    time: 0,
+    passes: 0,
+    height: HOVER_HEIGHT,
+    flavor,
+    result: null,
+    sprite: paintLayer(width, flavor, game.layers.length + 3).canvas(),
+  };
+}
+
+function setMood(mood) {
+  game.hero.mood = mood;
+  game.hero.moodTime = 0;
+}
+
+function popup(text, x, y, color, font = "chunky") {
+  game.popups.push({ sprite: label(text, font, color), x, y, time: 0 });
+  if (game.popups.length > 4) game.popups.shift();
+}
+
+function judge(mover) {
+  const top = topLayer();
+  const left = Math.round(mover.x - mover.width / 2);
+  const offset = left - top.left;
+  if (Math.abs(offset) <= perfectWindow()) return { kind: "perfect", left: top.left, width: top.width, offset };
+  const from = Math.max(left, top.left);
+  const to = Math.min(left + mover.width, top.left + top.width);
+  if (to - from <= -EDGE_GRACE) return { kind: "miss", left, width: mover.width, offset };
+  const width = Math.min(mover.width, Math.max(MIN_WIDTH, to - from));
+  return { kind: "cut", left: offset > 0 ? top.left + top.width - width : top.left, width, offset, wholeLeft: left };
+}
+
+function canDrop() {
+  const { mover } = game;
+  if (game.phase !== "playing" || game.ready > 0 || mover?.state !== "slide") return false;
+  const approaching = mover.passes === 0 && Math.sign(mover.x) === mover.side;
+  const reach = game.score === 0 ? mover.width / 2 : slideRange() - mover.speed * EARLY_TAP_GUARD;
+  return !approaching || Math.abs(mover.x) <= reach;
+}
+
+function dropLayer() {
+  const { mover, hero } = game;
+  mover.result = judge(mover);
+  mover.state = "drop";
+  mover.time = 0;
+  mover.fromX = mover.x;
+  hero.hop = 0.0001;
+  hero.fromX = hero.x;
+  hero.fromY = hero.y;
+  const missed = mover.result.kind === "miss";
+  hero.missed = missed;
+  hero.toX = missed ? hero.x : Math.round(mover.result.left + mover.result.width / 2);
+  hero.toY = missed ? hero.y : topHeight() + LAYER_STEP;
+  setMood("hop");
+  sounds.hop();
+}
+
+function crumbs(x, y, width, count, flavor, push = 0) {
+  const { icing, sponge } = FLAVORS[flavor];
+  const colors = [icing[1], icing[2], sponge[1], sponge[2], C.cream];
+  for (let i = 0; i < count; i++) {
+    const color = PALETTE[NAMES[pick(colors, game.score * 40 + i) - 1]];
+    emit(x + spread(width / 2), y + Math.random() * FACE_HEIGHT, spread(40) + push, 20 + Math.random() * 60, 0.45 + Math.random() * 0.4, color, Math.random() < 0.3 ? 2 : 1);
+  }
+}
+function sparkle(x, y, width, count) {
+  const colors = [PALETTE.cream, PALETTE.lemon, PALETTE.blush];
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? 1 : -1;
+    emit(x + side * (width / 2 + Math.random() * 6), y + Math.random() * FACE_HEIGHT, side * (12 + Math.random() * 34), 14 + Math.random() * 40, 0.4 + Math.random() * 0.4, colors[i % 3], 1, 0.15, true);
+  }
+}
+function confetti(count) {
+  const colors = [PALETTE.cherry, PALETTE.lemon, PALETTE.mint, PALETTE.cream, PALETTE.pink, PALETTE.violet];
+  const x = game.hero.x;
+  for (let i = 0; i < count; i++) emit(x + spread(8), topHeight() + 24, spread(95), 70 + Math.random() * 110, 0.9 + Math.random() * 0.7, colors[i % 6], 2, 0.5);
+}
+
+function throwChunk(left, width, flavor, height, push, cutLeft, cutRight, wholeSprite) {
+  if (width < 2) return;
+  const pix = wholeSprite ? paintLayer(width, flavor, game.layers.length + 3) : paintLayer(width, flavor, game.layers.length + 3, cutLeft, cutRight);
+  game.chunks.push({ frames: chunkFrames(pix), x: left + width / 2, y: height + FACE_HEIGHT / 2, vx: push, vy: 26, spin: 0, turn: Math.sign(push) * (width > 30 ? 0.55 : 1.1) });
+  if (game.chunks.length > 4) game.chunks.shift();
+}
+
+function landLayer() {
+  const { mover } = game;
+  const { result, flavor } = mover;
+  const height = topHeight();
+  let { left, width } = result;
+  if (result.kind === "miss") {
+    const push = result.offset > 0 ? 44 : -44;
+    throwChunk(left, width, flavor, height, push, false, false, true);
+    crumbs(result.offset > 0 ? topLayer().left + topLayer().width : topLayer().left, height, 6, 8, flavor, push);
+    game.mover = null;
+    sounds.miss();
+    return;
+  }
+  let cutLeft = false;
+  let cutRight = false;
+  if (result.kind === "cut") {
+    game.combo = 0;
+    cutRight = result.offset > 0;
+    cutLeft = !cutRight;
+    const pieceLeft = cutRight ? left + width : result.wholeLeft;
+    const pieceWidth = mover.width - width;
+    throwChunk(pieceLeft, pieceWidth, flavor, height, cutRight ? 34 : -34, cutRight, cutLeft, false);
+    crumbs(cutRight ? left + width : left, height, 3, 12, flavor, cutRight ? 18 : -18);
+    crumbs(left + width / 2, height, width, 4, flavor);
+    sounds.land();
+    sounds.cut();
+  } else {
+    game.combo += 1;
+    const grows = game.combo % GROW_EVERY === 0 && width < BASE_WIDTH;
+    if (grows) {
+      const next = Math.min(BASE_WIDTH, width + GROW_AMOUNT);
+      left -= Math.floor((next - width) / 2);
+      width = next;
+      popup("BIGGER!", layerCenter({ left, width }), height + 68, C.lemon);
+      sounds.grow();
+    } else {
+      popup(game.combo > 1 ? `PERFECT X${game.combo}` : "PERFECT", left + width / 2, height + 68, C.cream);
+    }
+    game.ring = { left, width, height, time: 0 };
+    sparkle(left + width / 2, height, width, 10 + Math.min(10, game.combo * 2));
+    sounds.land();
+    sounds.perfect(game.combo);
+  }
+  game.layers.push(makeLayer(left, width, flavor, cutLeft, cutRight));
+  game.mover = null;
+  game.score += 1;
+  game.scorePop = 1;
+  game.thud = 1;
+  game.nextLayerIn = HOP_TIME - DROP_TIME + NEXT_LAYER_DELAY;
+  if (!game.newBest && game.bestAtStart > 0 && game.score > game.bestAtStart) {
+    game.newBest = true;
+    popup("NEW BEST!", left + width / 2, height + 84, C.lemon);
+    confetti(36);
+    sounds.best();
+  }
+  game.best = Math.max(game.best, game.score);
+}
+
+function endRun() {
+  const topped = game.score > game.bestAtStart;
+  game.newBest = topped;
+  if (topped) saveBest(game.score);
+  setMood("splat");
+  const { hero } = game;
+  for (let i = 0; i < 22; i++) emit(hero.x + spread(14), hero.y + 3, spread(80), 50 + Math.random() * 90, 0.5 + Math.random() * 0.4, i % 4 ? PALETTE.cream : PALETTE.vanilla, i % 3 ? 2 : 1);
+  if (!reducedMotion.matches) game.shake = 1;
+  game.freeze = HIT_STOP;
+  setPhase("over");
+  if (topped && game.bestAtStart > 0) {
+    confetti(40);
+    sounds.best();
+  }
+  statusLine.textContent = `Game over. Score ${game.score}. Best ${game.best}.${topped ? " New best!" : ""}`;
+}
+
+function stepMover(dt) {
+  const { mover } = game;
+  mover.time += dt;
+  if (mover.state === "enter") {
+    const t = Math.min(1, mover.time / ENTER_TIME);
+    mover.x = lerp(mover.fromX, mover.side * slideRange(), easeOut(t));
+    if (t === 1) mover.state = "slide";
+    return;
+  }
+  if (mover.state === "slide") {
+    mover.x += mover.direction * mover.speed * dt;
+    const range = slideRange();
+    if (Math.abs(mover.x) >= range && Math.sign(mover.x) === mover.direction) {
+      mover.x = mover.direction * range;
+      mover.direction *= -1;
+      mover.passes += 1;
+      if (mover.passes === MAX_PASSES - 1) popup("HURRY!", 0, topHeight() + 66, C.coral);
+      if (mover.passes >= MAX_PASSES) dropLayer();
+    }
+    return;
+  }
+  const t = Math.min(1, mover.time / DROP_TIME);
+  mover.height = HOVER_HEIGHT * (1 - t * t);
+  if (mover.result.kind === "perfect") mover.x = lerp(mover.fromX, mover.result.left + mover.width / 2, t);
+  if (t === 1) landLayer();
+}
+
+function stepHero(dt) {
+  const { hero } = game;
+  hero.moodTime += dt;
+  if (!hero.hop) return;
+  hero.hop = Math.min(1, hero.hop + dt / HOP_TIME);
+  const t = hero.hop;
+  hero.x = lerp(hero.fromX, hero.toX, smooth(t));
+  hero.y = lerp(hero.fromY, hero.toY, t) + HOP_HEIGHT * 4 * t * (1 - t);
+  if (t < 1) return;
+  hero.hop = 0;
+  hero.x = hero.toX;
+  hero.y = hero.toY;
+  if (hero.missed) endRun();
+  else setMood(game.combo > 0 ? "cheer" : "land");
+}
+
+function stepEffects(dt) {
+  for (const p of particles) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    p.vy -= GRAVITY * p.weight * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+  for (let i = game.chunks.length - 1; i >= 0; i--) {
+    const chunk = game.chunks[i];
+    chunk.vy -= GRAVITY * dt;
+    chunk.x += chunk.vx * dt;
+    chunk.y += chunk.vy * dt;
+    chunk.spin += chunk.turn * dt * 1.4;
+    if (chunk.y < game.camera - view.height) game.chunks.splice(i, 1);
+  }
+  for (let i = game.popups.length - 1; i >= 0; i--) {
+    game.popups[i].time += dt;
+    if (game.popups[i].time > 0.85) game.popups.splice(i, 1);
+  }
+  if (game.ring) {
+    game.ring.time += dt;
+    if (game.ring.time > 0.3) game.ring = null;
+  }
+  game.scorePop = Math.max(0, game.scorePop - dt * 6);
+  game.thud = Math.max(0, game.thud - dt * 9);
+  game.shake = Math.max(0, game.shake - dt * 4);
+}
+
+const PAN_MIN_DISTANCE = LAYER_STEP * 5;
+const PAN_DELAY = 0.7;
+const PAN_HOLD = 1.4;
+function panCamera() {
+  const top = topHeight();
+  const distance = top - LAYER_STEP;
+  if (distance < PAN_MIN_DISTANCE) return top;
+  const travel = clamp(distance / 150, 0.8, 6);
+  const cycle = (travel + PAN_HOLD) * 2;
+  const t = Math.max(0, game.phaseTime - PAN_DELAY) % cycle;
+  if (t < travel) return top - distance * smooth(t / travel);
+  if (t < travel + PAN_HOLD) return LAYER_STEP;
+  if (t < travel * 2 + PAN_HOLD) return LAYER_STEP + distance * smooth((t - travel - PAN_HOLD) / travel);
+  return top;
+}
+
+function step(dt) {
+  if (game.phase === "paused") return;
+  if (game.ready > 0) {
+    game.ready = Math.max(0, game.ready - dt);
+    return;
+  }
+  if (game.freeze > 0) {
+    game.freeze -= dt;
+    return;
+  }
+  game.time += dt;
+  game.phaseTime += dt;
+  stepEffects(dt);
+  stepHero(dt);
+  if (game.phase === "over") {
+    game.camera += (panCamera() - game.camera) * (1 - Math.exp(-dt * 12));
+    return;
+  }
+  game.camera += (topHeight() - game.camera) * (1 - Math.exp(-dt * 6));
+  if (game.phase !== "playing") return;
+  if (game.nextLayerIn > 0) {
+    game.nextLayerIn -= dt;
+    if (game.nextLayerIn <= 0) {
+      game.nextLayerIn = 0;
+      spawnLayer();
+    }
+  }
+  if (game.mover) stepMover(dt);
+}
+
+function act() {
+  wakeAudio();
+  if (game.phase === "title") startRun();
+  else if (game.phase === "paused") resume();
+  else if (game.phase === "over") {
+    if (game.phaseTime >= RETRY_LOCK) startRun();
+  } else if (canDrop()) dropLayer();
+}
+function pause() {
+  if (game.phase !== "playing") return;
+  setPhase("paused");
+}
+function resume() {
+  setPhase("playing");
+  game.ready = READY_TIME;
+  sounds.button();
+}
+function toggleSound() {
+  audio.on = !audio.on;
+  wakeAudio();
+  sounds.button();
+  syncButtons();
+}
+
+const stage = document.getElementById("stage");
+const screen2d = stage.getContext("2d");
+const mainElement = document.getElementById("main");
+const pauseElement = document.getElementById("pause");
+const soundElement = document.getElementById("sound");
+const statusLine = document.getElementById("status");
+const safeArea = document.getElementById("safe");
+
+const LOGO_WORDS = {
+  title: [{ text: "SUGAR", style: "cream" }, { text: "STACK", style: "rose" }],
+  over: [{ text: "GAME", style: "cream" }, { text: "OVER", style: "rose" }],
+};
+const LOGO_CHERRY = { title: 38 };
+const logoCache = new Map();
+function logoFor(kind, shape) {
+  const key = `${kind}|${shape}`;
+  if (!logoCache.has(key)) {
+    const words = LOGO_WORDS[kind];
+    const zoom = shape === "giant" ? 2 : 1;
+    logoCache.set(key, paintLogo(shape === "row" ? [words] : words.map((word) => [word]), zoom, LOGO_CHERRY[kind] && LOGO_CHERRY[kind] * zoom));
+  }
+  return logoCache.get(key);
+}
+const MAIN_BUTTONS = { title: mainButton("PLAY", true), paused: mainButton("RESUME", false), over: mainButton("RETRY", false) };
+const MAIN_NAMES = { title: "Play", paused: "Resume", over: "Retry" };
+const TILES = { pause: iconTile("pause"), resume: iconTile("resume"), sound: iconTile("sound"), muted: iconTile("muted") };
+const prompt = (verb) => promptLine([{ text: "Tap or press" }, { text: "SPACE", key: true }, { text: verb }]);
+const PROMPTS = { title: prompt("to stack"), over: prompt("to retry"), paused: prompt("to go on"), playing: prompt("to drop") };
+const HAT_CLEARANCE = 28;
+const LOGO_DROP_TIME = 0.36;
+const WHIP_TIME = 0.26;
+
+const view = {
+  seenWidth: 0,
+  seenHeight: 0,
+  seenRatio: 0,
+  width: 320,
+  height: 200,
+  unit: 4,
+  middle: 160,
+  cakeY: 120,
+  gap: 84,
+  safe: { top: 0, right: 0, left: 0, bottom: 0 },
+  sky: null,
+  bunting: [],
+  rects: { main: null, pause: null, sound: null },
+  pressed: { main: false, pause: false, sound: false },
+  best: { value: -1, sprite: null },
+  whip: { canvas: makeCanvas(1, 1), left: 0 },
+  beginWhip() {
+    if (reducedMotion.matches) return;
+    this.whip.canvas.width = this.width;
+    this.whip.canvas.height = this.height;
+    this.whip.canvas.getContext("2d").drawImage(stage, 0, 0);
+    this.whip.left = 1;
+  },
+};
+
+function placeButton(element, rect) {
+  const reach = 2;
+  element.style.left = `${(rect.x - reach) * view.unit}px`;
+  element.style.top = `${(rect.y - reach) * view.unit}px`;
+  element.style.width = `${(rect.w + reach * 2) * view.unit}px`;
+  element.style.height = `${(rect.h + reach * 2) * view.unit}px`;
+}
+
+function pixelScale(width, height) {
+  const tall = height > width * 1.6 && width >= TALL_VIEW_WIDTH * 2;
+  const across = Math.floor(width / (tall ? TALL_VIEW_WIDTH : MIN_VIEW_WIDTH));
+  return Math.max(1, Math.min(across, Math.floor(height / MIN_VIEW_HEIGHT)));
+}
+function layout() {
+  view.seenWidth = window.innerWidth;
+  view.seenHeight = window.innerHeight;
+  view.seenRatio = window.devicePixelRatio;
+  const ratio = window.devicePixelRatio || 1;
+  const deviceWidth = Math.max(1, Math.round(window.innerWidth * ratio));
+  const deviceHeight = Math.max(1, Math.round(window.innerHeight * ratio));
+  const scale = pixelScale(deviceWidth, deviceHeight);
+  const width = Math.ceil(deviceWidth / scale);
+  const height = Math.ceil(deviceHeight / scale);
+  view.unit = scale / ratio;
+  document.documentElement.style.setProperty("--unit", `${view.unit}px`);
+  const insets = getComputedStyle(safeArea);
+  const inset = (side) => Math.ceil((Number.parseFloat(insets.getPropertyValue(`padding-${side}`)) || 0) / view.unit);
+  view.safe = { top: inset("top"), right: inset("right"), bottom: inset("bottom"), left: inset("left") };
+  if (stage.width !== width || stage.height !== height || !view.sky) {
+    stage.width = width;
+    stage.height = height;
+    view.width = width;
+    view.height = height;
+    view.middle = Math.floor(width / 2);
+    view.cakeY = Math.round(height * lerp(CAKE_LINE, TALL_CAKE_LINE, smooth((height - 240) / 140)));
+    view.gap = clamp(Math.floor(width / 2) - 36, 44, 88);
+    view.sky = paintSky(width, height, view.cakeY + 46);
+    view.bunting = [paintBunting(view.gap * 2, 13, 0, HAT_CLEARANCE), paintBunting(view.gap * 2, 10, 2)];
+    view.whip.left = 0;
+  }
+  stage.style.width = `${width * view.unit}px`;
+  stage.style.height = `${height * view.unit}px`;
+  const right = width - 6 - view.safe.right;
+  const top = 6 + view.safe.top;
+  view.rects.sound = { x: right - 18, y: top, w: 18, h: 18 };
+  view.rects.pause = { x: right - 39, y: top, w: 18, h: 18 };
+  view.rects.main = { x: view.middle - 36, y: view.cakeY + 31, w: 72, h: 24 };
+  placeButton(mainElement, view.rects.main);
+  placeButton(pauseElement, view.rects.pause);
+  placeButton(soundElement, view.rects.sound);
+}
+
+function syncButtons() {
+  mainElement.hidden = game.phase === "playing";
+  mainElement.setAttribute("aria-label", MAIN_NAMES[game.phase] || "Play");
+  pauseElement.hidden = game.phase !== "playing" && game.phase !== "paused";
+  pauseElement.setAttribute("aria-label", game.phase === "paused" ? "Resume" : "Pause");
+  soundElement.setAttribute("aria-pressed", String(audio.on));
+}
+
+const screenY = (height) => view.cakeY - Math.round(height - game.camera);
+const put = (sprite, x, y) => screen2d.drawImage(sprite, Math.round(x), Math.round(y));
+const putCentered = (sprite, x, y) => put(sprite, x - Math.floor(sprite.width / 2), y);
+const drift = (speed, reach, phase = 0) => (reducedMotion.matches ? 0 : Math.sin(clock.now * speed + phase) * reach);
+const clock = { now: 0 };
+
+function drawSky(climb) {
+  const offset = Math.min(SKY_TRAVEL, Math.max(0, Math.round(climb * SKY_FACTOR)));
+  screen2d.drawImage(view.sky, 0, SKY_TRAVEL - offset, view.width, view.height, 0, 0, view.width, view.height);
+}
+
+const STAR_COUNT = 110;
+function drawStars(climb) {
+  const night = smooth((climb - 300) / (NIGHT_LAYER * LAYER_STEP - 300));
+  if (night <= 0) return;
+  const span = view.height + 12;
+  const count = Math.floor((STAR_COUNT * view.width * view.height) / 64000);
+  for (let i = 0; i < count; i++) {
+    if (hash(i * 3 + 1) > night) continue;
+    const x = Math.floor(hash(i * 5 + 2) * view.width);
+    const y = Math.floor((hash(i * 7 + 3) * span + climb * 0.07) % span) - 6;
+    const twinkle = reducedMotion.matches ? 0.5 : Math.sin(clock.now * (0.8 + hash(i) * 1.6) + i);
+    screen2d.fillStyle = i % 5 === 0 ? PALETTE.lemon : i % 3 === 0 ? PALETTE.blush : PALETTE.cream;
+    if (i % 6 === 0 && twinkle > 0) {
+      screen2d.fillRect(x - 1, y, 3, 1);
+      screen2d.fillRect(x, y - 1, 1, 3);
+      if (twinkle > 0.8) {
+        screen2d.fillRect(x - 2, y, 5, 1);
+        screen2d.fillRect(x, y - 2, 1, 5);
+      }
+    } else if (twinkle > -0.7) screen2d.fillRect(x, y, 1, 1);
+  }
+  if (night > 0.8 && !reducedMotion.matches) drawShootingStar();
+}
+function drawShootingStar() {
+  const cycle = 7;
+  const t = clock.now % cycle;
+  if (t > 0.7) return;
+  const n = Math.floor(clock.now / cycle);
+  const x = hash(n) * view.width * 0.7 + t * 130;
+  const y = 12 + hash(n + 5) * view.height * 0.25 + t * 55;
+  screen2d.fillStyle = PALETTE.cream;
+  for (let i = 0; i < 12; i++) if (i < 5 || i % 2) screen2d.fillRect(Math.round(x - i * 2), Math.round(y - i * 0.85), 2, 1);
+}
+
+function drawMoon(climb) {
+  const rise = smooth((climb - 430) / 230);
+  if (rise <= 0) return;
+  const x = view.middle + Math.min(96, view.width / 2 - 34);
+  const y = lerp(-60, view.height * 0.32, rise);
+  putCentered(moonGlow, x, y - 48);
+  putCentered(moonSprite, x, y - 24);
+  putCentered(CLOUDS.night[0], x - 14 + drift(0.2, 5), y + 11);
+}
+
+function drawTiled(sprite, y) {
+  const w = sprite.width;
+  let x = (view.middle - w / 2) % w;
+  if (x > 0) x -= w;
+  for (; x < view.width; x += w) put(sprite, x, y);
+}
+function fillBelow(color, y) {
+  if (y >= view.height) return;
+  screen2d.fillStyle = color;
+  screen2d.fillRect(0, Math.round(y), view.width, view.height - Math.round(y));
+}
+
+function drawSun(ground, climb) {
+  const setting = smooth((climb - 260) / 300) * view.height * 0.6;
+  const y = ground - 70 + climb * 0.12 + setting;
+  if (y < view.height + 70) putCentered(sunSprite, view.middle, y - 70);
+}
+function drawTown(ground, climb) {
+  const hillsY = Math.round(ground - 78 + climb * 0.2);
+  if (hillsY < view.height) {
+    drawTiled(hillsSprite, hillsY);
+    fillBelow(PALETTE.jade, hillsY + 96);
+  }
+  const farY = Math.round(ground - 2 - FAR_TOWN.height + climb * 0.34);
+  if (farY < view.height) {
+    drawTiled(FAR_TOWN.canvas, farY);
+    fillBelow(FAR_TOWN.base, farY + FAR_TOWN.height);
+  }
+  const nearY = Math.round(ground + 4 - NEAR_TOWN.height + climb * 0.55);
+  if (nearY < view.height) {
+    drawTiled(NEAR_TOWN.canvas, nearY);
+    fillBelow(NEAR_TOWN.base, nearY + NEAR_TOWN.height);
+  }
+}
+
+const BAND = 36;
+const HUD_HEIGHT = 28;
+const flyerSide = (k, height) => ((height >= 480 ? Math.floor(k / 2) : k + 1) % 2 ? 1 : -1);
+function flyIn(x, y) {
+  const outside = view.middle + Math.sign(x - view.middle) * (view.width / 2 + 60);
+  return lerp(outside, x, smooth((y - view.safe.top - HUD_HEIGHT) / 44));
+}
+function drawAir(climb, front) {
+  const first = Math.floor((climb - view.height * 1.3) / BAND);
+  const last = Math.ceil((climb + view.height * 1.3) / BAND);
+  for (let k = Math.max(0, first); k <= last; k++) {
+    const height = k * BAND + 10;
+    const n = hash(k * 13 + 5);
+    const factor = 0.5 + hash(k * 17 + 1) * 0.35;
+    const y = view.height * 0.42 + (climb - height) * factor;
+    if (y < -70 || y > view.height + 10) continue;
+    const side = front ? flyerSide(k, height) : k % 2 ? 1 : -1;
+    const nearest = front && view.width > 260 ? 84 : 40;
+    const away = nearest + hash(k * 19 + 2) * Math.max(16, view.width / 2 - nearest - 4);
+    const x = view.middle + side * away;
+    if (front) drawFlyer(k, height, n, x, y);
+    else drawCloudBand(k, height, x, y);
+  }
+}
+function drawCloudBand(k, height, x, y) {
+  const tones = height < 300 ? CLOUDS.day : height < 520 ? CLOUDS.dusk : CLOUDS.night;
+  const sizes = height < 110 ? 2 : 4;
+  putCentered(tones[Math.floor(hash(k * 23) * sizes)], x + drift(0.12, 7, k), y);
+  if (view.width > 260 && k % 3) putCentered(tones[Math.floor(hash(k * 29) * Math.min(3, sizes))], view.middle * 2 - x + drift(0.09, 9, k * 2) - 24, y + 26);
+}
+function drawFlyer(k, height, n, x, y) {
+  const side = Math.sign(x - view.middle);
+  if (height > 190 && height < 480 && k % 3 === 1) {
+    putCentered(BALLOONS[Math.floor(k / 3) % 3], flyIn(clamp(x, 20, view.width - 20), y - 3) + drift(0.3, 4, k), y + drift(0.9, 3, k));
+  } else if (height > 60 && height < 400 && k % 3 === 2) {
+    const flockX = flyIn(x, y - 3);
+    for (let i = 0; i < 3; i++) {
+      const frame = reducedMotion.matches ? 1 : Math.floor(clock.now * 7 + i * 1.7 + k) % 4;
+      put(BIRDS[frame === 3 ? 1 : frame], flockX + i * 10 * side + drift(0.4, 14, k), y + Math.abs(i - 1) * 6 + drift(1.1, 3, i));
+    }
+  } else if (height >= 480 && k % 2) {
+    const pairX = flyIn(x, y - 13);
+    for (let i = 0; i < 2; i++) {
+      const lx = pairX - side * i * 26 + drift(0.4, 4, k + i);
+      const ly = y + i * 17 + drift(0.7, 4, k * 2 + i);
+      putCentered(lanternGlow, lx, ly - 9);
+      putCentered(lanternSprite, lx, ly);
+    }
+  }
+}
+
+function drawSmoke(x, y) {
+  const rise = clamp(y - view.safe.top - HUD_HEIGHT - 14, 6, 34);
+  for (let i = 0; i < 4; i++) {
+    const t = reducedMotion.matches ? (i + 0.5) / 4 : (clock.now * 0.22 + i / 4) % 1;
+    const sprite = SMOKE[Math.min(3, Math.floor(t * 4.4))];
+    if (t < 0.86 || Math.floor(t * 60) % 2) putCentered(sprite, x + Math.sin(t * 5 + i) * 4 * t + t * 9, y - 8 - t * rise);
+  }
+}
+function drawHouses(ground) {
+  for (const side of [-1, 1]) {
+    const row = side < 0 ? LEFT_ROW : RIGHT_ROW;
+    let edge = view.gap;
+    for (let i = 0; edge < view.width / 2 + 10; i++) {
+      const name = row[i % row.length];
+      const house = HOUSES[name];
+      const x = side < 0 ? view.middle - edge - house.w + 6 : view.middle + edge - 6;
+      const y = ground - house.h;
+      if (y < view.height) {
+        drawSmoke(x + house.chimneyX, y);
+        put(house.canvas, x, y);
+        if (name === "bakery") {
+          const tick = reducedMotion.matches ? 1 : clock.now % 3.4;
+          put(CAT[tick < 0.16 ? 1 : 0], x + house.windowX + 1, y + house.windowY + 4);
+        }
+        put(HANGING_SIGNS[name], side < 0 ? x + house.w - 9 : x - 10, y + house.h - 62);
+      }
+      edge += house.w - 9;
+    }
+  }
+}
+function drawStreet(climb) {
+  const ground = view.cakeY + 46 + Math.round(climb);
+  if (ground - 150 > view.height) return;
+  const flutter = reducedMotion.matches ? 0 : Math.floor(clock.now * 2.4) % 2;
+  put(view.bunting[1][flutter], view.middle - view.gap, ground - 104);
+  drawHouses(ground);
+  put(view.bunting[0][1 - flutter], view.middle - view.gap, ground - 86);
+  if (ground < view.height) drawTiled(streetTile, ground);
+  for (const side of [-1, 1]) {
+    const x = view.middle + side * (view.gap + 47);
+    if (view.width < 230) continue;
+    putCentered(lampGlow, x, ground - 84);
+    putCentered(lampSprite, x, ground - 72);
+  }
+}
+function drawTable() {
+  const plate = screenY(0);
+  if (plate - 30 > view.height) return;
+  screen2d.fillStyle = "rgba(94, 39, 80, 0.34)";
+  screen2d.fillRect(view.middle - 74, plate + 77, 148, 5);
+  screen2d.fillRect(view.middle - 68, plate + 75, 136, 9);
+  putCentered(tableSprite, view.middle, plate + 9);
+  put(bowlSprite, view.middle - 77, plate - 12);
+  put(jarSprite, view.middle + 49, plate - 9);
+  putCentered(standSprite, view.middle, plate - 5);
+}
+
+function drawTower() {
+  const { layers } = game;
+  for (let i = 0; i < layers.length; i++) {
+    const y = screenY(i * LAYER_STEP) - TOP_DEPTH - FACE_HEIGHT - 1;
+    if (y > view.height || y < -30) continue;
+    const sink = i === layers.length - 1 && game.thud > 0.45 ? 1 : 0;
+    put(layers[i].sprite, view.middle + layers[i].left - 1, y + sink);
+  }
+}
+function drawMover() {
+  const { mover } = game;
+  if (!mover) return;
+  const top = topLayer();
+  const left = Math.round(mover.x - mover.width / 2);
+  const y = screenY(topHeight());
+  const from = Math.max(left, top.left + 1);
+  const to = Math.min(left + mover.width, top.left + top.width - 1);
+  if (to > from) {
+    screen2d.fillStyle = "rgba(94, 39, 80, 0.38)";
+    screen2d.fillRect(view.middle + from, y - 2, to - from, 4);
+  }
+  put(mover.sprite, view.middle + left - 1, screenY(topHeight() + mover.height) - TOP_DEPTH - FACE_HEIGHT - 1);
+}
+function drawRing() {
+  const { ring } = game;
+  if (!ring) return;
+  const grow = Math.floor(ring.time * 34) + 1;
+  const x = view.middle + ring.left - grow;
+  const y = screenY(ring.height) - FACE_HEIGHT - TOP_DEPTH - grow;
+  const w = ring.width + grow * 2;
+  const h = FACE_HEIGHT + TOP_DEPTH + grow * 2;
+  const thick = ring.time < 0.12 ? 2 : 1;
+  screen2d.fillStyle = ring.time < 0.2 ? PALETTE.cream : PALETTE.lemon;
+  screen2d.fillRect(x + 2, y, w - 4, thick);
+  screen2d.fillRect(x + 2, y + h - thick, w - 4, thick);
+  screen2d.fillRect(x, y + 2, thick, h - 4);
+  screen2d.fillRect(x + w - thick, y + 2, thick, h - 4);
+}
+
+function heroSprite() {
+  const { hero, mover } = game;
+  if (hero.mood === "splat") return mouse.splat[clock.now % 2.2 < 0.3 ? 1 : 0];
+  if (hero.hop > 0) {
+    if (hero.missed && hero.hop > 0.5) return mouse.shock;
+    return hero.hop < 0.12 ? mouse.crouch : hero.hop < 0.6 ? mouse.rise : mouse.fall;
+  }
+  if ((hero.mood === "land" || hero.mood === "cheer") && hero.moodTime < 0.09) return mouse.land;
+  if (hero.mood === "cheer" && hero.moodTime < 0.75) return mouse.cheer[Math.floor(hero.moodTime * 9) % 2];
+  if (game.phase === "playing" && topLayer().width < 18) return mouse.worry[Math.floor(clock.now * 5) % 2];
+  if (clock.now % 2.9 > 2.76) return mouse.blink;
+  const look = !mover ? (clock.now % 7 > 5.4 ? -1 : clock.now % 7 > 3.6 ? 1 : 0) : mover.x < -16 ? -1 : mover.x > 16 ? 1 : 0;
+  return mouse.idle[look + 1][Math.floor(clock.now * 2.6) % 2];
+}
+function drawHero() {
+  const { hero } = game;
+  const bounce = hero.mood === "cheer" && !hero.hop && hero.moodTime > 0.09 && hero.moodTime < 0.75 ? Math.round(Math.abs(Math.sin(hero.moodTime * 14)) * 3) : 0;
+  putCentered(heroSprite(), view.middle + Math.round(hero.x), screenY(hero.y) - MOUSE_FOOT + 2 - bounce);
+}
+
+function drawChunks() {
+  for (const chunk of game.chunks) {
+    const turn = Math.floor(chunk.spin * CHUNK_TURNS);
+    const sprite = chunk.frames[((turn % CHUNK_TURNS) + CHUNK_TURNS) % CHUNK_TURNS];
+    put(sprite, view.middle + chunk.x - sprite.width / 2, screenY(chunk.y) - sprite.height / 2);
+  }
+}
+function drawParticles() {
+  for (const p of particles) {
+    if (p.life <= 0) continue;
+    const x = Math.round(view.middle + p.x);
+    const y = screenY(p.y);
+    screen2d.fillStyle = p.color;
+    if (p.star && p.life > 0.18) {
+      screen2d.fillRect(x - 1, y, 3, 1);
+      screen2d.fillRect(x, y - 1, 1, 3);
+    } else screen2d.fillRect(x, y, p.size, p.size);
+  }
+}
+function drawPopups() {
+  for (const item of game.popups) {
+    const rise = Math.round(easeOut(Math.min(1, item.time / 0.3)) * 8);
+    if (item.time > 0.7 && Math.floor(item.time * 30) % 2) continue;
+    const half = item.sprite.width / 2;
+    const x = clamp(view.middle + item.x, half + 2, view.width - half - 2);
+    putCentered(item.sprite, x, Math.max(view.safe.top + 34, screenY(item.y) - rise));
+  }
+}
+
+function drawWorld() {
+  const climb = game.camera - LAYER_STEP;
+  drawSky(climb);
+  drawStars(climb);
+  const ground = view.cakeY + 46;
+  drawSun(ground, climb);
+  drawAir(climb, false);
+  drawMoon(climb);
+  drawTown(ground, climb);
+  drawAir(climb, true);
+  drawStreet(climb);
+  drawTable();
+  drawTower();
+  drawMover();
+  drawRing();
+  drawChunks();
+  drawHero();
+  drawParticles();
+}
+
+const GIANT_LOGO = { width: 176, room: 126 };
+function drawLogo(kind) {
+  const room = view.cakeY - 32 - (view.safe.top + 26);
+  const giant = view.width >= GIANT_LOGO.width && room >= GIANT_LOGO.room;
+  const logo = logoFor(kind, giant ? "giant" : view.width >= 206 ? "row" : "stack");
+  const lift = game.phase === "over" ? 0.12 : 0.16;
+  const rest = view.safe.top + 25 + Math.max(0, Math.floor((room - logo.height) * lift));
+  const t = Math.min(1, (game.phase === "title" ? clock.now : game.phaseTime) / LOGO_DROP_TIME);
+  const settle = reducedMotion.matches ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+  const y = Math.round(lerp(-logo.height, rest, settle));
+  putCentered(logo, view.middle, y);
+  return rest + logo.height;
+}
+function drawMainButton() {
+  const { main } = view.rects;
+  put(MAIN_BUTTONS[game.phase][view.pressed.main ? 1 : 0], main.x, main.y);
+  putCentered(PROMPTS[game.phase], view.middle, main.y + 26);
+}
+function drawPlaque(y, w, h) {
+  const x = view.middle - Math.floor(w / 2);
+  screen2d.fillStyle = PALETTE.plum;
+  screen2d.fillRect(x + 1, y, w - 2, h);
+  screen2d.fillRect(x, y + 1, w, h - 2);
+  screen2d.fillStyle = PALETTE.wine;
+  screen2d.fillRect(x + 2, y + h - 2, w - 4, 1);
+}
+function drawResults(score, best, y) {
+  const between = 8;
+  const total = score.width + between + best.width;
+  if (total > view.width - 8) {
+    drawPlaque(y, Math.max(score.width, best.width) + 10, 30);
+    putCentered(score, view.middle, y + 2);
+    putCentered(best, view.middle, y + 15);
+    return;
+  }
+  const left = view.middle - Math.floor(total / 2);
+  drawPlaque(y, total + 10, 17);
+  put(score, left, y + 2);
+  put(best, left + score.width + between, y + 2);
+}
+function drawInterface() {
+  const { phase } = game;
+  const top = view.safe.top + 6;
+  if (view.best.value !== game.best) view.best = { value: game.best, sprite: bestTile(game.best) };
+  put(view.best.sprite, 6 + view.safe.left, top);
+  put(TILES[audio.on ? "sound" : "muted"][view.pressed.sound ? 1 : 0], view.rects.sound.x, view.rects.sound.y);
+  if (phase === "playing" || phase === "paused") {
+    put(TILES[phase === "paused" ? "resume" : "pause"][view.pressed.pause ? 1 : 0], view.rects.pause.x, view.rects.pause.y);
+    const tone = game.newBest ? C.lemon : C.cream;
+    putCentered(label(String(game.score), "huge", game.scorePop > 0.3 ? C.lemon : tone, game.scorePop > 0.3 ? C.amber : C.butter), view.middle, top + (view.width < 200 ? 20 : 0) - Math.round(Math.sin(game.scorePop * Math.PI) * 3));
+    drawPopups();
+  }
+  if (phase === "title") drawLogo("title");
+  if (phase === "over") {
+    const under = drawLogo("over");
+    const shown = Math.min(game.score, Math.floor((game.phaseTime / 0.35) * game.score));
+    const flash = game.newBest && Math.floor(clock.now * 4) % 2;
+    const score = label(`SCORE ${shown}`, "chunky", C.cream, C.butter);
+    const best = label(game.newBest ? "NEW BEST!" : `BEST ${game.best}`, "chunky", flash ? C.cream : C.lemon, C.amber);
+    drawResults(score, best, under + 1);
+  }
+  if (phase === "paused") putCentered(label("PAUSED", "huge", C.cream, C.butter), view.middle, Math.round(view.height * 0.26));
+  if (phase !== "playing") drawMainButton();
+  else if (game.ready > 0) putCentered(label("READY?", "huge", C.lemon, C.amber), view.middle, Math.round(view.height * 0.26));
+  else if (game.score === 0 && game.mover && game.mover.state !== "drop") putCentered(PROMPTS.playing, view.middle, view.cakeY + 42);
+}
+
+function draw(elapsed) {
+  const { whip } = view;
+  let slide = 0;
+  if (whip.left > 0) {
+    slide = Math.round(view.height * easeInOut(whip.left));
+    whip.left = Math.max(0, whip.left - elapsed / WHIP_TIME);
+  }
+  const jolt = game.shake > 0 && !reducedMotion.matches ? Math.round(Math.sin(clock.now * 90) * 3 * game.shake) : 0;
+  screen2d.setTransform(1, 0, 0, 1, 0, slide);
+  if (jolt) {
+    drawSky(game.camera - LAYER_STEP);
+    screen2d.setTransform(1, 0, 0, 1, jolt, slide);
+  }
+  drawWorld();
+  screen2d.setTransform(1, 0, 0, 1, 0, slide);
+  drawInterface();
+  screen2d.setTransform(1, 0, 0, 1, 0, 0);
+  if (slide > 0) screen2d.drawImage(whip.canvas, 0, slide - view.height);
+}
+const easeInOut = smooth;
+
+const START_KEYS = new Set(["Space", "ArrowUp", "Enter"]);
+
+window.addEventListener("pointerdown", (event) => {
+  if (event.button > 0) return;
+  const tile = event.target.closest?.("#pause, #sound");
+  if (tile) {
+    view.pressed[tile.id] = true;
+    return;
+  }
+  event.preventDefault();
+  window.focus();
+  if (event.target === mainElement) view.pressed.main = true;
+  act();
+});
+for (const name of ["pointerup", "pointercancel"]) {
+  window.addEventListener(name, () => {
+    if (name === "pointerup") wakeAudio();
+    view.pressed.main = false;
+    view.pressed.pause = false;
+    view.pressed.sound = false;
+  });
+}
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Escape" || event.code === "KeyP") {
+    if (!event.repeat && game.phase === "playing") pause();
+    else if (!event.repeat && game.phase === "paused") act();
+    return;
+  }
+  if (event.code === "KeyM" && !event.repeat) {
+    toggleSound();
+    return;
+  }
+  if (!START_KEYS.has(event.code)) return;
+  if (document.activeElement === pauseElement || document.activeElement === soundElement) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (document.activeElement === mainElement) mainElement.blur();
+  act();
+});
+mainElement.addEventListener("click", (event) => {
+  if (event.detail === 0) act();
+});
+pauseElement.addEventListener("click", (event) => {
+  if (event.detail > 0 || game.phase === "paused") pauseElement.blur();
+  wakeAudio();
+  if (game.phase === "paused") resume();
+  else pause();
+});
+soundElement.addEventListener("click", (event) => {
+  if (event.detail > 0 || game.phase === "playing") soundElement.blur();
+  toggleSound();
+});
+for (const name of ["touchmove", "gesturestart", "dblclick", "contextmenu"]) {
+  document.addEventListener(name, (event) => event.preventDefault(), { passive: false });
+}
+function fitWindow() {
+  if (view.seenWidth === window.innerWidth && view.seenHeight === window.innerHeight && view.seenRatio === window.devicePixelRatio) return;
+  layout();
+}
+window.addEventListener("resize", () => {
+  fitWindow();
+  draw(0);
+});
+window.addEventListener("blur", pause);
+
+const loop = { handle: 0, last: 0, debt: 0 };
+function frame(now) {
+  const elapsed = clamp((now - loop.last) / 1000, 0, MAX_FRAME);
+  loop.last = now;
+  loop.debt += elapsed;
+  if (game.phase !== "paused") clock.now += elapsed;
+  while (loop.debt >= STEP) {
+    step(STEP);
+    loop.debt -= STEP;
+  }
+  fitWindow();
+  draw(elapsed);
+  loop.handle = requestAnimationFrame(frame);
+}
+function startLoop() {
+  cancelAnimationFrame(loop.handle);
+  loop.last = performance.now();
+  loop.handle = requestAnimationFrame(frame);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pause();
+    cancelAnimationFrame(loop.handle);
+  } else startLoop();
+});
+
+window.gameState = () => {
+  const { mover } = game;
+  const top = topLayer();
+  return {
+    phase: game.phase,
+    score: game.score,
+    best: game.best,
+    combo: game.combo,
+    canDrop: canDrop(),
+    layerX: mover ? mover.x : null,
+    layerSpeed: mover ? mover.speed * mover.direction : 0,
+    targetX: layerCenter(top),
+    width: top.width,
+    perfectWindow: perfectWindow(),
+  };
+};
+
+resetRun();
+layout();
+syncButtons();
+startLoop();
+
+</script>
+</body>
+</html>

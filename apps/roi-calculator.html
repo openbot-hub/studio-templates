@@ -1,0 +1,1468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaaS ROI &amp; Runway Modeler</title>
+<style>
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #141414;
+  --openbot-bg-surface: #1c1c1d;
+  --openbot-bg-surface-raised: #242425;
+  --openbot-bg-control: #212121;
+  --openbot-bg-control-hover: #242425;
+  --openbot-bg-control-active: #2c2c2e;
+  --openbot-tabs-bar-bg: #1c1c1d;
+  --openbot-tabs-pill-bg: #2a2a2c;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-chart-positive: #22ca94;
+  --openbot-chart-positive-soft: rgba(34, 202, 148, 0.14);
+  --openbot-chart-cost: #d97757;
+  --openbot-chart-cost-soft: rgba(217, 119, 87, 0.16);
+  --openbot-danger-text: #e06c75;
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 11px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button-size-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-tabs-bar-bg);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
+}
+
+.ui-sliding-tabs-trigger {
+  height: 28px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  padding: 0 11px;
+  background: transparent;
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ui-sliding-tabs-trigger:hover {
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.z-badge-variant-success-light {
+  background: var(--openbot-chart-positive-soft);
+  color: var(--openbot-chart-positive);
+}
+
+.z-badge-variant-outline {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-muted);
+}
+
+.ui-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  outline: none;
+  cursor: pointer;
+}
+
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--openbot-surface-light);
+  border: 2px solid #141414;
+  cursor: grab;
+  transition: transform 100ms ease;
+}
+
+.ui-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.ui-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--openbot-surface-light);
+  border: 2px solid #141414;
+  cursor: grab;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  width: 100%;
+  max-width: 956px;
+  margin: 0 auto;
+  padding: 18px 22px 20px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--openbot-text-primary);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scenario-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scenario-pill {
+  appearance: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.scenario-pill:hover {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-secondary);
+}
+
+.scenario-pill[aria-pressed="true"] {
+  background: var(--openbot-bg-surface-raised);
+  border-color: rgba(34, 202, 148, 0.45);
+  color: var(--openbot-chart-positive);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.86fr) minmax(0, 1.34fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.card {
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.card-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.card-meta {
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.control-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.control-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.control-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.control-unit {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--openbot-text-muted);
+}
+
+.compare-panel {
+  margin-top: 18px;
+  padding: 13px 14px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface-raised);
+}
+
+.compare-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.compare-title {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--openbot-text-muted);
+}
+
+.compare-ratio {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--openbot-chart-positive);
+  font-variant-numeric: tabular-nums;
+}
+
+.stacked-bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--openbot-radius-pill);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  gap: 2px;
+}
+
+.bar-cost {
+  height: 100%;
+  background: var(--openbot-chart-cost);
+  border-radius: 999px 2px 2px 999px;
+  transition: width 180ms ease;
+  min-width: 6px;
+}
+
+.bar-value {
+  height: 100%;
+  background: var(--openbot-chart-positive);
+  border-radius: 2px 999px 999px 2px;
+  transition: width 180ms ease;
+  min-width: 4px;
+}
+
+.compare-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--openbot-text-secondary);
+}
+
+.swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.swatch-cost {
+  background: var(--openbot-chart-cost);
+}
+
+.swatch-val {
+  background: var(--openbot-chart-positive);
+}
+
+.capacity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.capacity-tile {
+  padding: 11px 12px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.capacity-label {
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+}
+
+.capacity-val {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+.hero-block {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.hero-eyebrow {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--openbot-text-muted);
+}
+
+.hero-number {
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-number[data-negative="true"] {
+  color: var(--openbot-danger-text);
+}
+
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.metric-cell {
+  padding: 10px 12px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.metric-label {
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+}
+
+.metric-val {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-val[data-positive="true"] {
+  color: var(--openbot-chart-positive);
+}
+
+.metric-val[data-negative="true"] {
+  color: var(--openbot-danger-text);
+}
+
+.chart-section {
+  margin-top: 15px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-line-val {
+  width: 12px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--openbot-chart-positive);
+}
+
+.legend-line-cost {
+  width: 12px;
+  height: 0;
+  border-top: 1.5px dashed var(--openbot-chart-cost);
+}
+
+.chart-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 236px;
+  display: flex;
+  align-items: center;
+}
+
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  touch-action: none;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  min-width: 158px;
+  padding: 9px 11px;
+  border-radius: var(--openbot-radius-md);
+  border: 1px solid var(--openbot-border-strong);
+  background: rgba(24, 24, 25, 0.96);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 90ms ease;
+  z-index: 4;
+}
+
+.chart-tooltip[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tt-month {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--openbot-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-k {
+  color: var(--openbot-text-muted);
+}
+
+.tt-v {
+  color: var(--openbot-text-primary);
+  font-weight: 500;
+}
+
+.tt-v[data-tone="pos"] {
+  color: var(--openbot-chart-positive);
+  font-weight: 600;
+}
+
+.tt-v[data-tone="cost"] {
+  color: var(--openbot-chart-cost);
+}
+
+.tt-v[data-tone="neg"] {
+  color: var(--openbot-danger-text);
+  font-weight: 600;
+}
+
+.bottom-bar {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--openbot-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.formula-note {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bottom-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.ui-button:focus-visible,
+.ui-sliding-tabs-trigger:focus-visible,
+.scenario-pill:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 820px) {
+  .page {
+    padding: 14px 14px 20px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .hero-number {
+    font-size: 34px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ui-sliding-tabs {
+    width: 100%;
+  }
+
+  .ui-sliding-tabs-trigger {
+    flex: 1;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .scenario-group {
+    width: 100%;
+  }
+
+  .scenario-pill {
+    flex: 1;
+    text-align: center;
+  }
+
+  .metric-strip {
+    gap: 7px;
+  }
+
+  .metric-val {
+    font-size: 15px;
+  }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="header">
+    <div class="title-group">
+      <h1 class="title">SaaS ROI &amp; Runway Modeler</h1>
+      <p class="subtitle">24-month cashflow, capacity, and break-even instrument</p>
+    </div>
+    <div class="header-controls">
+      <div class="ui-sliding-tabs" role="tablist" aria-label="Company size presets">
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-preset="startup" aria-selected="false">Startup 15</button>
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-preset="growth" aria-selected="true">Growth 45</button>
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-preset="enterprise" aria-selected="false">Enterprise 200</button>
+      </div>
+      <fieldset class="scenario-group" aria-label="Realization scenario">
+        <button type="button" class="scenario-pill" data-scenario="conservative" aria-pressed="false">Conservative</button>
+        <button type="button" class="scenario-pill" data-scenario="base" aria-pressed="true">Base</button>
+        <button type="button" class="scenario-pill" data-scenario="upside" aria-pressed="false">Upside</button>
+      </fieldset>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-label="Model assumptions">
+      <div class="card-head">
+        <span class="card-label">Assumptions</span>
+        <span class="card-meta" id="scenarioMeta">Base · 100% capture</span>
+      </div>
+
+      <div class="sliders">
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-name" for="teamRange">Team size</label>
+            <span class="control-value"><span id="teamVal">45</span> <span class="control-unit">seats</span></span>
+          </div>
+          <input class="ui-range" id="teamRange" type="range" min="5" max="300" step="5" value="45">
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-name" for="rateRange">Hourly rate</label>
+            <span class="control-value"><span id="rateVal">$85</span> <span class="control-unit">/ hr</span></span>
+          </div>
+          <input class="ui-range" id="rateRange" type="range" min="35" max="200" step="5" value="85">
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-name" for="hoursRange">Hours saved / wk</label>
+            <span class="control-value"><span id="hoursVal">4.5</span> <span class="control-unit">hrs</span></span>
+          </div>
+          <input class="ui-range" id="hoursRange" type="range" min="0.5" max="12" step="0.5" value="4.5">
+        </div>
+
+        <div class="control-group">
+          <div class="control-top">
+            <label class="control-name" for="costRange">Annual license</label>
+            <span class="control-value"><span id="costVal">$36,000</span> <span class="control-unit">/ yr</span></span>
+          </div>
+          <input class="ui-range" id="costRange" type="range" min="2400" max="240000" step="1200" value="36000">
+        </div>
+      </div>
+
+      <section class="compare-panel" aria-label="Cost versus value comparison">
+        <div class="compare-head">
+          <span class="compare-title">Cost vs. annual value</span>
+          <span class="compare-ratio" id="multipleVal">22.9× multiple</span>
+        </div>
+        <div class="stacked-bar">
+          <div class="bar-cost" id="barCost" style="width:6%"></div>
+          <div class="bar-value" id="barValue" style="width:94%"></div>
+        </div>
+        <div class="compare-legend">
+          <span class="compare-item"><span class="swatch swatch-cost"></span><span id="legendCost">$36,000 cost</span></span>
+          <span class="compare-item"><span class="swatch swatch-val"></span><span id="legendValue">$826,200 value</span></span>
+        </div>
+      </section>
+
+      <div class="capacity-grid">
+        <div class="capacity-tile">
+          <span class="capacity-label">Reclaimed capacity</span>
+          <span class="capacity-val" id="hoursTotalVal">9,720 hrs/yr</span>
+        </div>
+        <div class="capacity-tile">
+          <span class="capacity-label">FTE equivalent</span>
+          <span class="capacity-val" id="fteVal">4.9 FTE</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Projected financial return">
+      <div class="hero-block">
+        <div class="hero-top">
+          <span class="hero-eyebrow">Net Year-1 savings</span>
+          <span class="z-badge z-badge-variant-success-light" id="heroBadge">Break-even in 0.5 mo</span>
+        </div>
+        <div class="hero-number" id="netSavingsVal">$790,200</div>
+        <div class="metric-strip">
+          <div class="metric-cell">
+            <span class="metric-label">Payback</span>
+            <span class="metric-val" id="paybackVal">0.5 mo</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">Year-1 ROI</span>
+            <span class="metric-val" id="roiVal" data-positive="true">2,195%</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">24-mo Net</span>
+            <span class="metric-val" id="net24Val">$1.58M</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-section">
+        <div class="chart-head">
+          <span class="chart-title">24-month cumulative cashflow &amp; break-even</span>
+          <div class="chart-legend">
+            <span class="chart-legend-item"><span class="legend-line-val"></span>Cumulative value</span>
+            <span class="chart-legend-item"><span class="legend-line-cost"></span>Software cost</span>
+          </div>
+        </div>
+        <div class="chart-stage" id="chartStage">
+          <svg class="chart-svg" id="roiChart" viewBox="0 0 540 242" role="img" aria-label="24-month cumulative cashflow chart"></svg>
+          <div class="chart-tooltip" id="chartTooltip" data-visible="false">
+            <div class="tt-month" id="ttMonth">Month 12</div>
+            <div class="tt-row"><span class="tt-k">Gross value</span><span class="tt-v" id="ttGross">$826,200</span></div>
+            <div class="tt-row"><span class="tt-k">Total cost</span><span class="tt-v" data-tone="cost" id="ttCost">$36,000</span></div>
+            <div class="tt-row"><span class="tt-k">Net savings</span><span class="tt-v" data-tone="pos" id="ttNet">+$790,200</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <span class="formula-note" id="formulaNote">Hover chart to inspect M1–M24</span>
+        <div class="bottom-actions">
+          <button type="button" class="ui-button ui-button-variant-outline ui-button-size-sm" id="resetBtn">Reset</button>
+          <button type="button" class="ui-button ui-button-variant-default ui-button-size-sm" id="copyBriefBtn">
+            <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="5" y="4.5" width="8" height="9" rx="1.5"/>
+              <path d="M3.5 11H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v1"/>
+            </svg>
+            <span id="copyBriefLabel">Copy executive brief</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot_studio_roi_modeler_v3";
+  var WORK_WEEKS = 48;
+  var FTE_HOURS = 2000;
+
+  var PRESETS = {
+    startup: { team: 15, rate: 75, hours: 4.0, cost: 14400 },
+    growth: { team: 45, rate: 85, hours: 4.5, cost: 36000 },
+    enterprise: { team: 200, rate: 95, hours: 5.0, cost: 144000 }
+  };
+
+  var SCENARIOS = {
+    conservative: { label: "Conservative", mult: 0.75, note: "75% capture" },
+    base: { label: "Base", mult: 1.0, note: "100% capture" },
+    upside: { label: "Upside", mult: 1.25, note: "125% capture" }
+  };
+
+  function defaultState() {
+    return { preset: "growth", scenario: "base", team: 45, rate: 85, hours: 4.5, cost: 36000 };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.team !== "number" || !SCENARIOS[parsed.scenario]) {
+        return defaultState();
+      }
+      return parsed;
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  function saveState(next) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  var state = loadState();
+  var activeMonth = null;
+  var lastChartGeom = null;
+
+  var teamRange = document.getElementById("teamRange");
+  var rateRange = document.getElementById("rateRange");
+  var hoursRange = document.getElementById("hoursRange");
+  var costRange = document.getElementById("costRange");
+
+  var teamVal = document.getElementById("teamVal");
+  var rateVal = document.getElementById("rateVal");
+  var hoursVal = document.getElementById("hoursVal");
+  var costVal = document.getElementById("costVal");
+  var scenarioMeta = document.getElementById("scenarioMeta");
+
+  var multipleVal = document.getElementById("multipleVal");
+  var barCost = document.getElementById("barCost");
+  var barValue = document.getElementById("barValue");
+  var legendCost = document.getElementById("legendCost");
+  var legendValue = document.getElementById("legendValue");
+  var hoursTotalVal = document.getElementById("hoursTotalVal");
+  var fteVal = document.getElementById("fteVal");
+
+  var heroBadge = document.getElementById("heroBadge");
+  var netSavingsVal = document.getElementById("netSavingsVal");
+  var paybackVal = document.getElementById("paybackVal");
+  var roiVal = document.getElementById("roiVal");
+  var net24Val = document.getElementById("net24Val");
+  var roiChart = document.getElementById("roiChart");
+  var chartStage = document.getElementById("chartStage");
+  var chartTooltip = document.getElementById("chartTooltip");
+  var ttMonth = document.getElementById("ttMonth");
+  var ttGross = document.getElementById("ttGross");
+  var ttCost = document.getElementById("ttCost");
+  var ttNet = document.getElementById("ttNet");
+  var formulaNote = document.getElementById("formulaNote");
+  var resetBtn = document.getElementById("resetBtn");
+  var copyBriefBtn = document.getElementById("copyBriefBtn");
+  var copyBriefLabel = document.getElementById("copyBriefLabel");
+
+  function fmtCurrency(amount) {
+    var sign = amount < 0 ? "-" : "";
+    return sign + "$" + Math.round(Math.abs(amount)).toLocaleString("en-US");
+  }
+
+  function fmtSignedCurrency(amount) {
+    var sign = amount < 0 ? "-" : "+";
+    return sign + "$" + Math.round(Math.abs(amount)).toLocaleString("en-US");
+  }
+
+  function fmtCompact(amount) {
+    var sign = amount < 0 ? "-" : "";
+    var abs = Math.abs(amount);
+    if (abs >= 1000000) return sign + "$" + (abs / 1000000).toFixed(2) + "M";
+    if (abs >= 1000) return sign + "$" + (abs / 1000).toFixed(abs >= 100000 ? 0 : 1) + "k";
+    return sign + "$" + Math.round(abs);
+  }
+
+  function fmtAxis(amount) {
+    if (amount <= 0) return "$0";
+    if (amount >= 1000000) return "$" + (amount / 1000000).toFixed(1) + "M";
+    if (amount >= 1000) return "$" + Math.round(amount / 1000) + "k";
+    return "$" + Math.round(amount);
+  }
+
+  function paintRange(el, color) {
+    var min = Number(el.min);
+    var max = Number(el.max);
+    var val = Number(el.value);
+    var pct = ((val - min) / (max - min)) * 100;
+    el.style.background = "linear-gradient(to right, " + color + " " + pct + "%, rgba(255,255,255,0.11) " + pct + "%)";
+  }
+
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach((k) => {
+      node.setAttribute(k, String(attrs[k]));
+    });
+    return node;
+  }
+
+  function compute() {
+    var scen = SCENARIOS[state.scenario] || SCENARIOS.base;
+    var effectiveHours = state.hours * scen.mult;
+    var annualHours = state.team * effectiveHours * WORK_WEEKS;
+    var fte = annualHours / FTE_HOURS;
+    var grossAnnual = annualHours * state.rate;
+    var netAnnual = grossAnnual - state.cost;
+    var monthlyGross = grossAnnual / 12;
+    var paybackMonths = monthlyGross > 0 ? state.cost / monthlyGross : Infinity;
+    var roiPct = state.cost > 0 ? (netAnnual / state.cost) * 100 : 0;
+    var net24 = grossAnnual * 2 - state.cost * 2;
+    var multiple = state.cost > 0 ? grossAnnual / state.cost : 0;
+
+    var months = [];
+    for (let m = 0; m <= 24; m += 1) {
+      const cumValue = monthlyGross * m;
+      const cumCost = m <= 12 ? state.cost : state.cost * 2;
+      months.push({
+        month: m,
+        value: cumValue,
+        cost: cumCost,
+        net: cumValue - cumCost
+      });
+    }
+
+    return {
+      scen: scen,
+      annualHours: annualHours,
+      fte: fte,
+      grossAnnual: grossAnnual,
+      netAnnual: netAnnual,
+      monthlyGross: monthlyGross,
+      paybackMonths: paybackMonths,
+      roiPct: roiPct,
+      net24: net24,
+      multiple: multiple,
+      months: months
+    };
+  }
+
+  function renderChart(model) {
+    roiChart.innerHTML = "";
+    var W = 540;
+    var H = 242;
+    var padL = 52;
+    var padR = 16;
+    var padT = 18;
+    var padB = 30;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var maxY = Math.max(
+      model.months[24].value,
+      model.months[24].cost,
+      10000
+    ) * 1.1;
+
+    function xFor(m) {
+      return padL + (m / 24) * plotW;
+    }
+
+    function yFor(v) {
+      return padT + plotH - (Math.max(0, v) / maxY) * plotH;
+    }
+
+    var defs = svgEl("defs", {});
+    var grad = svgEl("linearGradient", { id: "valAreaGrad", x1: "0", y1: "0", x2: "0", y2: "1" });
+    grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": "#22ca94", "stop-opacity": "0.18" }));
+    grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": "#22ca94", "stop-opacity": "0" }));
+    defs.appendChild(grad);
+    roiChart.appendChild(defs);
+
+    for (let i = 0; i <= 4; i += 1) {
+      const valTick = (maxY / 4) * i;
+      const y = yFor(valTick);
+      roiChart.appendChild(svgEl("line", {
+        x1: padL,
+        y1: y.toFixed(1),
+        x2: W - padR,
+        y2: y.toFixed(1),
+        stroke: i === 0 ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)",
+        "stroke-width": "1"
+      }));
+      const yLbl = svgEl("text", {
+        x: padL - 8,
+        y: (y + 3.5).toFixed(1),
+        "text-anchor": "end",
+        fill: "#6a6a6a",
+        "font-size": "10",
+        "font-family": "var(--openbot-font-mono)"
+      });
+      yLbl.textContent = fmtAxis(valTick);
+      roiChart.appendChild(yLbl);
+    }
+
+    [0, 6, 12, 18, 24].forEach((m) => {
+      var x = xFor(m);
+      var xLbl = svgEl("text", {
+        x: x.toFixed(1),
+        y: H - 8,
+        "text-anchor": "middle",
+        fill: "#6a6a6a",
+        "font-size": "10",
+        "font-family": "var(--openbot-font-mono)"
+      });
+      xLbl.textContent = "M" + m;
+      roiChart.appendChild(xLbl);
+    });
+
+    var valLine = model.months.map((pt, idx) => (idx === 0 ? "M" : "L") + xFor(pt.month).toFixed(1) + " " + yFor(pt.value).toFixed(1)).join(" ");
+
+    var valArea = valLine + " L" + xFor(24).toFixed(1) + " " + yFor(0).toFixed(1) + " L" + xFor(0).toFixed(1) + " " + yFor(0).toFixed(1) + " Z";
+    roiChart.appendChild(svgEl("path", { d: valArea, fill: "url(#valAreaGrad)" }));
+
+    var costPath =
+      "M" + xFor(0).toFixed(1) + " " + yFor(state.cost).toFixed(1) +
+      " L" + xFor(12).toFixed(1) + " " + yFor(state.cost).toFixed(1) +
+      " L" + xFor(12).toFixed(1) + " " + yFor(state.cost * 2).toFixed(1) +
+      " L" + xFor(24).toFixed(1) + " " + yFor(state.cost * 2).toFixed(1);
+
+    roiChart.appendChild(svgEl("path", {
+      d: costPath,
+      fill: "none",
+      stroke: "#d97757",
+      "stroke-width": "1.5",
+      "stroke-dasharray": "4 3"
+    }));
+
+    roiChart.appendChild(svgEl("path", {
+      d: valLine,
+      fill: "none",
+      stroke: "#22ca94",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    }));
+
+    var beMonth = null;
+    if (model.paybackMonths <= 12) {
+      beMonth = model.paybackMonths;
+    } else if (model.monthlyGross > 0 && (state.cost * 2) / model.monthlyGross <= 24) {
+      beMonth = (state.cost * 2) / model.monthlyGross;
+    }
+
+    if (beMonth !== null && isFinite(beMonth)) {
+      const bx = xFor(beMonth);
+      const by = yFor(beMonth <= 12 ? state.cost : state.cost * 2);
+      roiChart.appendChild(svgEl("line", {
+        x1: bx.toFixed(1),
+        y1: by.toFixed(1),
+        x2: bx.toFixed(1),
+        y2: yFor(0).toFixed(1),
+        stroke: "rgba(34,202,148,0.35)",
+        "stroke-width": "1",
+        "stroke-dasharray": "2 2"
+      }));
+      roiChart.appendChild(svgEl("circle", {
+        cx: bx.toFixed(1),
+        cy: by.toFixed(1),
+        r: "4.2",
+        fill: "#1c1c1d",
+        stroke: "#22ca94",
+        "stroke-width": "2"
+      }));
+
+      const pillW = 104;
+      const pillH = 20;
+      const pillX = Math.min(W - padR - pillW, Math.max(padL + 6, bx + 10));
+      const pillY = Math.max(padT + 2, by - 28);
+      roiChart.appendChild(svgEl("rect", {
+        x: pillX.toFixed(1),
+        y: pillY.toFixed(1),
+        width: pillW,
+        height: pillH,
+        rx: "5",
+        fill: "#242425",
+        stroke: "rgba(34,202,148,0.45)",
+        "stroke-width": "1"
+      }));
+      const pillText = svgEl("text", {
+        x: (pillX + pillW / 2).toFixed(1),
+        y: (pillY + 13.5).toFixed(1),
+        "text-anchor": "middle",
+        fill: "#22ca94",
+        "font-size": "10",
+        "font-weight": "600",
+        "font-family": "var(--openbot-font-sans)"
+      });
+      pillText.textContent = "Break-even " + beMonth.toFixed(1) + "m";
+      roiChart.appendChild(pillText);
+    }
+
+    var hoverGroup = svgEl("g", { id: "hoverGroup", opacity: "0" });
+    var hoverLine = svgEl("line", {
+      x1: padL,
+      y1: padT,
+      x2: padL,
+      y2: yFor(0).toFixed(1),
+      stroke: "rgba(255,255,255,0.24)",
+      "stroke-width": "1"
+    });
+    var hoverDotVal = svgEl("circle", { cx: padL, cy: padT, r: "4.5", fill: "#22ca94", stroke: "#141414", "stroke-width": "1.75" });
+    var hoverDotCost = svgEl("circle", { cx: padL, cy: padT, r: "3.5", fill: "#d97757", stroke: "#141414", "stroke-width": "1.5" });
+    hoverGroup.appendChild(hoverLine);
+    hoverGroup.appendChild(hoverDotCost);
+    hoverGroup.appendChild(hoverDotVal);
+    roiChart.appendChild(hoverGroup);
+
+    var hitRect = svgEl("rect", {
+      x: padL,
+      y: padT,
+      width: plotW,
+      height: plotH,
+      fill: "transparent",
+      cursor: "crosshair"
+    });
+    roiChart.appendChild(hitRect);
+
+    lastChartGeom = {
+      W: W,
+      H: H,
+      padL: padL,
+      padR: padR,
+      plotW: plotW,
+      xFor: xFor,
+      yFor: yFor,
+      model: model,
+      hoverGroup: hoverGroup,
+      hoverLine: hoverLine,
+      hoverDotVal: hoverDotVal,
+      hoverDotCost: hoverDotCost
+    };
+
+    function scrubAtClientX(clientX) {
+      var rect = roiChart.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      var svgX = ((clientX - rect.left) / rect.width) * W;
+      var ratio = (svgX - padL) / plotW;
+      var m = Math.round(Math.max(1, Math.min(24, ratio * 24)));
+      updateScrub(m);
+    }
+
+    hitRect.addEventListener("pointermove", (ev) => {
+      scrubAtClientX(ev.clientX);
+    });
+    hitRect.addEventListener("pointerdown", (ev) => {
+      scrubAtClientX(ev.clientX);
+    });
+    hitRect.addEventListener("pointerleave", () => {
+      activeMonth = null;
+      hoverGroup.setAttribute("opacity", "0");
+      chartTooltip.setAttribute("data-visible", "false");
+    });
+
+    if (activeMonth !== null) {
+      updateScrub(activeMonth);
+    }
+  }
+
+  function updateScrub(m) {
+    if (!lastChartGeom) return;
+    activeMonth = m;
+    var g = lastChartGeom;
+    var pt = g.model.months[m];
+    if (!pt) return;
+
+    var x = g.xFor(m);
+    var yVal = g.yFor(pt.value);
+    var yCost = g.yFor(pt.cost);
+
+    g.hoverGroup.setAttribute("opacity", "1");
+    g.hoverLine.setAttribute("x1", x.toFixed(1));
+    g.hoverLine.setAttribute("x2", x.toFixed(1));
+    g.hoverDotVal.setAttribute("cx", x.toFixed(1));
+    g.hoverDotVal.setAttribute("cy", yVal.toFixed(1));
+    g.hoverDotCost.setAttribute("cx", x.toFixed(1));
+    g.hoverDotCost.setAttribute("cy", yCost.toFixed(1));
+
+    ttMonth.textContent = "Month " + m;
+    ttGross.textContent = fmtCurrency(pt.value);
+    ttCost.textContent = fmtCurrency(pt.cost);
+    ttNet.textContent = fmtSignedCurrency(pt.net);
+    ttNet.setAttribute("data-tone", pt.net >= 0 ? "pos" : "neg");
+
+    var stageRect = chartStage.getBoundingClientRect();
+    var pctX = x / g.W;
+    var pxX = pctX * stageRect.width;
+    var tipW = chartTooltip.offsetWidth || 164;
+    var leftPx = pxX + 14;
+    if (leftPx + tipW > stageRect.width - 4) {
+      leftPx = Math.max(4, pxX - tipW - 14);
+    }
+    chartTooltip.style.left = leftPx.toFixed(0) + "px";
+    chartTooltip.setAttribute("data-visible", "true");
+  }
+
+  function render() {
+    var model = compute();
+
+    teamRange.value = String(state.team);
+    rateRange.value = String(state.rate);
+    hoursRange.value = String(state.hours);
+    costRange.value = String(state.cost);
+
+    paintRange(teamRange, "#f0f0f0");
+    paintRange(rateRange, "#f0f0f0");
+    paintRange(hoursRange, "#22ca94");
+    paintRange(costRange, "#d97757");
+
+    teamVal.textContent = String(state.team);
+    rateVal.textContent = "$" + state.rate;
+    hoursVal.textContent = state.hours.toFixed(1);
+    costVal.textContent = fmtCurrency(state.cost);
+    scenarioMeta.textContent = model.scen.label + " · " + model.scen.note;
+
+    var totalBar = Math.max(1, state.cost + model.grossAnnual);
+    var costPct = Math.max(4, Math.min(92, (state.cost / totalBar) * 100));
+    barCost.style.width = costPct.toFixed(1) + "%";
+    barValue.style.width = (100 - costPct).toFixed(1) + "%";
+    multipleVal.textContent = model.multiple.toFixed(1) + "× value / cost";
+    legendCost.textContent = fmtCompact(state.cost) + " cost";
+    legendValue.textContent = fmtCompact(model.grossAnnual) + " value";
+
+    hoursTotalVal.textContent = Math.round(model.annualHours).toLocaleString("en-US") + " hrs/yr";
+    fteVal.textContent = model.fte.toFixed(1) + " FTE";
+
+    netSavingsVal.textContent = fmtCurrency(model.netAnnual);
+    netSavingsVal.setAttribute("data-negative", model.netAnnual < 0 ? "true" : "false");
+
+    var paybackLabel = isFinite(model.paybackMonths) && model.paybackMonths <= 99
+      ? model.paybackMonths.toFixed(1) + " mo"
+      : "—";
+    paybackVal.textContent = paybackLabel;
+    heroBadge.textContent = model.netAnnual >= 0 ? "Break-even in " + paybackLabel : "Cost exceeds Year-1 value";
+
+    roiVal.textContent = Math.round(model.roiPct).toLocaleString("en-US") + "%";
+    roiVal.setAttribute("data-positive", model.roiPct > 0 ? "true" : "false");
+    roiVal.setAttribute("data-negative", model.roiPct < 0 ? "true" : "false");
+
+    net24Val.textContent = fmtCompact(model.net24);
+    net24Val.setAttribute("data-negative", model.net24 < 0 ? "true" : "false");
+
+    formulaNote.textContent = fmtCompact(model.grossAnnual) + " value − " + fmtCompact(state.cost) + " license · " + model.scen.label;
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-preset") === state.preset ? "true" : "false");
+    });
+
+    document.querySelectorAll("[data-scenario]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-scenario") === state.scenario ? "true" : "false");
+    });
+
+    renderChart(model);
+  }
+
+  function bindSlider(el, key, parseFn) {
+    el.addEventListener("input", () => {
+      state[key] = parseFn(el.value);
+      state.preset = "custom";
+      saveState(state);
+      render();
+    });
+  }
+
+  bindSlider(teamRange, "team", Number);
+  bindSlider(rateRange, "rate", Number);
+  bindSlider(hoursRange, "hours", parseFloat);
+  bindSlider(costRange, "cost", Number);
+
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      var key = btn.getAttribute("data-preset");
+      var preset = PRESETS[key];
+      if (!preset) return;
+      state.preset = key;
+      state.team = preset.team;
+      state.rate = preset.rate;
+      state.hours = preset.hours;
+      state.cost = preset.cost;
+      saveState(state);
+      render();
+    });
+  });
+
+  document.querySelectorAll("[data-scenario]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      var key = btn.getAttribute("data-scenario");
+      if (!SCENARIOS[key]) return;
+      state.scenario = key;
+      saveState(state);
+      render();
+    });
+  });
+
+  resetBtn.addEventListener("click", () => {
+    state = defaultState();
+    activeMonth = null;
+    saveState(state);
+    render();
+  });
+
+  copyBriefBtn.addEventListener("click", () => {
+    var model = compute();
+    var brief = [
+      "SaaS ROI & Runway Executive Brief (" + model.scen.label + " Scenario)",
+      "------------------------------------------------------------",
+      "Team Size: " + state.team + " seats @ $" + state.rate + "/hr",
+      "Time Reclaimed: " + state.hours.toFixed(1) + " hrs/wk (" + Math.round(model.annualHours).toLocaleString("en-US") + " hrs/yr · " + model.fte.toFixed(1) + " FTE)",
+      "Annual Software License: " + fmtCurrency(state.cost),
+      "",
+      "Year-1 Gross Value: " + fmtCurrency(model.grossAnnual),
+      "Year-1 Net Savings: " + fmtCurrency(model.netAnnual),
+      "Year-1 ROI: " + Math.round(model.roiPct).toLocaleString("en-US") + "%",
+      "Payback Period: " + (isFinite(model.paybackMonths) ? model.paybackMonths.toFixed(1) + " months" : "N/A"),
+      "24-Month Cumulative Net: " + fmtCurrency(model.net24)
+    ].join("\n");
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(brief).catch(() => {});
+    }
+    copyBriefLabel.textContent = "Brief copied";
+    window.setTimeout(() => {
+      copyBriefLabel.textContent = "Copy executive brief";
+    }, 2000);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phishing Forensics Lab</title>
+<style>
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #141414;
+  --openbot-bg-surface: #1c1c1e;
+  --openbot-bg-surface-raised: #242426;
+  --openbot-bg-control: #212123;
+  --openbot-bg-control-hover: #29292c;
+  --openbot-bg-control-active: #303034;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #f5f5f7;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #8e8e93;
+  --openbot-text-dim: #636366;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-accent: #007cf7;
+  --openbot-accent-text: #42a0ff;
+  --openbot-accent-soft: rgba(0, 124, 247, 0.15);
+  --openbot-success: #31cf76;
+  --openbot-success-text: #31cf76;
+  --openbot-success-soft: rgba(49, 207, 118, 0.13);
+  --openbot-warning: #ff9412;
+  --openbot-warning-text: #ff9412;
+  --openbot-warning-soft: rgba(255, 148, 18, 0.13);
+  --openbot-danger: #fd2f3b;
+  --openbot-danger-text: #ff6069;
+  --openbot-danger-soft: rgba(253, 47, 59, 0.16);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 12px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ui-button-size-sm {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover:not(:disabled) {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-button-variant-destructive {
+  background: var(--openbot-danger-soft);
+  color: var(--openbot-danger-text);
+  border-color: rgba(253, 47, 59, 0.24);
+}
+
+.ui-button-variant-destructive:hover:not(:disabled) {
+  background: rgba(253, 47, 59, 0.24);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.z-badge-variant-secondary {
+  background: #28282b;
+  color: var(--openbot-text-secondary);
+}
+
+.z-badge-variant-outline {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-muted);
+}
+
+.z-badge-variant-success-light {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.z-badge-variant-warning-light {
+  background: var(--openbot-warning-soft);
+  color: var(--openbot-warning-text);
+}
+
+.z-badge-variant-destructive-light {
+  background: var(--openbot-danger-soft);
+  color: var(--openbot-danger-text);
+}
+
+.app-shell {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--openbot-text-primary);
+  flex-shrink: 0;
+}
+
+.app-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  color: var(--openbot-text-primary);
+}
+
+.case-counter {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+  font-variant-numeric: tabular-nums;
+  padding-left: 9px;
+  border-left: 1px solid var(--openbot-border-strong);
+}
+
+.score-readout {
+  font-family: var(--openbot-font-mono);
+  font-size: 11.5px;
+  color: var(--openbot-text-secondary);
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  padding: 5px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.progress-seg {
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+  transition: background-color 180ms ease;
+}
+
+.progress-seg.is-active {
+  background: var(--openbot-surface-light);
+}
+
+.progress-seg.is-correct {
+  background: var(--openbot-success);
+}
+
+.progress-seg.is-wrong {
+  background: var(--openbot-danger);
+}
+
+.mail-window {
+  background: var(--openbot-bg-surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--openbot-radius-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mail-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 16px;
+  background: var(--openbot-bg-surface-raised);
+  border-bottom: 1px solid var(--openbot-border);
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.mail-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.mail-date {
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-muted);
+}
+
+.mail-head {
+  padding: 15px 18px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.mail-subject {
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.sender-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.sender-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #2b2b2e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f0f0f0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sender-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sender-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sender-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.sender-address {
+  font-family: var(--openbot-font-mono);
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+  word-break: break-all;
+}
+
+.recipient-line {
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+}
+
+.recipient-line code {
+  font-family: var(--openbot-font-mono);
+  font-size: 11.5px;
+  color: var(--openbot-text-secondary);
+}
+
+.auth-strip {
+  background: #151517;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--openbot-radius-md);
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-reply-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-family: var(--openbot-font-mono);
+  font-size: 11.5px;
+}
+
+.auth-key {
+  color: var(--openbot-text-dim);
+}
+
+.auth-val {
+  color: var(--openbot-text-secondary);
+  word-break: break-all;
+}
+
+.auth-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.auth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-family: var(--openbot-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+
+.auth-pill-pass {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--openbot-text-secondary);
+}
+
+.auth-pill-warn {
+  background: var(--openbot-warning-soft);
+  border-color: rgba(255, 148, 18, 0.24);
+  color: var(--openbot-warning-text);
+}
+
+.auth-pill-fail {
+  background: var(--openbot-danger-soft);
+  border-color: rgba(253, 47, 59, 0.24);
+  color: var(--openbot-danger-text);
+}
+
+.mail-body {
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--openbot-text-primary);
+  font-size: 13.5px;
+  line-height: 1.58;
+}
+
+.mail-signoff {
+  color: var(--openbot-text-muted);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.artifact-zone {
+  padding: 0 18px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.artifact-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: var(--openbot-radius-md);
+  border: 1px solid var(--openbot-border-strong);
+  background: #232326;
+  color: var(--openbot-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.attachment-chip:hover,
+.attachment-chip:focus-visible,
+.attachment-chip[data-inspected="true"] {
+  background: #2c2c30;
+  border-color: rgba(255, 255, 255, 0.28);
+  outline: none;
+}
+
+.attachment-name {
+  font-family: var(--openbot-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.attachment-size {
+  color: var(--openbot-text-muted);
+  font-size: 11px;
+}
+
+.link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: var(--openbot-radius-md);
+  border: 1px solid rgba(66, 160, 255, 0.28);
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.link-pill:hover,
+.link-pill:focus-visible,
+.link-pill[data-inspected="true"] {
+  background: rgba(0, 124, 247, 0.24);
+  border-color: rgba(66, 160, 255, 0.5);
+  outline: none;
+}
+
+.xray-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: var(--openbot-radius-md);
+  background: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--openbot-font-mono);
+  font-size: 11.5px;
+  min-height: 32px;
+  word-break: break-all;
+  transition: border-color 140ms ease;
+}
+
+.xray-bar[data-active="true"] {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.xray-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--openbot-text-muted);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #232326;
+  flex-shrink: 0;
+}
+
+.xray-target {
+  color: var(--openbot-text-muted);
+}
+
+.xray-bar[data-active="true"] .xray-target {
+  color: #ffffff;
+}
+
+.verdict-panel {
+  margin: 0 18px 15px;
+  padding: 12px 14px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid transparent;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.verdict-panel.is-visible {
+  display: flex;
+}
+
+.verdict-panel.is-correct {
+  background: rgba(49, 207, 118, 0.09);
+  border-color: rgba(49, 207, 118, 0.25);
+}
+
+.verdict-panel.is-wrong {
+  background: rgba(253, 47, 59, 0.1);
+  border-color: rgba(253, 47, 59, 0.26);
+}
+
+.verdict-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.verdict-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.verdict-panel.is-correct .verdict-heading {
+  color: var(--openbot-success-text);
+}
+
+.verdict-panel.is-wrong .verdict-heading {
+  color: var(--openbot-danger-text);
+}
+
+.verdict-copy {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--openbot-text-primary);
+}
+
+.verdict-clues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.clue-chip {
+  font-family: var(--openbot-font-mono);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--openbot-text-secondary);
+}
+
+.action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 18px;
+  background: var(--openbot-bg-surface-raised);
+  border-top: 1px solid var(--openbot-border);
+  flex-wrap: wrap;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-family: var(--openbot-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  opacity: 0.6;
+}
+
+.action-hint {
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+}
+
+.summary-sheet {
+  background: var(--openbot-bg-surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--openbot-radius-card);
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+}
+
+.summary-sheet.is-visible {
+  display: flex;
+}
+
+.summary-head {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--openbot-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.summary-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.grade-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  background: #242426;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.grade-badge.is-top {
+  background: var(--openbot-success-soft);
+  border-color: rgba(49, 207, 118, 0.3);
+  color: var(--openbot-success-text);
+}
+
+.summary-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.summary-sub {
+  font-size: 12.5px;
+  color: var(--openbot-text-muted);
+  margin-top: 3px;
+}
+
+.summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.metric-cell {
+  padding: 13px 20px;
+  border-right: 1px solid var(--openbot-border);
+}
+
+.metric-cell:last-child {
+  border-right: 0;
+}
+
+.metric-label {
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+}
+
+.metric-value {
+  font-family: var(--openbot-font-mono);
+  font-size: 19px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+}
+
+.review-row:last-child {
+  border-bottom: 0;
+}
+
+.review-subject {
+  color: var(--openbot-text-primary);
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.summary-footer {
+  padding: 12px 20px;
+  background: var(--openbot-bg-surface-raised);
+  border-top: 1px solid var(--openbot-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 520px) {
+  .app-shell {
+    padding: 12px 12px 18px;
+  }
+
+  .mail-chrome,
+  .mail-head,
+  .mail-body,
+  .artifact-zone,
+  .action-bar {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+
+  .verdict-panel {
+    margin-left: 13px;
+    margin-right: 13px;
+  }
+
+  .mail-subject {
+    font-size: 15.5px;
+  }
+
+  .action-buttons {
+    width: 100%;
+  }
+
+  .action-buttons .ui-button {
+    flex: 1;
+  }
+
+  .action-hint {
+    display: none;
+  }
+
+  .summary-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-cell {
+    border-right: 0;
+    border-bottom: 1px solid var(--openbot-border);
+    padding: 11px 16px;
+  }
+
+  .metric-cell:last-child {
+    border-bottom: 0;
+  }
+
+  .review-row {
+    padding: 10px 16px;
+  }
+}
+</style>
+</head>
+<body>
+<main class="app-shell">
+  <header class="top-bar">
+    <div class="brand-group">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 1.8L13.2 4V7.8C13.2 11 10.9 13.4 8 14.3C5.1 13.4 2.8 11 2.8 7.8V4L8 1.8Z"></path>
+          <path d="M5.7 8.1L7.3 9.7L10.5 6.4"></path>
+        </svg>
+      </span>
+      <h1 class="app-title">Phishing Forensics Lab</h1>
+      <span class="case-counter" id="caseCounter">Case 1 / 6</span>
+    </div>
+    <div class="score-readout" id="scoreReadout">Score 0/6 · Streak 0</div>
+  </header>
+
+  <section class="progress-track" id="progressTrack" aria-label="Drill progress"></section>
+
+  <section class="mail-window" id="mailWindow" aria-live="polite">
+    <div class="mail-chrome">
+      <span class="mail-folder">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 3.5h12v9H2v-9z"></path>
+          <path d="M2 9.5h3.2l1.1 1.6h3.4l1.1-1.6H14"></path>
+        </svg>
+        <span id="mailFolder">Inbox · External</span>
+      </span>
+      <span class="mail-date" id="mailDate">Today, 09:42</span>
+    </div>
+
+    <div class="mail-head">
+      <h2 class="mail-subject" id="mailSubject">Message</h2>
+      <div class="sender-row">
+        <div class="sender-avatar" id="senderAvatar" aria-hidden="true"></div>
+        <div class="sender-meta">
+          <div class="sender-line">
+            <span class="sender-name" id="senderName"></span>
+            <span class="sender-address" id="senderAddress"></span>
+          </div>
+          <div class="recipient-line">To <code id="recipientAddress">you@northstar.example</code></div>
+        </div>
+      </div>
+      <section class="auth-strip" aria-label="Authentication headers">
+        <div class="auth-reply-row">
+          <span class="auth-key">Reply-To</span>
+          <span class="auth-val" id="metaReplyTo"></span>
+        </div>
+        <div class="auth-pills" id="authPills"></div>
+      </section>
+    </div>
+
+    <div class="mail-body" id="mailBody"></div>
+
+    <div class="artifact-zone" id="artifactZone">
+      <div class="artifact-row" id="artifactRow"></div>
+      <div class="xray-bar" id="xrayBar" data-active="false">
+        <span class="xray-tag">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="7.5" cy="7.5" r="4.8"></circle>
+            <path d="M11.2 11.2L14 14"></path>
+          </svg>
+          X-RAY
+        </span>
+        <span class="xray-target" id="xrayTarget">Hover or click a link or attachment to inspect its true destination or MIME type</span>
+      </div>
+    </div>
+
+    <div class="verdict-panel" id="verdictPanel" role="status">
+      <div class="verdict-top">
+        <div class="verdict-heading" id="verdictHeading"></div>
+        <button type="button" class="ui-button ui-button-size-sm ui-button-variant-default" id="nextCaseBtn">
+          <span id="nextCaseLabel">Next case</span>
+          <span class="kbd">↵</span>
+        </button>
+      </div>
+      <p class="verdict-copy" id="verdictCopy"></p>
+      <div class="verdict-clues" id="verdictClues"></div>
+    </div>
+
+    <div class="action-bar">
+      <div class="action-buttons">
+        <button type="button" class="ui-button ui-button-variant-destructive" id="btnPhishing">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2.2L14 13H2L8 2.2Z"></path>
+            <path d="M8 6.2V9.3"></path>
+            <circle cx="8" cy="11.2" r="0.6" fill="currentColor"></circle>
+          </svg>
+          Report phishing
+          <span class="kbd">P</span>
+        </button>
+        <button type="button" class="ui-button ui-button-variant-outline" id="btnSafe">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.2 8.4L6.4 11.6L12.8 4.8"></path>
+          </svg>
+          Mark safe
+          <span class="kbd">S</span>
+        </button>
+      </div>
+      <span class="action-hint">Inspect auth headers and hover targets before deciding</span>
+    </div>
+  </section>
+
+  <section class="summary-sheet" id="summarySheet" aria-live="polite">
+    <div class="summary-head">
+      <div class="summary-head-left">
+        <div class="grade-badge" id="gradeBadge">A+</div>
+        <div>
+          <h2 class="summary-title" id="summaryTitle">Readiness Assessment</h2>
+          <p class="summary-sub" id="summarySub"></p>
+        </div>
+      </div>
+      <button type="button" class="ui-button ui-button-variant-default" id="restartBtn">Restart</button>
+    </div>
+    <div class="summary-metrics">
+      <div class="metric-cell">
+        <div class="metric-label">Accuracy</div>
+        <div class="metric-value" id="metricAccuracy">0%</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Correct verdicts</div>
+        <div class="metric-value" id="metricScore">0/6</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Best streak</div>
+        <div class="metric-value" id="metricStreak">0</div>
+      </div>
+    </div>
+    <div class="review-list" id="reviewList"></div>
+    <div class="summary-footer">
+      <span class="action-hint">Press R to run another triage drill.</span>
+      <button type="button" class="ui-button ui-button-size-sm ui-button-variant-outline" id="restartBtnBottom">Restart drill</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot.studio.phishing-forensics.v3";
+  var SCHEME = "https:" + String.fromCharCode(47, 47);
+
+  var CASES = [
+    {
+      id: "payroll-harvester",
+      folder: "Inbox · External",
+      date: "Today, 09:42",
+      subject: "Action required: Confirm Q4 direct deposit before 11:00",
+      senderName: "Northstar Payroll",
+      initials: "NP",
+      senderAddress: "hr-alerts@payroll-northstar-pay.example",
+      recipient: "you@northstar.example",
+      replyTo: "verify@northstar-forms.example",
+      replyMismatch: true,
+      auth: [
+        { label: "SPF", status: "SOFTFAIL", level: "warn" },
+        { label: "DKIM", status: "NONE", level: "warn" },
+        { label: "DMARC", status: "FAIL", level: "fail" }
+      ],
+      paragraphs: [
+        "Hi team,",
+        "Our banking processor flagged a routing mismatch on your Q4 payroll profile. Open the attached verification sheet and sign in with your corporate SSO password before 11:00 today to avoid a disbursement hold."
+      ],
+      signoff: "Payroll Operations · Northstar Benefits",
+      attachment: {
+        name: "Direct_Deposit_Form.html",
+        size: "42 KB",
+        xray: "MIME: text/html · Local HTML credential harvester disguised as a payroll form"
+      },
+      link: null,
+      isPhishing: true,
+      explanation: "External lookalike domain (payroll-northstar-pay.example), mismatched Reply-To, failed DMARC, and an .html attachment built to steal SSO credentials offline.",
+      clues: ["Domain spoofing", "HTML credential harvester", "SPF softfail · DMARC fail", "Artificial 11:00 deadline"]
+    },
+    {
+      id: "security-tabletop",
+      folder: "Inbox · Internal",
+      date: "Today, 09:15",
+      subject: "Q4 security tabletop notes and calendar invite",
+      senderName: "Elena Rostova",
+      initials: "ER",
+      senderAddress: "elena.rostova@northstar.example",
+      recipient: "you@northstar.example",
+      replyTo: "elena.rostova@northstar.example",
+      replyMismatch: false,
+      auth: [
+        { label: "SPF", status: "PASS", level: "pass" },
+        { label: "DKIM", status: "PASS", level: "pass" },
+        { label: "DMARC", status: "PASS", level: "pass" }
+      ],
+      paragraphs: [
+        "Morning — thanks for joining the walkthrough yesterday. I uploaded the clean summary and next week's tabletop agenda to our internal security space.",
+        "No action needed ahead of Thursday unless you want to add a scenario to the runbook."
+      ],
+      signoff: "Elena Rostova · Staff Security Engineer",
+      attachment: {
+        name: "Q4_Tabletop_Agenda.pdf",
+        size: "184 KB",
+        xray: "MIME: application/pdf · Signed internal PDF (no embedded scripts or macros)"
+      },
+      link: {
+        label: "Open Q4 tabletop runbook",
+        xray: SCHEME + "docs.northstar.example/security/q4-tabletop"
+      },
+      isPhishing: false,
+      explanation: "Sender, Reply-To, SPF, DKIM, and DMARC all align on northstar.example. The link resolves strictly to docs.northstar.example and asks for no credentials.",
+      clues: ["Valid DKIM internal mail", "Aligned northstar.example", "Verified docs.northstar.example target"]
+    },
+    {
+      id: "sso-homograph",
+      folder: "Inbox · External",
+      date: "Yesterday, 17:48",
+      subject: "Your SSO session expires in 20 minutes — re-verify",
+      senderName: "IT Service Desk",
+      initials: "IT",
+      senderAddress: "support@n0rthstar-sso.example",
+      recipient: "you@northstar.example",
+      replyTo: "helpdesk@mail-verify-portal.example",
+      replyMismatch: true,
+      auth: [
+        { label: "SPF", status: "FAIL", level: "fail" },
+        { label: "DKIM", status: "NONE", level: "warn" },
+        { label: "DMARC", status: "FAIL", level: "fail" }
+      ],
+      paragraphs: [
+        "Automated notice: your single sign-on certificate is queued for revocation in 20 minutes due to a regional token rotation.",
+        "Use the verification portal below to keep email, Slack, and VPN active without filing an IT ticket."
+      ],
+      signoff: "Global Identity Support",
+      attachment: null,
+      link: {
+        label: "Keep my session active",
+        xray: SCHEME + "login.n0rthstar-sso.example.auth-check.example/office"
+      },
+      isPhishing: true,
+      explanation: "Sender substitutes zero for 'o' (n0rthstar-sso.example), Reply-To points elsewhere, SPF/DMARC fail, and the link actually resolves to auth-check.example.",
+      clues: ["Typosquat n0rthstar", "Link targets auth-check.example", "SPF fail · DMARC fail"]
+    },
+    {
+      id: "github-ssh-key",
+      folder: "Inbox · Notifications",
+      date: "Yesterday, 14:22",
+      subject: "[GitHub] A new public key was added to your account",
+      senderName: "GitHub",
+      initials: "GH",
+      senderAddress: "noreply@github.com",
+      recipient: "you@northstar.example",
+      replyTo: "noreply@github.com",
+      replyMismatch: false,
+      auth: [
+        { label: "SPF", status: "PASS", level: "pass" },
+        { label: "DKIM", status: "PASS", level: "pass" },
+        { label: "DMARC", status: "PASS", level: "pass" }
+      ],
+      paragraphs: [
+        "The following SSH key was added to your account:",
+        "Title: Work MacBook Pro (ed25519) · Fingerprint: SHA256:8kP3mR7xQ2vL9nW4tF1cY6hB0dJ5eA. If you added this key, you can safely ignore this notice."
+      ],
+      signoff: "GitHub Security Notifications",
+      attachment: null,
+      link: {
+        label: "Review SSH keys in settings",
+        xray: SCHEME + "github.com/settings/keys"
+      },
+      isPhishing: false,
+      explanation: "Authentic github.com sender with passing SPF, DKIM, and DMARC. The link destination is github.com/settings/keys with standard security notice language.",
+      clues: ["Verified github.com", "SPF, DKIM & DMARC pass", "Exact github.com URL"]
+    },
+    {
+      id: "ceo-bec-zip",
+      folder: "Inbox · External",
+      date: "Mon, 11:08",
+      subject: "Quick favor before board call — confidential",
+      senderName: "Marcus Vance",
+      initials: "MV",
+      senderAddress: "marcus.vance.exec@gmail.com",
+      recipient: "you@northstar.example",
+      replyTo: "marcus.vance.exec@gmail.com",
+      replyMismatch: false,
+      auth: [
+        { label: "SPF", status: "PASS (gmail.com)", level: "warn" },
+        { label: "DKIM", status: "PASS (gmail.com)", level: "warn" },
+        { label: "DMARC", status: "PASS", level: "pass" }
+      ],
+      paragraphs: [
+        "Are you at your desk? Stepping into the board session and need a vendor retainer settled right away without going through the standard AP queue.",
+        "Review the attached invoice archive and confirm once queued. Keep this confidential until the announcement goes live."
+      ],
+      signoff: "Sent from my iPhone",
+      attachment: {
+        name: "Invoice_4918_Urgent.zip",
+        size: "118 KB",
+        xray: "MIME: application/zip · Archive contains unsigned .js loader script"
+      },
+      link: null,
+      isPhishing: true,
+      explanation: "Executive impersonation from a personal gmail.com address (SPF passes only for gmail.com, not northstar.example), combined with secrecy, process bypass, and a scripted .zip payload.",
+      clues: ["Personal gmail.com sender", "Process-bypass secrecy", "Scripted .zip payload"]
+    },
+    {
+      id: "macos-maintenance",
+      folder: "Inbox · Internal",
+      date: "Mon, 08:30",
+      subject: "Scheduled macOS update window — Thursday 22:00",
+      senderName: "Northstar IT",
+      initials: "IT",
+      senderAddress: "it-ops@northstar.example",
+      recipient: "you@northstar.example",
+      replyTo: "it-ops@northstar.example",
+      replyMismatch: false,
+      auth: [
+        { label: "SPF", status: "PASS", level: "pass" },
+        { label: "DKIM", status: "PASS", level: "pass" },
+        { label: "DMARC", status: "PASS", level: "pass" }
+      ],
+      paragraphs: [
+        "macOS 15.4 security updates will appear in Managed Software Center on Thursday at 22:00 local time.",
+        "To install earlier, open System Settings directly on your Mac. IT will never request your password via email or web form."
+      ],
+      signoff: "Endpoint Engineering · Northstar IT",
+      attachment: null,
+      link: {
+        label: "View maintenance schedule",
+        xray: SCHEME + "status.northstar.example/maintenance"
+      },
+      isPhishing: false,
+      explanation: "Legitimate internal it-ops@northstar.example message with valid SPF/DKIM/DMARC, directing users to native OS System Settings and verified status.northstar.example.",
+      clues: ["Internal northstar.example", "Valid DKIM internal mail", "Directs to native OS Settings"]
+    }
+  ];
+
+  var state = {
+    index: 0,
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    answers: []
+  };
+
+  var elCaseCounter = document.getElementById("caseCounter");
+  var elScoreReadout = document.getElementById("scoreReadout");
+  var elProgressTrack = document.getElementById("progressTrack");
+  var elMailWindow = document.getElementById("mailWindow");
+  var elSummarySheet = document.getElementById("summarySheet");
+  var elMailFolder = document.getElementById("mailFolder");
+  var elMailDate = document.getElementById("mailDate");
+  var elMailSubject = document.getElementById("mailSubject");
+  var elSenderAvatar = document.getElementById("senderAvatar");
+  var elSenderName = document.getElementById("senderName");
+  var elSenderAddress = document.getElementById("senderAddress");
+  var elRecipientAddress = document.getElementById("recipientAddress");
+  var elMetaReplyTo = document.getElementById("metaReplyTo");
+  var elAuthPills = document.getElementById("authPills");
+  var elMailBody = document.getElementById("mailBody");
+  var elArtifactRow = document.getElementById("artifactRow");
+  var elXrayBar = document.getElementById("xrayBar");
+  var elXrayTarget = document.getElementById("xrayTarget");
+  var elVerdictPanel = document.getElementById("verdictPanel");
+  var elVerdictHeading = document.getElementById("verdictHeading");
+  var elVerdictCopy = document.getElementById("verdictCopy");
+  var elVerdictClues = document.getElementById("verdictClues");
+  var elNextCaseBtn = document.getElementById("nextCaseBtn");
+  var elNextCaseLabel = document.getElementById("nextCaseLabel");
+  var elBtnPhishing = document.getElementById("btnPhishing");
+  var elBtnSafe = document.getElementById("btnSafe");
+  var elGradeBadge = document.getElementById("gradeBadge");
+  var elSummaryTitle = document.getElementById("summaryTitle");
+  var elSummarySub = document.getElementById("summarySub");
+  var elMetricAccuracy = document.getElementById("metricAccuracy");
+  var elMetricScore = document.getElementById("metricScore");
+  var elMetricStreak = document.getElementById("metricStreak");
+  var elReviewList = document.getElementById("reviewList");
+  var elRestartBtn = document.getElementById("restartBtn");
+  var elRestartBtnBottom = document.getElementById("restartBtnBottom");
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.index === "number" && Array.isArray(parsed.answers) && parsed.index >= 0 && parsed.index <= CASES.length) {
+        state.index = parsed.index;
+        state.score = Number(parsed.score) || 0;
+        state.streak = Number(parsed.streak) || 0;
+        state.bestStreak = Number(parsed.bestStreak) || 0;
+        state.answers = parsed.answers.slice(0, CASES.length);
+      }
+    } catch (err) {
+    }
+  }
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+    }
+  }
+
+  function renderProgress() {
+    elProgressTrack.innerHTML = "";
+    CASES.forEach((item, idx) => {
+      var seg = document.createElement("div");
+      seg.className = "progress-seg";
+      var ans = state.answers[idx];
+      if (ans) {
+        seg.classList.add(ans.correct ? "is-correct" : "is-wrong");
+      } else if (idx === state.index && state.index < CASES.length) {
+        seg.classList.add("is-active");
+      }
+      elProgressTrack.appendChild(seg);
+    });
+  }
+
+  function renderTopStats() {
+    var done = state.index >= CASES.length;
+    elCaseCounter.textContent = done ? "Complete" : "Case " + (state.index + 1) + " / " + CASES.length;
+    elScoreReadout.textContent = "Score " + state.score + "/" + CASES.length + " · Streak " + state.streak;
+  }
+
+  function renderCase() {
+    renderProgress();
+    renderTopStats();
+
+    if (state.index >= CASES.length) {
+      elMailWindow.style.display = "none";
+      elSummarySheet.classList.add("is-visible");
+      renderSummary();
+      return;
+    }
+
+    elMailWindow.style.display = "flex";
+    elSummarySheet.classList.remove("is-visible");
+
+    var c = CASES[state.index];
+    elMailFolder.textContent = c.folder;
+    elMailDate.textContent = c.date;
+    elMailSubject.textContent = c.subject;
+    elSenderAvatar.textContent = c.initials;
+    elSenderName.textContent = c.senderName;
+    elSenderAddress.textContent = "<" + c.senderAddress + ">";
+    elRecipientAddress.textContent = c.recipient;
+    elMetaReplyTo.textContent = c.replyTo;
+    elMetaReplyTo.style.color = c.replyMismatch ? "#ff9412" : "#dcdcdc";
+
+    elAuthPills.innerHTML = "";
+    c.auth.forEach((item) => {
+      var pill = document.createElement("span");
+      pill.className = "auth-pill auth-pill-" + item.level;
+      pill.textContent = item.label + ": " + item.status;
+      elAuthPills.appendChild(pill);
+    });
+
+    elMailBody.innerHTML = "";
+    c.paragraphs.forEach((txt) => {
+      var p = document.createElement("p");
+      p.textContent = txt;
+      elMailBody.appendChild(p);
+    });
+    var sign = document.createElement("p");
+    sign.className = "mail-signoff";
+    sign.textContent = c.signoff;
+    elMailBody.appendChild(sign);
+
+    elArtifactRow.innerHTML = "";
+    elXrayBar.setAttribute("data-active", "false");
+    elXrayTarget.textContent = "Hover or click a link or attachment to inspect its true destination or MIME type";
+
+    function inspectArtifact(el, text) {
+      elArtifactRow.querySelectorAll("[data-inspected]").forEach((node) => {
+        node.setAttribute("data-inspected", "false");
+      });
+      el.setAttribute("data-inspected", "true");
+      elXrayBar.setAttribute("data-active", "true");
+      elXrayTarget.textContent = text;
+    }
+
+    if (c.attachment) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "attachment-chip";
+      chip.setAttribute("data-inspected", "false");
+      chip.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M4.5 2h5.2L13 5.3V14H4.5V2Z"></path>' +
+          '<path d="M9.5 2v3.5H13"></path>' +
+        "</svg>" +
+        '<span class="attachment-name"></span>' +
+        '<span class="attachment-size"></span>';
+      chip.querySelector(".attachment-name").textContent = c.attachment.name;
+      chip.querySelector(".attachment-size").textContent = "· " + c.attachment.size;
+      chip.addEventListener("mouseenter", () => { inspectArtifact(chip, c.attachment.xray); });
+      chip.addEventListener("focus", () => { inspectArtifact(chip, c.attachment.xray); });
+      chip.addEventListener("click", () => { inspectArtifact(chip, c.attachment.xray); });
+      elArtifactRow.appendChild(chip);
+    }
+
+    if (c.link) {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "link-pill";
+      pill.setAttribute("data-inspected", "false");
+      pill.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">' +
+          '<path d="M6.6 9.4L9.4 6.6M7.2 4.6L8.4 3.4a2.6 2.6 0 0 1 3.7 3.7L10.9 8.3M8.8 11.4l-1.2 1.2a2.6 2.6 0 0 1-3.7-3.7l1.2-1.2"></path>' +
+        "</svg>" +
+        "<span></span>";
+      pill.querySelector("span").textContent = c.link.label;
+      pill.addEventListener("mouseenter", () => { inspectArtifact(pill, c.link.xray); });
+      pill.addEventListener("focus", () => { inspectArtifact(pill, c.link.xray); });
+      pill.addEventListener("click", () => { inspectArtifact(pill, c.link.xray); });
+      elArtifactRow.appendChild(pill);
+    }
+
+    var existing = state.answers[state.index];
+    if (existing) {
+      showVerdict(c, existing.correct);
+    } else {
+      elVerdictPanel.className = "verdict-panel";
+      elBtnPhishing.disabled = false;
+      elBtnSafe.disabled = false;
+    }
+  }
+
+  function showVerdict(c, isCorrect) {
+    elVerdictPanel.className = "verdict-panel is-visible " + (isCorrect ? "is-correct" : "is-wrong");
+    var icon = isCorrect
+      ? '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M5.2 8.2L7.1 10.1L11 6"></path></svg>'
+      : '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M5.8 5.8L10.2 10.2M10.2 5.8L5.8 10.2"></path></svg>';
+
+    var titleText = "";
+    if (isCorrect && c.isPhishing) titleText = "Correct — Phishing reported";
+    else if (isCorrect && !c.isPhishing) titleText = "Correct — Legitimate email";
+    else if (!isCorrect && c.isPhishing) titleText = "Missed — This was phishing";
+    else titleText = "False alarm — This email was safe";
+
+    elVerdictHeading.innerHTML = icon + "<span></span>";
+    elVerdictHeading.querySelector("span").textContent = titleText;
+    elVerdictCopy.textContent = c.explanation;
+
+    elVerdictClues.innerHTML = "";
+    c.clues.forEach((clue) => {
+      var tag = document.createElement("span");
+      tag.className = "clue-chip";
+      tag.textContent = clue;
+      elVerdictClues.appendChild(tag);
+    });
+
+    elNextCaseLabel.textContent = state.index === CASES.length - 1 ? "View grade" : "Next case";
+    elBtnPhishing.disabled = true;
+    elBtnSafe.disabled = true;
+  }
+
+  function submitDecision(reportedPhishing) {
+    if (state.index >= CASES.length || state.answers[state.index]) return;
+    var c = CASES[state.index];
+    var correct = reportedPhishing === c.isPhishing;
+    state.answers[state.index] = {
+      id: c.id,
+      choice: reportedPhishing ? "phishing" : "safe",
+      correct: correct
+    };
+    if (correct) {
+      state.score += 1;
+      state.streak += 1;
+      if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+    } else {
+      state.streak = 0;
+    }
+    saveState();
+    renderProgress();
+    renderTopStats();
+    showVerdict(c, correct);
+  }
+
+  function goNext() {
+    if (state.index >= CASES.length || !state.answers[state.index]) return;
+    state.index += 1;
+    saveState();
+    renderCase();
+  }
+
+  function computeGrade(score) {
+    if (score === 6) return { grade: "A+", top: true, title: "Forensics-ready inbox defense", sub: "Every spoofed domain, payload, and internal notice classified cleanly." };
+    if (score === 5) return { grade: "A", top: true, title: "Strong threat recognition", sub: "High accuracy across auth headers and payload targets." };
+    if (score === 4) return { grade: "B", top: false, title: "Solid baseline readiness", sub: "Review the missed cues below—especially Reply-To alignment and MIME types." };
+    if (score === 3) return { grade: "C", top: false, title: "Moderate readiness", sub: "Slow down on urgent requests and verify every link destination in X-Ray." };
+    return { grade: "D", top: false, title: "Needs header forensics practice", sub: "Inspect sender domains character by character and check SPF/DKIM alignment." };
+  }
+
+  function renderSummary() {
+    var pct = Math.round((state.score / CASES.length) * 100);
+    var res = computeGrade(state.score);
+    elGradeBadge.textContent = res.grade;
+    elGradeBadge.className = "grade-badge" + (res.top ? " is-top" : "");
+    elSummaryTitle.textContent = res.title;
+    elSummarySub.textContent = res.sub;
+    elMetricAccuracy.textContent = pct + "%";
+    elMetricScore.textContent = state.score + "/" + CASES.length;
+    elMetricStreak.textContent = String(state.bestStreak);
+
+    elReviewList.innerHTML = "";
+    CASES.forEach((c, idx) => {
+      var ans = state.answers[idx];
+      var row = document.createElement("div");
+      row.className = "review-row";
+
+      var subj = document.createElement("div");
+      subj.className = "review-subject";
+      subj.textContent = (idx + 1) + ". " + c.subject;
+
+      var meta = document.createElement("div");
+      meta.className = "review-meta";
+
+      var kind = document.createElement("span");
+      kind.className = "z-badge z-badge-variant-outline";
+      kind.textContent = c.isPhishing ? "Phishing" : "Safe";
+
+      var result = document.createElement("span");
+      result.className = ans && ans.correct ? "z-badge z-badge-variant-success-light" : "z-badge z-badge-variant-destructive-light";
+      result.textContent = ans && ans.correct ? "Correct" : "Missed";
+
+      meta.appendChild(kind);
+      meta.appendChild(result);
+      row.appendChild(subj);
+      row.appendChild(meta);
+      elReviewList.appendChild(row);
+    });
+  }
+
+  function restartDrill() {
+    state.index = 0;
+    state.score = 0;
+    state.streak = 0;
+    state.bestStreak = 0;
+    state.answers = [];
+    saveState();
+    renderCase();
+  }
+
+  elBtnPhishing.addEventListener("click", () => { submitDecision(true); });
+  elBtnSafe.addEventListener("click", () => { submitDecision(false); });
+  elNextCaseBtn.addEventListener("click", goNext);
+  elRestartBtn.addEventListener("click", restartDrill);
+  elRestartBtnBottom.addEventListener("click", restartDrill);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var key = e.key.toLowerCase();
+    if (state.index < CASES.length) {
+      if (!state.answers[state.index]) {
+        if (key === "p") {
+          e.preventDefault();
+          submitDecision(true);
+        } else if (key === "s") {
+          e.preventDefault();
+          submitDecision(false);
+        }
+      } else if (key === "enter") {
+        e.preventDefault();
+        goNext();
+      }
+    } else if (key === "r") {
+      e.preventDefault();
+      restartDrill();
+    }
+  });
+
+  loadState();
+  renderCase();
+})();
+</script>
+</body>
+</html>

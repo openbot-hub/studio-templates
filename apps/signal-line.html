@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Signal Line</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: dark;
+  --slate: #131518;
+  --river: #1c232d;
+  --river-edge: #252e39;
+  --ivory: #f2f0ea;
+  --muted: #8e9296;
+  --faint: rgba(242, 240, 234, 0.18);
+  --vermilion: #e54d3c;
+  --ochre: #eab03f;
+  --teal: #2eb8a6;
+  --cobalt: #4c8bf5;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--slate); }
+body { color: var(--ivory); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+button { color: inherit; font: inherit; }
+.game { position: relative; width: 100vw; height: 100vh; min-height: 560px; overflow: hidden; background: var(--slate); }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.brand { position: absolute; top: 28px; left: 34px; display: flex; align-items: baseline; gap: 12px; pointer-events: none; user-select: none; }
+.brand-title { font-size: 13px; font-weight: 650; letter-spacing: 0.26em; }
+.brand-sub { color: var(--muted); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.16em; }
+.controls { position: absolute; top: 24px; right: 30px; display: flex; align-items: center; gap: 17px; user-select: none; }
+.clock { position: relative; width: 54px; height: 54px; display: grid; place-items: center; }
+.clock svg { position: absolute; inset: 0; width: 54px; height: 54px; overflow: visible; }
+.clock-ring { fill: none; stroke: rgba(242, 240, 234, 0.28); stroke-width: 1.1; }
+.clock-tick { stroke: rgba(242, 240, 234, 0.42); stroke-width: 1; }
+.clock-hand { stroke: var(--ivory); stroke-width: 1.4; stroke-linecap: round; transform-origin: 27px 27px; }
+.clock-readout { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.clock-day { font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.14em; color: var(--ivory); }
+.clock-hour { font-family: var(--font-mono); font-size: 7px; color: var(--muted); letter-spacing: 0.08em; }
+.count { min-width: 70px; text-align: right; font-family: var(--font-mono); font-size: 34px; line-height: 0.9; font-variant-numeric: tabular-nums; letter-spacing: -0.07em; }
+.count-label { display: block; margin-top: 6px; color: var(--muted); font-size: 8px; letter-spacing: 0.16em; text-transform: uppercase; text-align: right; }
+.icon-button { width: 25px; height: 25px; padding: 3px; border: 0; background: transparent; opacity: 0.78; cursor: pointer; }
+.icon-button:hover { opacity: 1; }
+.icon-button:focus-visible, .line-dot:focus-visible, .summary-button:focus-visible { outline: 1px solid var(--ivory); outline-offset: 4px; }
+.icon-button svg { width: 100%; height: 100%; fill: none; stroke: var(--ivory); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.bottom { position: absolute; bottom: 24px; left: 50%; display: flex; flex-direction: column; align-items: center; gap: 13px; transform: translateX(-50%); user-select: none; }
+.hint { color: rgba(242, 240, 234, 0.46); font-size: 11px; letter-spacing: 0.09em; white-space: nowrap; }
+.line-switcher { display: flex; gap: 13px; align-items: center; }
+.line-dot { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; background: var(--line); cursor: pointer; position: relative; opacity: 0.46; transition: transform 160ms ease, opacity 160ms ease; }
+.line-dot:hover { opacity: 0.86; transform: scale(1.12); }
+.line-dot.active { opacity: 1; transform: scale(1.2); }
+.line-dot.active::after { content: ""; position: absolute; inset: -5px; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: 50%; }
+.summary { position: absolute; left: 50%; top: 50%; width: min(390px, calc(100vw - 42px)); padding: 25px 28px 23px; transform: translate(-50%, -50%); background: rgba(19, 21, 24, 0.97); border: 1px solid rgba(242, 240, 234, 0.55); z-index: 4; }
+.summary[hidden] { display: none; }
+.summary-kicker { color: var(--vermilion); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; }
+.summary h1 { margin: 11px 0 22px; font-size: 29px; font-weight: 500; letter-spacing: -0.03em; }
+.summary-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 15px 0 19px; border-top: 1px solid rgba(242, 240, 234, 0.16); border-bottom: 1px solid rgba(242, 240, 234, 0.16); }
+.summary-stat strong { display: block; font-family: var(--font-mono); font-size: 21px; font-weight: 500; }
+.summary-stat span { display: block; margin-top: 6px; color: var(--muted); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
+.summary-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 19px; }
+.summary-copy { color: var(--muted); font-family: var(--font-mono); font-size: 9px; line-height: 1.5; }
+.summary-button { padding: 9px 13px; border: 1px solid rgba(242, 240, 234, 0.5); background: transparent; font-size: 10px; letter-spacing: 0.08em; cursor: pointer; }
+.summary-button:hover { background: var(--ivory); color: var(--slate); }
+@media (max-width: 560px) {
+  .game { min-height: 520px; }
+  .brand { top: 18px; left: 18px; display: block; }
+  .brand-title { font-size: 11px; }
+  .brand-sub { display: block; margin-top: 6px; font-size: 8px; }
+  .controls { top: 14px; right: 14px; gap: 9px; }
+  .clock { width: 43px; height: 43px; }
+  .clock svg { width: 43px; height: 43px; }
+  .clock-hand { transform-origin: 27px 27px; }
+  .count { min-width: 51px; font-size: 24px; }
+  .count-label { margin-top: 4px; font-size: 7px; }
+  .icon-button { width: 22px; height: 22px; }
+  .bottom { bottom: 17px; gap: 11px; }
+  .hint { font-size: 9px; letter-spacing: 0.05em; }
+  .line-switcher { gap: 12px; }
+  .line-dot { width: 13px; height: 13px; }
+  .summary { padding: 21px 20px; }
+  .summary h1 { font-size: 24px; margin-bottom: 18px; }
+  .summary-actions { align-items: flex-start; flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<main class="game" aria-label="Signal Line transit game">
+  <canvas id="map" aria-label="Transit map. Drag between stations to build lines."></canvas>
+  <div class="brand"><span class="brand-title">SIGNAL LINE</span><span class="brand-sub">EAST DISTRICT / 06</span></div>
+  <div class="controls">
+    <div class="clock" role="img" aria-label="Transit clock">
+      <svg viewBox="0 0 54 54" aria-hidden="true">
+        <circle class="clock-ring" cx="27" cy="27" r="24"></circle>
+        <path class="clock-tick" d="M27 3.5v4M50.5 27h-4M27 50.5v-4M3.5 27h4"></path>
+        <line class="clock-hand" id="clockHand" x1="27" y1="27" x2="27" y2="8"></line>
+      </svg>
+      <div class="clock-readout"><span class="clock-day" id="clockDay">MON</span><span class="clock-hour" id="clockHour">06:00</span></div>
+    </div>
+    <div class="count-wrap"><div class="count" id="count">84</div><span class="count-label">passengers</span></div>
+    <button type="button" class="icon-button" id="soundButton" aria-label="Sound on">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 4V6l-4 4H4Z"></path><path d="M15 9.5c1.8 1.3 1.8 3.7 0 5"></path><path d="M17.5 7.2c3.1 2.4 3.1 7.2 0 9.6"></path></svg>
+    </button>
+    <button type="button" class="icon-button" id="pauseButton" aria-label="Pause trains">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg>
+    </button>
+  </div>
+  <div class="bottom">
+    <div class="hint">Drag between stations to build lines</div>
+    <div class="line-switcher">
+      <button type="button" class="line-dot active" data-line="0" style="--line:#e54d3c" aria-label="Select Vermilion line"></button>
+      <button type="button" class="line-dot" data-line="1" style="--line:#eab03f" aria-label="Select Ochre Gold line"></button>
+      <button type="button" class="line-dot" data-line="2" style="--line:#2eb8a6" aria-label="Select Signal Teal line"></button>
+      <button type="button" class="line-dot" data-line="3" style="--line:#4c8bf5" aria-label="Select Cobalt line"></button>
+    </div>
+  </div>
+  <section class="summary" id="summary" hidden>
+    <div class="summary-kicker">End of shift</div>
+    <h1>One station held the city.</h1>
+    <div class="summary-stats"><div class="summary-stat"><strong id="summaryDelivered">142</strong><span>Passengers delivered</span></div><div class="summary-stat"><strong id="summaryDays">14</strong><span>Days survived</span></div><div class="summary-stat"><strong id="summaryBest">142</strong><span>Best shift</span></div></div>
+    <div class="summary-actions"><div class="summary-copy">Signal Line · <span id="summaryCopyCount">142</span> passengers · <span id="summaryCopyDays">14</span> days</div><div><button type="button" class="summary-button" id="copyShift">Copy shift</button><button type="button" class="summary-button" id="newCity">New city</button></div></div>
+  </section>
+</main>
+<script>
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d");
+const colors = ["#e54d3c", "#eab03f", "#2eb8a6", "#4c8bf5"];
+const shapes = ["circle", "triangle", "square", "diamond", "star"];
+const shapePitch = { circle: 0, triangle: 2, square: 4, diamond: 7, star: 9 };
+const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+const baseStations = [
+  { id: "A", x: 0.14, y: 0.28, shape: "circle", queue: 4 },
+  { id: "B", x: 0.32, y: 0.18, shape: "triangle", queue: 3 },
+  { id: "C", x: 0.55, y: 0.13, shape: "square", queue: 4 },
+  { id: "D", x: 0.79, y: 0.27, shape: "diamond", queue: 2 },
+  { id: "E", x: 0.74, y: 0.51, shape: "star", queue: 5 },
+  { id: "F", x: 0.49, y: 0.45, shape: "circle", queue: 8 },
+  { id: "G", x: 0.25, y: 0.58, shape: "triangle", queue: 4 },
+  { id: "H", x: 0.11, y: 0.76, shape: "square", queue: 3 },
+  { id: "I", x: 0.39, y: 0.78, shape: "diamond", queue: 2 }
+];
+const initialLines = [["A", "B", "F", "G", "H"], ["C", "D", "E", "F", "I"], ["B", "C", "F", "E"]];
+let lines = [...initialLines.map(stations => ({ stations: [...stations] })), { stations: [] }];
+let activeLine = 0;
+let trains = [
+  { line: 0, distance: 18, speed: 39, carry: ["circle", "triangle"], direction: 1 },
+  { line: 1, distance: 92, speed: 33, carry: ["diamond"], direction: -1 },
+  { line: 2, distance: 44, speed: 45, carry: ["square", "circle"], direction: 1 }
+];
+const stations = baseStations.map(station => ({ ...station, born: performance.now() - Math.random() * 1800 }));
+let width = 0;
+let height = 0;
+let scale = 1;
+let lastTime = performance.now();
+let elapsed = 0;
+let passengerCount = 84;
+let paused = false;
+let soundOn = true;
+let audioContext = null;
+let drag = null;
+let pointer = { x: 0, y: 0 };
+let lastBoardSound = 0;
+let demandSlot = -1;
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  width = rect.width;
+  height = rect.height;
+  scale = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+
+function pointFor(station) {
+  const narrow = width < 560;
+  const top = narrow ? 112 : 92;
+  const bottom = narrow ? height - 122 : height - 104;
+  if (!narrow) return { x: station.x * width, y: top + station.y * (bottom - top) };
+  const narrowX = { A: 0.17, B: 0.5, C: 0.83, D: 0.18, E: 0.51, F: 0.83, G: 0.19, H: 0.51, I: 0.82 };
+  const narrowY = { A: 0.12, B: 0.04, C: 0.12, D: 0.38, E: 0.29, F: 0.40, G: 0.69, H: 0.58, I: 0.74 };
+  return { x: narrowX[station.id] * width, y: top + narrowY[station.id] * (bottom - top) };
+}
+
+function stationById(id) { return stations.find(station => station.id === id); }
+function positionById(id) { return pointFor(stationById(id)); }
+function stationSize() { return width < 560 ? 12 : 16; }
+function getOffset(lineIndex) { return (lineIndex - 1.5) * (width < 560 ? 2.7 : 4); }
+
+function routeBetween(a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const sx = Math.sign(dx) || 1;
+  const sy = Math.sign(dy) || 1;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const elbow = { x: a.x + sx * Math.abs(dy), y: b.y };
+    return [a, elbow, b];
+  }
+  const elbow = { x: b.x, y: a.y + sy * Math.abs(dx) };
+  return [a, elbow, b];
+}
+
+function linePoints(lineIndex) {
+  const stationIds = lines[lineIndex].stations;
+  if (stationIds.length < 2) return [];
+  const points = [];
+  for (let index = 0; index < stationIds.length - 1; index += 1) {
+    const route = routeBetween(positionById(stationIds[index]), positionById(stationIds[index + 1]));
+    if (index > 0) route.shift();
+    points.push(...route);
+  }
+  return points;
+}
+
+function offsetPoints(points, offset) {
+  return points.map(point => ({ x: point.x + offset, y: point.y + offset }));
+}
+
+function polylineLength(points) {
+  let length = 0;
+  for (let index = 1; index < points.length; index += 1) length += Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y);
+  return length;
+}
+
+function pointAlong(points, distance) {
+  let remaining = distance;
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1];
+    const end = points[index];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const segment = Math.hypot(dx, dy);
+    if (remaining <= segment) return { x: start.x + dx * remaining / segment, y: start.y + dy * remaining / segment, angle: Math.atan2(dy, dx) };
+    remaining -= segment;
+  }
+  const end = points[points.length - 1];
+  const before = points[points.length - 2] || end;
+  return { x: end.x, y: end.y, angle: Math.atan2(end.y - before.y, end.x - before.x) };
+}
+
+function roundedRectPath(context, x, y, w, h, radius) {
+  const r = Math.min(radius, w / 2, h / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
+
+function drawRiver() {
+  ctx.save();
+  ctx.fillStyle = "#1c232d";
+  ctx.beginPath();
+  ctx.moveTo(-60, height * 0.79);
+  ctx.bezierCurveTo(width * 0.16, height * 0.62, width * 0.30, height * 0.31, width * 0.56, height * 0.40);
+  ctx.bezierCurveTo(width * 0.78, height * 0.48, width * 0.88, height * 0.37, width + 60, height * 0.17);
+  ctx.lineTo(width + 60, height * 0.46);
+  ctx.bezierCurveTo(width * 0.86, height * 0.63, width * 0.76, height * 0.66, width * 0.54, height * 0.55);
+  ctx.bezierCurveTo(width * 0.31, height * 0.44, width * 0.23, height * 0.78, -60, height * 0.94);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(37, 46, 57, 0.4)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-40, height * 0.82);
+  ctx.bezierCurveTo(width * 0.16, height * 0.67, width * 0.33, height * 0.36, width * 0.56, height * 0.44);
+  ctx.bezierCurveTo(width * 0.77, height * 0.52, width * 0.89, height * 0.42, width + 50, height * 0.24);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawShape(context, shape, x, y, radius, stroke, fill, lineWidth) {
+  context.beginPath();
+  if (shape === "circle") context.arc(x, y, radius, 0, Math.PI * 2);
+  if (shape === "triangle") {
+    context.moveTo(x, y - radius);
+    context.lineTo(x + radius * 0.88, y + radius * 0.72);
+    context.lineTo(x - radius * 0.88, y + radius * 0.72);
+    context.closePath();
+  }
+  if (shape === "square") context.rect(x - radius * 0.78, y - radius * 0.78, radius * 1.56, radius * 1.56);
+  if (shape === "diamond") {
+    context.moveTo(x, y - radius);
+    context.lineTo(x + radius, y);
+    context.lineTo(x, y + radius);
+    context.lineTo(x - radius, y);
+    context.closePath();
+  }
+  if (shape === "star") {
+    for (let index = 0; index < 10; index += 1) {
+      const angle = -Math.PI / 2 + index * Math.PI / 5;
+      const distance = index % 2 === 0 ? radius : radius * 0.43;
+      const px = x + Math.cos(angle) * distance;
+      const py = y + Math.sin(angle) * distance;
+      if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+    }
+    context.closePath();
+  }
+  context.fillStyle = fill;
+  context.fill();
+  context.strokeStyle = stroke;
+  context.lineWidth = lineWidth;
+  context.stroke();
+}
+
+function drawPassenger(context, shape, x, y) {
+  drawShape(context, shape, x, y, 3.1, "#f2f0ea", "#f2f0ea", 0.8);
+}
+
+function drawStation(station, now) {
+  const point = pointFor(station);
+  const radius = stationSize();
+  const age = now - station.born;
+  if (age < 2300) {
+    const progress = Math.min(age / 2300, 1);
+    ctx.save();
+    ctx.globalAlpha = (1 - progress) * 0.28;
+    ctx.strokeStyle = "#f2f0ea";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, radius + 5 + progress * 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (station.queue > 5) {
+    ctx.save();
+    ctx.strokeStyle = "#e54d3c";
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, radius + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(station.queue / 12, 1));
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (let index = 0; index < Math.min(station.queue, 9); index += 1) {
+    const offsetX = radius + 12 + (index % 3) * 9;
+    const offsetY = -7 + Math.floor(index / 3) * 9;
+    drawPassenger(ctx, station.shape, point.x + offsetX, point.y + offsetY);
+  }
+  drawShape(ctx, station.shape, point.x, point.y, radius, "#f2f0ea", "#131518", 2.6);
+}
+
+function drawTrack(lineIndex) {
+  const points = linePoints(lineIndex);
+  if (points.length < 2) return;
+  const shifted = offsetPoints(points, getOffset(lineIndex));
+  ctx.save();
+  ctx.strokeStyle = colors[lineIndex];
+  ctx.lineWidth = width < 560 ? 5 : 6;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(shifted[0].x, shifted[0].y);
+  for (let index = 1; index < shifted.length; index += 1) ctx.lineTo(shifted[index].x, shifted[index].y);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(19, 21, 24, 0.24)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  drawCap(shifted[0], shifted[1], colors[lineIndex]);
+  drawCap(shifted[shifted.length - 1], shifted[shifted.length - 2], colors[lineIndex]);
+  ctx.restore();
+}
+
+function drawCap(point, toward, color) {
+  const angle = Math.atan2(point.y - toward.y, point.x - toward.x) + Math.PI / 2;
+  const length = width < 560 ? 7 : 9;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.moveTo(point.x - Math.cos(angle) * length, point.y - Math.sin(angle) * length);
+  ctx.lineTo(point.x + Math.cos(angle) * length, point.y + Math.sin(angle) * length);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTrain(train, now) {
+  const rawPoints = linePoints(train.line);
+  if (rawPoints.length < 2) return;
+  const points = offsetPoints(rawPoints, getOffset(train.line));
+  const total = polylineLength(points);
+  if (!total) return;
+  train.distance = ((train.distance % total) + total) % total;
+  const trainPoint = pointAlong(points, train.distance);
+  ctx.save();
+  ctx.translate(trainPoint.x, trainPoint.y);
+  ctx.rotate(trainPoint.angle);
+  roundedRectPath(ctx, -12, -6, 24, 12, 4);
+  ctx.fillStyle = colors[train.line];
+  ctx.fill();
+  ctx.fillStyle = "rgba(242, 240, 234, 0.92)";
+  ctx.fillRect(-6, -4, 3, 2);
+  ctx.fillRect(-1, -4, 3, 2);
+  ctx.fillStyle = "rgba(19, 21, 24, 0.58)";
+  ctx.fillRect(7, -4, 2, 8);
+  ctx.restore();
+  if (now - lastBoardSound > 1600 && Math.random() > 0.985) {
+    const station = stations[Math.floor(Math.random() * stations.length)];
+    if (station.queue > 0) {
+      station.queue -= 1;
+      passengerCount += 1;
+      lastBoardSound = now;
+      playNote(station.shape);
+    }
+  }
+}
+
+function drawPreview() {
+  if (!drag) return;
+  const start = drag.startPoint;
+  const end = drag.targetStation ? pointFor(drag.targetStation) : pointer;
+  ctx.save();
+  ctx.strokeStyle = colors[activeLine];
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = width < 560 ? 4 : 5;
+  ctx.lineCap = "round";
+  ctx.setLineDash([6, 8]);
+  const preview = routeBetween(start, end);
+  ctx.beginPath();
+  ctx.moveTo(preview[0].x, preview[0].y);
+  for (let index = 1; index < preview.length; index += 1) ctx.lineTo(preview[index].x, preview[index].y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function render(now) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#131518";
+  ctx.fillRect(0, 0, width, height);
+  drawRiver();
+  for (let index = 0; index < lines.length; index += 1) drawTrack(index);
+  for (const train of trains) drawTrain(train, now);
+  for (const station of stations) drawStation(station, now);
+  drawPreview();
+}
+
+function nearestStation(x, y) {
+  let match = null;
+  let distance = Infinity;
+  for (const station of stations) {
+    const point = pointFor(station);
+    const next = Math.hypot(x - point.x, y - point.y);
+    if (next < distance) { match = station; distance = next; }
+  }
+  return distance < (width < 560 ? 25 : 31) ? match : null;
+}
+
+function endpointHit(x, y) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const points = linePoints(lineIndex);
+    if (points.length < 2) continue;
+    const shifted = offsetPoints(points, getOffset(lineIndex));
+    const first = shifted[0];
+    const last = shifted[shifted.length - 1];
+    if (Math.hypot(x - first.x, y - first.y) < 22) return { lineIndex, stationId: lines[lineIndex].stations[0], point: first };
+    if (Math.hypot(x - last.x, y - last.y) < 22) return { lineIndex, stationId: lines[lineIndex].stations[lines[lineIndex].stations.length - 1], point: last };
+  }
+  return null;
+}
+
+function activateLine(lineIndex) {
+  activeLine = lineIndex;
+  document.querySelectorAll(".line-dot").forEach(dot => { dot.classList.toggle("active", Number(dot.dataset.line) === lineIndex); });
+}
+
+function beginDrag(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  const endpoint = endpointHit(pointer.x, pointer.y);
+  const chosenEndpoint = endpoint && (lines[activeLine].stations.length > 1 || endpoint.lineIndex === activeLine) ? endpoint : null;
+  const station = chosenEndpoint ? stationById(chosenEndpoint.stationId) : nearestStation(pointer.x, pointer.y);
+  if (!station && !chosenEndpoint) return;
+  if (chosenEndpoint) activateLine(chosenEndpoint.lineIndex);
+  const startStation = station || stationById(chosenEndpoint.stationId);
+  drag = { startStation, startPoint: chosenEndpoint ? chosenEndpoint.point : pointFor(startStation), targetStation: null, chosenEndpoint };
+  canvas.setPointerCapture(event.pointerId);
+  ensureAudio();
+}
+
+function moveDrag(event) {
+  if (!drag) return;
+  const rect = canvas.getBoundingClientRect();
+  pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  drag.targetStation = nearestStation(pointer.x, pointer.y);
+}
+
+function endDrag(event) {
+  if (!drag) return;
+  const target = drag.targetStation;
+  if (target && target.id !== drag.startStation.id) {
+    const path = lines[activeLine].stations;
+    const startId = drag.startStation.id;
+    const targetId = target.id;
+    const previousIndex = path.indexOf(startId);
+    if (previousIndex >= 0 && previousIndex === path.length - 1 && path.length > 1 && path[path.length - 2] === targetId) {
+      path.pop();
+    } else if (previousIndex >= 0 && previousIndex === 0 && path.length > 1 && path[1] === targetId) {
+      path.shift();
+    } else if (previousIndex >= 0) {
+      path.splice(previousIndex + 1);
+      path.push(targetId);
+    } else {
+      path.push(startId, targetId);
+    }
+    stations.find(station => station.id === targetId).born = performance.now();
+    playNote(target.shape);
+  }
+  drag = null;
+  try { canvas.releasePointerCapture(event.pointerId); } catch (error) {}
+}
+
+function ensureAudio() {
+  if (!soundOn) return;
+  try {
+    if (!audioContext) audioContext = new AudioContext();
+    if (audioContext.state === "suspended") audioContext.resume();
+  } catch (error) {}
+}
+
+function playNote(shape) {
+  if (!soundOn) return;
+  try {
+    ensureAudio();
+    if (!audioContext) return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const base = 220 * 2 ** (shapePitch[shape] / 12);
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(base, now);
+    oscillator.frequency.exponentialRampToValueAtTime(base * 1.012, now + 0.18);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.035, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.27);
+  } catch (error) {}
+}
+
+function updateClock(now) {
+  const totalSeconds = Math.floor(elapsed / 1000 * 8) % (24 * 60 * 60);
+  const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, "0");
+  const minutes = Math.floor(totalSeconds % 3600 / 60).toString().padStart(2, "0");
+  document.getElementById("clockDay").textContent = days[Math.floor(elapsed / 8000) % days.length];
+  document.getElementById("clockHour").textContent = `${hours}:${minutes}`;
+  document.getElementById("clockHand").style.transform = `rotate(${elapsed / 24000 * 360}deg)`;
+}
+
+function resetCity() {
+  lines = [...initialLines.map(stationsForLine => ({ stations: [...stationsForLine] })), { stations: [] }];
+  stations.forEach((station, index) => { station.queue = baseStations[index].queue; station.born = performance.now() - index * 190; });
+  trains = [
+    { line: 0, distance: 18, speed: 39, carry: ["circle", "triangle"], direction: 1 },
+    { line: 1, distance: 92, speed: 33, carry: ["diamond"], direction: -1 },
+    { line: 2, distance: 44, speed: 45, carry: ["square", "circle"], direction: 1 }
+  ];
+  passengerCount = 84;
+  demandSlot = -1;
+  document.getElementById("count").textContent = passengerCount;
+  document.getElementById("summary").hidden = true;
+  activateLine(0);
+}
+
+function showSummary() {
+  const summary = document.getElementById("summary");
+  if (!summary.hidden) return;
+  const delivered = Math.max(142, passengerCount + 58);
+  document.getElementById("summaryDelivered").textContent = delivered;
+  document.getElementById("summaryBest").textContent = delivered;
+  document.getElementById("summaryCopyCount").textContent = delivered;
+  summary.hidden = false;
+}
+
+function loop(now) {
+  const delta = Math.min(now - lastTime, 50);
+  lastTime = now;
+  if (!paused) {
+    elapsed += delta;
+    for (const train of trains) {
+      const points = linePoints(train.line);
+      const total = polylineLength(points);
+      if (total) train.distance = (train.distance + delta / 1000 * train.speed) % total;
+    }
+    const nextDemandSlot = Math.floor(elapsed / 8000);
+    if (nextDemandSlot > demandSlot) {
+      demandSlot = nextDemandSlot;
+      const station = stations[5];
+      if (nextDemandSlot >= 3) station.queue = 12;
+      else if (station.queue < 12) station.queue += 1;
+      if (station.queue > 11.5) showSummary();
+    }
+  }
+  updateClock(now);
+  document.getElementById("count").textContent = Math.floor(passengerCount);
+  render(now);
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener("pointerdown", beginDrag);
+canvas.addEventListener("pointermove", moveDrag);
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+window.addEventListener("resize", resize);
+document.querySelectorAll(".line-dot").forEach(dot => { dot.addEventListener("click", () => activateLine(Number(dot.dataset.line))); });
+document.getElementById("pauseButton").addEventListener("click", event => {
+  paused = !paused;
+  event.currentTarget.setAttribute("aria-label", paused ? "Resume trains" : "Pause trains");
+  event.currentTarget.innerHTML = paused ? "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 5l9 7-9 7V5Z\"></path></svg>" : "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 5v14M16 5v14\"></path></svg>";
+});
+document.getElementById("soundButton").addEventListener("click", event => {
+  soundOn = !soundOn;
+  if (soundOn) ensureAudio();
+  event.currentTarget.setAttribute("aria-label", soundOn ? "Sound on" : "Sound off");
+  event.currentTarget.style.opacity = soundOn ? "0.78" : "0.34";
+});
+document.getElementById("newCity").addEventListener("click", resetCity);
+document.getElementById("copyShift").addEventListener("click", async event => {
+  const text = `Signal Line · ${document.getElementById("summaryCopyCount").textContent} passengers · ${document.getElementById("summaryCopyDays").textContent} days`;
+  try { await navigator.clipboard.writeText(text); event.currentTarget.textContent = "Copied"; } catch (error) { event.currentTarget.textContent = "Ready"; }
+});
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

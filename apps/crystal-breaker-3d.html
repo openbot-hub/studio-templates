@@ -1,0 +1,2903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Prism Core 3D</title>
+<style>
+  :root {
+    --bg: #0f1012;
+    --surface: rgba(18, 20, 24, 0.84);
+    --surface-strong: rgba(20, 22, 27, 0.92);
+    --border: rgba(240, 236, 226, 0.12);
+    --border-brass: rgba(214, 171, 84, 0.34);
+    --text: #f0f0f0;
+    --text-muted: rgba(235, 232, 224, 0.58);
+    --brass: #d6ab54;
+    --gold: #f2b84b;
+    --vermilion: #d95838;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .hud-top {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 16px);
+    pointer-events: none;
+  }
+
+  .hud-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    pointer-events: auto;
+  }
+
+  .hud-stage {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 12px;
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .stage-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 10px rgba(242, 184, 75, 0.65);
+    flex-shrink: 0;
+  }
+
+  .stage-name {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .hud-metrics {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .metric {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+
+  .metric-label {
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .metric-val {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  .metric-val.combo-hot {
+    color: var(--gold);
+  }
+
+  .audio-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    flex-shrink: 0;
+  }
+
+  .audio-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--text);
+  }
+
+  .audio-btn[data-on="true"] {
+    color: var(--brass);
+    border-color: var(--border-brass);
+    background: rgba(214, 171, 84, 0.1);
+  }
+
+  .audio-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .core-meter {
+    position: fixed;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(15, 16, 18, 0.68);
+    border: 1px solid rgba(214, 171, 84, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 260ms ease;
+    pointer-events: none;
+  }
+
+  .core-meter.visible {
+    opacity: 1;
+  }
+
+  .core-meter-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(242, 184, 75, 0.85);
+  }
+
+  .core-pips {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .core-pip {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(242, 184, 75, 0.2);
+    transition: background 200ms ease, box-shadow 200ms ease;
+  }
+
+  .core-pip.active {
+    background: var(--gold);
+    box-shadow: 0 0 8px rgba(242, 184, 75, 0.65);
+  }
+
+  .start-pill {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 12px 10px 18px;
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+    max-width: calc(100vw - 20px);
+    transition: opacity 280ms ease, transform 280ms ease;
+  }
+
+  .start-pill.hidden {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+  }
+
+  .start-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .start-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .start-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .play-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: none;
+    background: #f0f0f0;
+    color: #0f1012;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease, background 140ms ease;
+  }
+
+  .play-btn:hover {
+    background: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  .play-btn:active {
+    transform: translateY(0);
+  }
+
+  .play-btn svg {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+    fill: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .stage-banner {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.96);
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 14px 24px;
+    border-radius: 14px;
+    background: rgba(15, 16, 18, 0.84);
+    border: 1px solid rgba(214, 171, 84, 0.36);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 280ms ease, transform 280ms ease;
+    text-align: center;
+  }
+
+  .stage-banner.visible {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .banner-kicker {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .banner-title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .banner-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .fallback-msg {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 560px) {
+    .hud-top {
+      top: 10px;
+    }
+
+    .hud-bar {
+      gap: 8px;
+      padding: 6px 10px;
+    }
+
+    .hud-stage {
+      padding-right: 8px;
+      gap: 6px;
+    }
+
+    .stage-name {
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+
+    .hud-metrics {
+      gap: 9px;
+    }
+
+    .metric-label {
+      font-size: 7.5px;
+    }
+
+    .metric-val {
+      font-size: 11.5px;
+    }
+
+    .audio-btn {
+      height: 26px;
+      padding: 0 7px;
+    }
+
+    .audio-label {
+      display: none;
+    }
+
+    .core-meter {
+      top: 54px;
+    }
+
+    .start-pill {
+      bottom: 14px;
+      gap: 10px;
+      padding: 8px 10px 8px 14px;
+    }
+
+    .start-title {
+      font-size: 13px;
+    }
+
+    .start-sub {
+      font-size: 10px;
+    }
+
+    .play-btn {
+      height: 32px;
+      padding: 0 14px;
+      font-size: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div class="hud-top">
+  <div class="hud-bar">
+    <div class="hud-stage">
+      <span class="stage-dot"></span>
+      <span class="stage-name" id="stageLabel">STAGE I · MONOLITH</span>
+    </div>
+    <div class="hud-metrics">
+      <div class="metric">
+        <span class="metric-label">SCORE</span>
+        <span class="metric-val" id="scoreVal">0</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">COMBO</span>
+        <span class="metric-val" id="comboVal">x1</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">BEST</span>
+        <span class="metric-val" id="bestVal">0</span>
+      </div>
+    </div>
+    <button class="audio-btn" id="audioBtn" type="button" data-on="true" aria-label="Toggle audio">
+      <svg aria-hidden="true" id="audioIconOn" viewBox="0 0 24 24">
+        <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+        <path d="M18.5 6a8.5 8.5 0 0 1 0 12"></path>
+      </svg>
+      <svg aria-hidden="true" id="audioIconOff" viewBox="0 0 24 24" style="display:none">
+        <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+        <path d="M22 9l-6 6"></path>
+        <path d="M16 9l6 6"></path>
+      </svg>
+      <span class="audio-label">Audio</span>
+    </button>
+  </div>
+</div>
+
+<div class="core-meter" id="coreMeter">
+  <span class="core-meter-label">CORE</span>
+  <div class="core-pips">
+    <span class="core-pip active" id="corePip0"></span>
+    <span class="core-pip active" id="corePip1"></span>
+    <span class="core-pip active" id="corePip2"></span>
+  </div>
+</div>
+
+<div class="stage-banner" id="stageBanner">
+  <span class="banner-kicker" id="bannerKicker">CORE SHATTERED</span>
+  <span class="banner-title" id="bannerTitle">STAGE II · HELIX SPIRE</span>
+  <span class="banner-sub" id="bannerSub">+1000 BONUS</span>
+</div>
+
+<div class="start-pill" id="startPill">
+  <div class="start-copy">
+    <div class="start-title">Prism Core 3D</div>
+    <div class="start-sub">Move to orbit · Click or Space to launch</div>
+  </div>
+  <button class="play-btn" id="playBtn" type="button">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><polygon points="7,5 19,12 7,19"></polygon></svg>
+    <span>Play</span>
+  </button>
+</div>
+
+<div class="fallback-msg" id="fallbackMsg">WebGL2 is required to render Prism Core 3D.</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("stage");
+  const gl = canvas.getContext("webgl2", {
+    antialias: true,
+    preserveDrawingBuffer: true,
+    alpha: false,
+    powerPreference: "high-performance"
+  });
+
+  if (!gl) {
+    document.getElementById("fallbackMsg").style.display = "flex";
+    return;
+  }
+
+  const stageLabelEl = document.getElementById("stageLabel");
+  const scoreValEl = document.getElementById("scoreVal");
+  const comboValEl = document.getElementById("comboVal");
+  const bestValEl = document.getElementById("bestVal");
+  const audioBtnEl = document.getElementById("audioBtn");
+  const audioIconOnEl = document.getElementById("audioIconOn");
+  const audioIconOffEl = document.getElementById("audioIconOff");
+  const startPillEl = document.getElementById("startPill");
+  const playBtnEl = document.getElementById("playBtn");
+  const coreMeterEl = document.getElementById("coreMeter");
+  const corePipEls = [
+    document.getElementById("corePip0"),
+    document.getElementById("corePip1"),
+    document.getElementById("corePip2")
+  ];
+  const stageBannerEl = document.getElementById("stageBanner");
+  const bannerKickerEl = document.getElementById("bannerKicker");
+  const bannerTitleEl = document.getElementById("bannerTitle");
+  const bannerSubEl = document.getElementById("bannerSub");
+
+  const STORAGE_KEY = "prism-core-3d-save-v1";
+  const RAIL_RADIUS = 6.2;
+  const PADDLE_HALF_ARC = 0.25;
+  const CORE_RADIUS = 1.02;
+  const BALL_RADIUS = 0.23;
+  const FLOOR_Y = -2.35;
+  const MAX_SHARDS = 320;
+  const MAX_SHOCKWAVES = 18;
+  const MAX_BALLS = 4;
+  const STAGE_NAMES = ["MONOLITH", "HELIX SPIRE", "ORBITAL CITADEL"];
+  const ROMANS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+  const MAT_OBSIDIAN = 0;
+  const MAT_BRASS = 1;
+  const MAT_TERRACOTTA = 2;
+
+  const PALETTE = {
+    obsidian: [0.133, 0.145, 0.169],
+    brass: [0.839, 0.671, 0.329],
+    terracotta: [0.851, 0.345, 0.220],
+    gold: [0.949, 0.722, 0.294],
+    ivory: [0.922, 0.902, 0.859],
+    railDark: [0.115, 0.124, 0.142],
+    brassBall: [0.910, 0.755, 0.425],
+    superBall: [1.000, 0.875, 0.560]
+  };
+
+  function romanNumeral(n) {
+    if (n <= ROMANS.length) return ROMANS[n - 1];
+    return String(n);
+  }
+
+  function stageDisplayTitle(stageNum) {
+    const baseName = STAGE_NAMES[(stageNum - 1) % STAGE_NAMES.length];
+    return "STAGE " + romanNumeral(stageNum) + " · " + baseName;
+  }
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { bestScore: 0, bestStage: 1 };
+      const parsed = JSON.parse(raw);
+      return {
+        bestScore: typeof parsed.bestScore === "number" && parsed.bestScore > 0 ? Math.floor(parsed.bestScore) : 0,
+        bestStage: typeof parsed.bestStage === "number" && parsed.bestStage > 1 ? Math.floor(parsed.bestStage) : 1
+      };
+    } catch (e) {
+      return { bestScore: 0, bestStage: 1 };
+    }
+  }
+
+  function persistSave(bestScore, bestStage) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ bestScore, bestStage }));
+    } catch (e) {
+    }
+  }
+
+  const audioEngine = (() => {
+    let ctx = null;
+    let enabled = true;
+    let master = null;
+    const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51];
+
+    function ensure() {
+      if (!enabled) return null;
+      try {
+        if (!ctx) {
+          const Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return null;
+          ctx = new Ctor();
+          master = ctx.createGain();
+          master.gain.value = 0.34;
+          master.connect(ctx.destination);
+        }
+        if (ctx.state === "suspended") {
+          ctx.resume();
+        }
+        return ctx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playMarimba(combo, material, strength) {
+      const c = ensure();
+      if (!c || !master) return;
+      try {
+        const now = c.currentTime;
+        const idx = Math.min(SCALE.length - 1, Math.max(0, combo - 1));
+        const freq = SCALE[idx] * (material === MAT_BRASS ? 0.75 : material === MAT_TERRACOTTA ? 1.12 : 1.0);
+
+        const osc1 = c.createOscillator();
+        const osc2 = c.createOscillator();
+        const gain1 = c.createGain();
+        const gain2 = c.createGain();
+
+        osc1.type = "triangle";
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(freq * (material === MAT_BRASS ? 2.41 : 2.756), now);
+
+        const vol = Math.min(0.45, 0.22 * (strength || 1));
+        gain1.gain.setValueAtTime(0.0001, now);
+        gain1.gain.exponentialRampToValueAtTime(vol, now + 0.008);
+        gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+        gain2.gain.setValueAtTime(0.0001, now);
+        gain2.gain.exponentialRampToValueAtTime(vol * 0.45, now + 0.005);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+
+        osc1.connect(gain1);
+        osc2.connect(gain2);
+        gain1.connect(master);
+        gain2.connect(master);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.38);
+        osc2.stop(now + 0.18);
+
+        const len = Math.floor(c.sampleRate * 0.045);
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+        }
+        const noise = c.createBufferSource();
+        noise.buffer = buf;
+        const filter = c.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(material === MAT_BRASS ? 2400 : 3800, now);
+        filter.Q.setValueAtTime(3.2, now);
+        const nGain = c.createGain();
+        nGain.gain.setValueAtTime(vol * 0.35, now);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(master);
+        noise.start(now);
+      } catch (e) {
+      }
+    }
+
+    function playLaunch() {
+      const c = ensure();
+      if (!c || !master) return;
+      try {
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.065);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } catch (e) {
+      }
+    }
+
+    function playDeflect(combo) {
+      const c = ensure();
+      if (!c || !master) return;
+      try {
+        const now = c.currentTime;
+        const base = 392 * 1.04 ** Math.min(10, combo);
+        const osc = c.createOscillator();
+        const osc2 = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = "sine";
+        osc2.type = "triangle";
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.25, now + 0.09);
+        osc2.frequency.setValueAtTime(base * 1.5, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc.connect(gain);
+        osc2.connect(gain);
+        gain.connect(master);
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + 0.2);
+        osc2.stop(now + 0.2);
+      } catch (e) {
+      }
+    }
+
+    function playCoreHit(shattered) {
+      const c = ensure();
+      if (!c || !master) return;
+      try {
+        const now = c.currentTime;
+        const duration = shattered ? 2.4 : 0.75;
+        const freqs = shattered ? [73.42, 110.0, 146.83, 220.0, 329.63, 440.0, 587.33] : [110.0, 220.0, 329.63];
+        for (let i = 0; i < freqs.length; i++) {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = i < 2 ? "sine" : "triangle";
+          const detune = shattered ? (i % 2 === 0 ? 1 : -1) * (i * 1.7) : 0;
+          osc.frequency.setValueAtTime(freqs[i], now);
+          osc.detune.setValueAtTime(detune, now);
+          if (i === 0) {
+            osc.frequency.exponentialRampToValueAtTime(freqs[0] * 0.92, now + duration);
+          }
+          const amp = (shattered ? 0.24 : 0.16) / (1 + i * 0.55);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(amp, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration * (1 - i * 0.08));
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(now);
+          osc.stop(now + duration + 0.05);
+        }
+      } catch (e) {
+      }
+    }
+
+    function setEnabled(next) {
+      enabled = next;
+      if (enabled) ensure();
+    }
+
+    function isEnabled() {
+      return enabled;
+    }
+
+    return { ensure, playMarimba, playLaunch, playDeflect, playCoreHit, setEnabled, isEnabled };
+  })();
+
+  function mat4Create() {
+    return new Float32Array(16);
+  }
+
+  function mat4Identity(out) {
+    out.fill(0);
+    out[0] = 1;
+    out[5] = 1;
+    out[10] = 1;
+    out[15] = 1;
+    return out;
+  }
+
+  function mat4Perspective(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy * 0.5);
+    const nf = 1.0 / (near - far);
+    out.fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = 2 * far * near * nf;
+    return out;
+  }
+
+  function mat4LookAt(out, eye, center, up) {
+    let zx = eye[0] - center[0];
+    let zy = eye[1] - center[1];
+    let zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+    out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+    out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+    out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[15] = 1;
+    return out;
+  }
+
+  function mat4Multiply(out, a, b) {
+    const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    const a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+
+    for (let i = 0; i < 4; i++) {
+      const b0 = b[i * 4], b1 = b[i * 4 + 1], b2 = b[i * 4 + 2], b3 = b[i * 4 + 3];
+      out[i * 4]     = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+      out[i * 4 + 1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+      out[i * 4 + 2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+      out[i * 4 + 3] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    }
+    return out;
+  }
+
+  function mat4Invert(out, m) {
+    const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3];
+    const a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7];
+    const a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11];
+    const a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+
+    const b00 = a00 * a11 - a01 * a10;
+    const b01 = a00 * a12 - a02 * a10;
+    const b02 = a00 * a13 - a03 * a10;
+    const b03 = a01 * a12 - a02 * a11;
+    const b04 = a01 * a13 - a03 * a11;
+    const b05 = a02 * a13 - a03 * a12;
+    const b06 = a20 * a31 - a21 * a30;
+    const b07 = a20 * a32 - a22 * a30;
+    const b08 = a20 * a33 - a23 * a30;
+    const b09 = a21 * a32 - a22 * a31;
+    const b10 = a21 * a33 - a23 * a31;
+    const b11 = a22 * a33 - a23 * a32;
+
+    let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det) return null;
+    det = 1.0 / det;
+
+    out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+    out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+    out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+    out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+    out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+    out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+    out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+    out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+    out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+    out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+    out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+    out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+    out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+    out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+    out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+    out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+    return out;
+  }
+
+  function mat4FromTRS(out, px, py, pz, rx, ry, rz, sx, sy, sz) {
+    const cx = Math.cos(rx), sxr = Math.sin(rx);
+    const cy = Math.cos(ry), syr = Math.sin(ry);
+    const cz = Math.cos(rz), szr = Math.sin(rz);
+
+    const r00 = cy * cz;
+    const r01 = cy * szr;
+    const r02 = -syr;
+    const r10 = sxr * syr * cz - cx * szr;
+    const r11 = sxr * syr * szr + cx * cz;
+    const r12 = sxr * cy;
+    const r20 = cx * syr * cz + sxr * szr;
+    const r21 = cx * syr * szr - sxr * cz;
+    const r22 = cx * cy;
+
+    out[0] = r00 * sx; out[1] = r01 * sx; out[2] = r02 * sx; out[3] = 0;
+    out[4] = r10 * sy; out[5] = r11 * sy; out[6] = r12 * sy; out[7] = 0;
+    out[8] = r20 * sz; out[9] = r21 * sz; out[10] = r22 * sz; out[11] = 0;
+    out[12] = px;      out[13] = py;      out[14] = pz;      out[15] = 1;
+    return out;
+  }
+
+  function compileShader(type, src) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, src);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error("Shader compile failed: " + info);
+    }
+    return shader;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(prog);
+      gl.deleteProgram(prog);
+      throw new Error("Program link failed: " + info);
+    }
+    return prog;
+  }
+
+  const CRYSTAL_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+
+out vec3 vWorldPos;
+out vec3 vWorldNormal;
+out vec3 vLocalPos;
+
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNormal = mat3(uModel) * aNormal;
+  vLocalPos = aPos;
+  gl_Position = uViewProj * wp;
+}`;
+
+  const CRYSTAL_FS = `#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec3 vLocalPos;
+
+uniform vec3 uCamPos;
+uniform vec3 uBaseColor;
+uniform vec3 uCorePos;
+uniform float uCorePower;
+uniform float uMetallic;
+uniform float uRoughness;
+uniform float uFlatShade;
+uniform float uEmissive;
+uniform float uCrack;
+uniform float uFlash;
+uniform float uTime;
+
+out vec4 outColor;
+
+vec3 acesToneMap(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+  vec3 flatN = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+  vec3 smoothN = normalize(vWorldNormal);
+  vec3 N = normalize(mix(smoothN, flatN, uFlatShade));
+  vec3 V = normalize(uCamPos - vWorldPos);
+  if (dot(N, V) < 0.0) N = -N;
+
+  vec3 baseLin = pow(max(uBaseColor, vec3(0.001)), vec3(2.2));
+
+  vec3 keyDir = normalize(vec3(-0.55, 0.82, 0.48));
+  vec3 fillDir = normalize(vec3(0.75, 0.22, -0.60));
+  vec3 keyColor = vec3(1.00, 0.97, 0.92) * 1.85;
+  vec3 fillColor = vec3(0.62, 0.68, 0.78) * 0.55;
+
+  float ndlKey = max(dot(N, keyDir), 0.0);
+  float ndlFill = max(dot(N, fillDir), 0.0);
+  float ndv = max(dot(N, V), 0.0);
+
+  vec3 HKey = normalize(keyDir + V);
+  vec3 HFill = normalize(fillDir + V);
+  float shininess = mix(140.0, 22.0, clamp(uRoughness, 0.05, 1.0));
+  float specKey = pow(max(dot(N, HKey), 0.0), shininess) * mix(1.65, 0.28, uRoughness);
+  float specFill = pow(max(dot(N, HFill), 0.0), shininess * 0.45) * 0.42;
+
+  vec3 specTint = mix(vec3(0.86, 0.90, 0.98), baseLin * 1.45 + vec3(0.14, 0.10, 0.04), uMetallic);
+  vec3 diffuseColor = baseLin * (1.0 - uMetallic * 0.58);
+
+  vec3 ambient = baseLin * (0.14 + 0.14 * max(N.y, 0.0));
+  vec3 color = ambient
+    + diffuseColor * (ndlKey * keyColor + ndlFill * fillColor)
+    + specTint * (specKey * keyColor + specFill * fillColor);
+
+  vec3 toCore = uCorePos - vWorldPos;
+  float coreDist = length(toCore);
+  vec3 coreDir = toCore / max(coreDist, 0.001);
+  float coreWrap = max(dot(N, coreDir) * 0.85 + 0.15, 0.0);
+  float coreAtten = uCorePower / (0.45 + coreDist * coreDist * 0.42);
+  vec3 coreLightCol = vec3(1.0, 0.56, 0.12);
+  vec3 HCore = normalize(coreDir + V);
+  float coreSpec = pow(max(dot(N, HCore), 0.0), 42.0) * 1.15;
+  color += (diffuseColor * 0.95 + vec3(0.06, 0.04, 0.01)) * coreLightCol * coreWrap * coreAtten
+         + vec3(1.0, 0.72, 0.28) * coreSpec * coreAtten * (0.55 + 0.45 * uMetallic);
+
+  float fresnel = pow(1.0 - ndv, 3.4);
+  vec3 rimTint = mix(vec3(0.42, 0.48, 0.58), vec3(1.0, 0.72, 0.26), uMetallic * 0.82 + clamp(coreAtten * 0.42, 0.0, 0.7));
+  color += rimTint * fresnel * (0.46 + 0.48 * (1.0 - uRoughness));
+
+  if (uCrack > 0.01) {
+    vec3 q = vLocalPos * 5.2;
+    float w1 = sin(q.x * 1.7 + sin(q.y * 2.3 + q.z * 1.9));
+    float w2 = cos(q.z * 2.1 - sin(q.x * 1.9 - q.y * 1.5));
+    float f = abs(w1 + w2 * 0.72);
+    float vein = smoothstep(0.16, 0.02, f);
+    color += vec3(1.0, 0.54, 0.09) * vein * uCrack * 2.6;
+  }
+
+  if (uEmissive > 0.01) {
+    float pulse = 0.86 + 0.14 * sin(uTime * 3.4 + vLocalPos.y * 3.5);
+    float facetGrad = clamp(0.25 + (1.0 - ndv) * 0.85 + ndlKey * 0.35, 0.0, 1.3);
+    vec3 deepMolten = vec3(0.82, 0.28, 0.03);
+    vec3 brightMolten = vec3(1.0, 0.68, 0.14);
+    vec3 hotEdge = vec3(1.0, 0.88, 0.46);
+    vec3 molten = mix(deepMolten, brightMolten, clamp(facetGrad, 0.0, 1.0));
+    molten = mix(molten, hotEdge, pow(max(0.0, 1.0 - ndv), 2.2) * 0.72);
+    color = mix(color * 0.35, molten * pulse * uEmissive, clamp(uEmissive * 0.72, 0.0, 0.94));
+  }
+
+  color += vec3(1.0, 0.86, 0.58) * uFlash * 1.15;
+
+  float distFog = smoothstep(26.0, 58.0, length(uCamPos - vWorldPos));
+  vec3 fogColor = vec3(0.059, 0.063, 0.071);
+  color = acesToneMap(color);
+  color = pow(color, vec3(1.0 / 2.2));
+  color = mix(color, fogColor, distFog * 0.52);
+
+  outColor = vec4(color, 1.0);
+}`;
+
+  const SHARD_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aInstPos;
+layout(location = 2) in vec3 aInstRot;
+layout(location = 3) in vec3 aInstScale;
+layout(location = 4) in vec4 aInstColor;
+
+uniform mat4 uViewProj;
+
+out vec3 vWorldPos;
+out vec4 vColor;
+
+mat3 rotEuler(vec3 r) {
+  float cx = cos(r.x), sx = sin(r.x);
+  float cy = cos(r.y), sy = sin(r.y);
+  float cz = cos(r.z), sz = sin(r.z);
+  return mat3(
+    cy * cz, cy * sz, -sy,
+    sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy,
+    cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy
+  );
+}
+
+void main() {
+  mat3 R = rotEuler(aInstRot);
+  vec3 world = aInstPos + R * (aPos * aInstScale);
+  vWorldPos = world;
+  vColor = aInstColor;
+  gl_Position = uViewProj * vec4(world, 1.0);
+}`;
+
+  const SHARD_FS = `#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+in vec4 vColor;
+
+uniform vec3 uCamPos;
+uniform vec3 uCorePos;
+uniform float uCorePower;
+
+out vec4 outColor;
+
+vec3 acesToneMap(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+  vec3 N = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+  vec3 V = normalize(uCamPos - vWorldPos);
+  if (dot(N, V) < 0.0) N = -N;
+
+  vec3 base = pow(max(vColor.rgb, vec3(0.001)), vec3(2.2));
+  vec3 keyDir = normalize(vec3(-0.55, 0.82, 0.48));
+  vec3 fillDir = normalize(vec3(0.75, 0.22, -0.60));
+  float ndl = max(dot(N, keyDir), 0.0);
+  float ndl2 = max(dot(N, fillDir), 0.0);
+  float glint = pow(max(dot(N, normalize(keyDir + V)), 0.0), 72.0) * 2.1;
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+  vec3 toCore = uCorePos - vWorldPos;
+  float d = length(toCore);
+  float coreAtten = uCorePower / (0.55 + d * d * 0.36);
+
+  vec3 col = base * (0.18 + ndl * 1.65 + ndl2 * 0.48)
+    + vec3(1.0, 0.88, 0.62) * glint
+    + vec3(1.0, 0.58, 0.14) * coreAtten * 0.65
+    + mix(vec3(0.55, 0.62, 0.74), vec3(1.0, 0.74, 0.28), vColor.a) * fresnel * 0.75;
+
+  col += base * vColor.a * 1.4;
+  col = pow(acesToneMap(col), vec3(1.0 / 2.2));
+  outColor = vec4(col, 1.0);
+}`;
+
+  const FLOOR_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+
+uniform mat4 uViewProj;
+
+out vec3 vWorldPos;
+
+void main() {
+  vWorldPos = aPos;
+  gl_Position = uViewProj * vec4(aPos, 1.0);
+}`;
+
+  const FLOOR_FS = `#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+
+uniform vec3 uCamPos;
+uniform float uTime;
+uniform float uCorePower;
+uniform float uPaddleAngle;
+uniform float uRailRadius;
+uniform vec4 uShockwaves[6];
+
+out vec4 outColor;
+
+float ringLine(float r, float target, float halfWidth) {
+  float d = abs(r - target);
+  float aa = max(fwidth(r) * 1.35, 0.008);
+  return 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, d);
+}
+
+void main() {
+  vec2 p = vWorldPos.xz;
+  float r = length(p);
+  float ang = atan(p.y, p.x);
+
+  vec3 col = vec3(0.059, 0.063, 0.071);
+
+  float subtleGrain = 0.006 * sin(r * 4.5) * cos(ang * 12.0);
+  col += vec3(subtleGrain);
+
+  float shadow = 1.0 - 0.45 * exp(-r * r * 0.14);
+  col *= shadow;
+
+  float corePool = exp(-r * r * 0.12) * uCorePower * 0.16;
+  col += vec3(0.95, 0.68, 0.26) * corePool;
+
+  float r1 = ringLine(r, 1.65, 0.018);
+  float r2 = ringLine(r, 3.25, 0.020);
+  float r3 = ringLine(r, 4.75, 0.016);
+  float rRail = ringLine(r, uRailRadius, 0.036);
+  float rOuter1 = ringLine(r, 7.9, 0.016);
+  float rOuter2 = ringLine(r, 9.8, 0.014);
+  float rOuter3 = ringLine(r, 12.2, 0.012);
+
+  vec3 stoneLine = vec3(0.24, 0.26, 0.30);
+  vec3 brassLine = vec3(0.76, 0.60, 0.30);
+
+  col += stoneLine * (r1 * 0.45 + r2 * 0.55 + r3 * 0.38 + rOuter1 * 0.32 + rOuter2 * 0.22 + rOuter3 * 0.14);
+  col += brassLine * (rRail * 0.52 + r1 * 0.22);
+
+  float sector = abs(fract(ang / (3.14159265 / 6.0) + 0.5) - 0.5) * (3.14159265 / 6.0) * r;
+  float tickAA = max(fwidth(sector) * 1.4, 0.012);
+  float spoke = 1.0 - smoothstep(0.012 - tickAA, 0.012 + tickAA, sector);
+  float spokeMask = smoothstep(3.1, 3.3, r) * (1.0 - smoothstep(9.6, 10.2, r));
+  col += stoneLine * spoke * spokeMask * 0.18;
+
+  float padDiff = abs(atan(sin(ang - uPaddleAngle), cos(ang - uPaddleAngle)));
+  float padGlow = exp(-pow((r - uRailRadius) * 1.9, 2.0)) * exp(-padDiff * padDiff * 7.5);
+  col += vec3(0.90, 0.84, 0.70) * padGlow * 0.16;
+
+  for (int i = 0; i < 6; i++) {
+    vec4 sw = uShockwaves[i];
+    if (sw.w > 0.001) {
+      float swDist = length(p - sw.xy);
+      float ring = ringLine(swDist, sw.z, 0.075);
+      col += vec3(0.96, 0.76, 0.36) * ring * sw.w * 0.95;
+    }
+  }
+
+  float radialFade = smoothstep(11.5, 25.0, r);
+  col = mix(col, vec3(0.059, 0.063, 0.071), radialFade);
+  float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  col += vec3(dither);
+
+  outColor = vec4(col, 1.0);
+}`;
+
+  const FX_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+
+void main() {
+  gl_Position = uViewProj * uModel * vec4(aPos, 1.0);
+}`;
+
+  const FX_FS = `#version 300 es
+precision highp float;
+
+uniform vec4 uColor;
+
+out vec4 outColor;
+
+void main() {
+  outColor = uColor;
+}`;
+
+  const crystalProg = createProgram(CRYSTAL_VS, CRYSTAL_FS);
+  const shardProg = createProgram(SHARD_VS, SHARD_FS);
+  const floorProg = createProgram(FLOOR_VS, FLOOR_FS);
+  const fxProg = createProgram(FX_VS, FX_FS);
+
+  const uCrystal = {
+    viewProj: gl.getUniformLocation(crystalProg, "uViewProj"),
+    model: gl.getUniformLocation(crystalProg, "uModel"),
+    camPos: gl.getUniformLocation(crystalProg, "uCamPos"),
+    baseColor: gl.getUniformLocation(crystalProg, "uBaseColor"),
+    corePos: gl.getUniformLocation(crystalProg, "uCorePos"),
+    corePower: gl.getUniformLocation(crystalProg, "uCorePower"),
+    metallic: gl.getUniformLocation(crystalProg, "uMetallic"),
+    roughness: gl.getUniformLocation(crystalProg, "uRoughness"),
+    flatShade: gl.getUniformLocation(crystalProg, "uFlatShade"),
+    emissive: gl.getUniformLocation(crystalProg, "uEmissive"),
+    crack: gl.getUniformLocation(crystalProg, "uCrack"),
+    flash: gl.getUniformLocation(crystalProg, "uFlash"),
+    time: gl.getUniformLocation(crystalProg, "uTime")
+  };
+
+  const uShard = {
+    viewProj: gl.getUniformLocation(shardProg, "uViewProj"),
+    camPos: gl.getUniformLocation(shardProg, "uCamPos"),
+    corePos: gl.getUniformLocation(shardProg, "uCorePos"),
+    corePower: gl.getUniformLocation(shardProg, "uCorePower")
+  };
+
+  const uFloor = {
+    viewProj: gl.getUniformLocation(floorProg, "uViewProj"),
+    camPos: gl.getUniformLocation(floorProg, "uCamPos"),
+    time: gl.getUniformLocation(floorProg, "uTime"),
+    corePower: gl.getUniformLocation(floorProg, "uCorePower"),
+    paddleAngle: gl.getUniformLocation(floorProg, "uPaddleAngle"),
+    railRadius: gl.getUniformLocation(floorProg, "uRailRadius"),
+    shockwaves: gl.getUniformLocation(floorProg, "uShockwaves")
+  };
+
+  const uFx = {
+    viewProj: gl.getUniformLocation(fxProg, "uViewProj"),
+    model: gl.getUniformLocation(fxProg, "uModel"),
+    color: gl.getUniformLocation(fxProg, "uColor")
+  };
+
+  function pushOutwardTri(posArr, normArr, a, b, c) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const cx = (a[0] + b[0] + c[0]) / 3;
+    const cy = (a[1] + b[1] + c[1]) / 3;
+    const cz = (a[2] + b[2] + c[2]) / 3;
+    let p1 = b, p2 = c;
+    if (nx * cx + ny * cy + nz * cz < 0) {
+      p1 = c;
+      p2 = b;
+      nx = -nx; ny = -ny; nz = -nz;
+    }
+    const nlen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nlen; ny /= nlen; nz /= nlen;
+    posArr.push(a[0], a[1], a[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+    normArr.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+  }
+
+  function pushOutwardQuad(posArr, normArr, a, b, c, d) {
+    pushOutwardTri(posArr, normArr, a, b, c);
+    pushOutwardTri(posArr, normArr, a, c, d);
+  }
+
+  function createMeshVAO(positions, normals) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    if (normals) {
+      const normBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    }
+
+    gl.bindVertexArray(null);
+    return { vao, count: positions.length / 3 };
+  }
+
+  function buildBeveledBoxMesh(bevel) {
+    const h = 0.5;
+    const k = h - bevel;
+    const pos = [];
+    const norm = [];
+
+    const vx = (sx, sy, sz) => [sx * h, sy * k, sz * k];
+    const vy = (sx, sy, sz) => [sx * k, sy * h, sz * k];
+    const vz = (sx, sy, sz) => [sx * k, sy * k, sz * h];
+
+    for (const s of [-1, 1]) {
+      pushOutwardQuad(pos, norm, vx(s, -1, -1), vx(s, 1, -1), vx(s, 1, 1), vx(s, -1, 1));
+      pushOutwardQuad(pos, norm, vy(-1, s, -1), vy(1, s, -1), vy(1, s, 1), vy(-1, s, 1));
+      pushOutwardQuad(pos, norm, vz(-1, -1, s), vz(1, -1, s), vz(1, 1, s), vz(-1, 1, s));
+    }
+
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        pushOutwardQuad(pos, norm, vx(sx, sy, -1), vx(sx, sy, 1), vy(sx, sy, 1), vy(sx, sy, -1));
+      }
+      for (const sz of [-1, 1]) {
+        pushOutwardQuad(pos, norm, vx(sx, -1, sz), vx(sx, 1, sz), vz(sx, 1, sz), vz(sx, -1, sz));
+      }
+    }
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        pushOutwardQuad(pos, norm, vy(-1, sy, sz), vy(1, sy, sz), vz(1, sy, sz), vz(-1, sy, sz));
+      }
+    }
+
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          pushOutwardTri(pos, norm, vx(sx, sy, sz), vy(sx, sy, sz), vz(sx, sy, sz));
+        }
+      }
+    }
+
+    return createMeshVAO(pos, norm);
+  }
+
+  function buildIcosphereMesh(subdiv, radius, facetJitter) {
+    const t = (1 + Math.sqrt(5)) * 0.5;
+    let verts = [
+      [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+      [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+      [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]
+    ].map((v) => {
+      const l = Math.hypot(v[0], v[1], v[2]);
+      return [v[0] / l, v[1] / l, v[2] / l];
+    });
+
+    let faces = [
+      [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+      [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+      [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
+    ];
+
+    const midCache = new Map();
+    function mid(i1, i2) {
+      const key = i1 < i2 ? i1 + ":" + i2 : i2 + ":" + i1;
+      if (midCache.has(key)) return midCache.get(key);
+      const a = verts[i1], b = verts[i2];
+      const m = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+      const l = Math.hypot(m[0], m[1], m[2]) || 1;
+      const idx = verts.length;
+      verts.push([m[0] / l, m[1] / l, m[2] / l]);
+      midCache.set(key, idx);
+      return idx;
+    }
+
+    for (let s = 0; s < subdiv; s++) {
+      const next = [];
+      for (const f of faces) {
+        const a = mid(f[0], f[1]);
+        const b = mid(f[1], f[2]);
+        const c = mid(f[2], f[0]);
+        next.push([f[0], a, c], [f[1], b, a], [f[2], c, b], [a, b, c]);
+      }
+      faces = next;
+    }
+
+    if (facetJitter > 0) {
+      verts = verts.map((v, idx) => {
+        const scale = radius * (1 + facetJitter * Math.sin(idx * 2.17 + v[1] * 3.1));
+        return [v[0] * scale, v[1] * scale, v[2] * scale];
+      });
+    } else {
+      verts = verts.map((v) => [v[0] * radius, v[1] * radius, v[2] * radius]);
+    }
+
+    const pos = [];
+    const norm = [];
+    for (const f of faces) {
+      const a = verts[f[0]], b = verts[f[1]], c = verts[f[2]];
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      const al = Math.hypot(a[0], a[1], a[2]) || 1;
+      const bl = Math.hypot(b[0], b[1], b[2]) || 1;
+      const cl = Math.hypot(c[0], c[1], c[2]) || 1;
+      norm.push(a[0] / al, a[1] / al, a[2] / al, b[0] / bl, b[1] / bl, b[2] / bl, c[0] / cl, c[1] / cl, c[2] / cl);
+    }
+
+    return createMeshVAO(pos, norm);
+  }
+
+  function buildArcPaddleMesh(radius, halfArc, thickness, height, segments) {
+    const pos = [];
+    const norm = [];
+    const rIn = radius - thickness * 0.5;
+    const rOut = radius + thickness * 0.5;
+    const hy = height * 0.5;
+    const bev = 0.07;
+
+    function profile(ang) {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const pts = [
+        [rIn, -hy + bev],
+        [rIn + bev, -hy],
+        [rOut - bev, -hy],
+        [rOut, -hy + bev],
+        [rOut, hy - bev],
+        [rOut - bev, hy],
+        [rIn + bev, hy],
+        [rIn, hy - bev]
+      ];
+      return pts.map((p) => [p[0] * ca, p[1], p[0] * sa]);
+    }
+
+    function pushQuadSmooth(a, b, c, d, n) {
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      pos.push(a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+      for (let i = 0; i < 6; i++) norm.push(n[0], n[1], n[2]);
+    }
+
+    const profiles = [];
+    for (let i = 0; i <= segments; i++) {
+      const a = -halfArc + (2 * halfArc * i) / segments;
+      profiles.push({ a, ring: profile(a) });
+    }
+
+    for (let i = 0; i < segments; i++) {
+      const p0 = profiles[i].ring;
+      const p1 = profiles[i + 1].ring;
+      const aMid = (profiles[i].a + profiles[i + 1].a) * 0.5;
+      const ca = Math.cos(aMid), sa = Math.sin(aMid);
+      const ringN = [
+        [-ca * 0.7, -0.7, -sa * 0.7],
+        [0, -1, 0],
+        [ca * 0.7, -0.7, sa * 0.7],
+        [ca, 0, sa],
+        [ca * 0.7, 0.7, sa * 0.7],
+        [0, 1, 0],
+        [-ca * 0.7, 0.7, -sa * 0.7],
+        [-ca, 0, -sa]
+      ];
+      for (let j = 0; j < 8; j++) {
+        const jn = (j + 1) % 8;
+        pushQuadSmooth(p0[j], p0[jn], p1[jn], p1[j], ringN[j]);
+      }
+    }
+
+    function capFace(ring, a, dir) {
+      const n = [-Math.sin(a) * dir, 0, Math.cos(a) * dir];
+      const cx = radius * Math.cos(a);
+      const cz = radius * Math.sin(a);
+      const center = [cx, 0, cz];
+      for (let j = 0; j < 8; j++) {
+        const jn = (j + 1) % 8;
+        const v1 = dir > 0 ? ring[j] : ring[jn];
+        const v2 = dir > 0 ? ring[jn] : ring[j];
+        pos.push(center[0], center[1], center[2], v1[0], v1[1], v1[2], v2[0], v2[1], v2[2]);
+        for (let k = 0; k < 3; k++) norm.push(n[0], n[1], n[2]);
+      }
+    }
+
+    capFace(profiles[0].ring, -halfArc, -1);
+    capFace(profiles[segments].ring, halfArc, 1);
+
+    return createMeshVAO(pos, norm);
+  }
+
+  function buildRailRingMesh(radius, tubeR, segs) {
+    const pos = [];
+    const norm = [];
+    const sides = 6;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      for (let j = 0; j < sides; j++) {
+        const b0 = (j / sides) * Math.PI * 2;
+        const b1 = ((j + 1) / sides) * Math.PI * 2;
+        const pt = (a, b) => {
+          const r = radius + Math.cos(b) * tubeR;
+          return [r * Math.cos(a), Math.sin(b) * tubeR * 0.65, r * Math.sin(a)];
+        };
+        const nm = (a, b) => [Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)];
+        const v00 = pt(a0, b0), v10 = pt(a1, b0), v11 = pt(a1, b1), v01 = pt(a0, b1);
+        const n00 = nm(a0, b0), n10 = nm(a1, b0), n11 = nm(a1, b1), n01 = nm(a0, b1);
+        pos.push(v00[0], v00[1], v00[2], v10[0], v10[1], v10[2], v11[0], v11[1], v11[2]);
+        norm.push(n00[0], n00[1], n00[2], n10[0], n10[1], n10[2], n11[0], n11[1], n11[2]);
+        pos.push(v00[0], v00[1], v00[2], v11[0], v11[1], v11[2], v01[0], v01[1], v01[2]);
+        norm.push(n00[0], n00[1], n00[2], n11[0], n11[1], n11[2], n01[0], n01[1], n01[2]);
+      }
+    }
+    return createMeshVAO(pos, norm);
+  }
+
+  function buildFlatRingMesh(innerR, outerR, segs) {
+    const pos = [];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+      pos.push(
+        c0 * innerR, 0, s0 * innerR,
+        c0 * outerR, 0, s0 * outerR,
+        c1 * outerR, 0, s1 * outerR,
+        c0 * innerR, 0, s0 * innerR,
+        c1 * outerR, 0, s1 * outerR,
+        c1 * innerR, 0, s1 * innerR
+      );
+    }
+    return createMeshVAO(pos, null);
+  }
+
+  function buildFloorMesh(size, y) {
+    const pos = [
+      -size, y, -size,
+      size, y, -size,
+      size, y, size,
+      -size, y, -size,
+      size, y, size,
+      -size, y, size
+    ];
+    return createMeshVAO(pos, null);
+  }
+
+  function buildShardInstancedVAO() {
+    const raw = [];
+    const dummyNorm = [];
+    const top = [0.05, 0.62, 0.04];
+    const bot = [-0.06, -0.58, -0.05];
+    const ring = [
+      [0.34, 0.08, 0.14],
+      [-0.12, 0.16, 0.36],
+      [-0.36, -0.04, -0.08],
+      [0.14, -0.14, -0.34]
+    ];
+    for (let i = 0; i < 4; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % 4];
+      pushOutwardTri(raw, dummyNorm, top, a, b);
+      pushOutwardTri(raw, dummyNorm, bot, b, a);
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const geomBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, geomBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(raw), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const strideFloats = 13;
+    const strideBytes = strideFloats * 4;
+    const instData = new Float32Array(MAX_SHARDS * strideFloats);
+    const instBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, instData.byteLength, gl.DYNAMIC_DRAW);
+
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, strideBytes, 0);
+    gl.vertexAttribDivisor(1, 1);
+
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, strideBytes, 12);
+    gl.vertexAttribDivisor(2, 1);
+
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 3, gl.FLOAT, false, strideBytes, 24);
+    gl.vertexAttribDivisor(3, 1);
+
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 4, gl.FLOAT, false, strideBytes, 36);
+    gl.vertexAttribDivisor(4, 1);
+
+    gl.bindVertexArray(null);
+    return { vao, vertCount: raw.length / 3, instBuf, instData, strideFloats };
+  }
+
+  const blockMesh = buildBeveledBoxMesh(0.09);
+  const coreMesh = buildIcosphereMesh(1, CORE_RADIUS, 0.075);
+  const coreRingMesh = buildRailRingMesh(CORE_RADIUS * 1.24, 0.036, 48);
+  const sphereMesh = buildIcosphereMesh(2, 1.0, 0);
+  const paddleMesh = buildArcPaddleMesh(RAIL_RADIUS, PADDLE_HALF_ARC, 0.36, 0.42, 18);
+  const paddleCapMesh = buildArcPaddleMesh(RAIL_RADIUS, 0.036, 0.40, 0.46, 4);
+  const railMesh = buildRailRingMesh(RAIL_RADIUS, 0.055, 96);
+  const shockRingMesh = buildFlatRingMesh(0.86, 1.0, 64);
+  const floorMesh = buildFloorMesh(32, FLOOR_Y);
+  const shardRenderer = buildShardInstancedVAO();
+
+  const saveData = loadSave();
+
+  const state = {
+    mode: "attract",
+    stage: 1,
+    score: 0,
+    bestScore: saveData.bestScore,
+    bestStage: saveData.bestStage,
+    combo: 1,
+    comboTimer: 0,
+    time: 0,
+    simTime: 0,
+    timeScale: 1,
+    hitStopTimer: 0,
+    stageTransition: 0,
+    bannerTimer: 0,
+    fortressYaw: 0.45,
+    fortressRotSpeed: 0.24,
+    coreHp: 3,
+    coreMaxHp: 3,
+    coreFlash: 0,
+    coreAlive: true,
+    corePulse: 0,
+    paddleAngle: Math.PI * 0.5,
+    paddleTargetAngle: Math.PI * 0.5,
+    paddleVel: 0,
+    paddleRecoil: 0,
+    launchCooldown: 0,
+    attractShootTimer: 0.35,
+    camYaw: Math.PI * 0.5,
+    camPitch: 0.72,
+    camDist: 19.2,
+    camShakeX: 0,
+    camShakeY: 0,
+    camShakeZ: 0,
+    camKick: 0,
+    pointerNdcX: 0,
+    pointerNdcY: 0,
+    pointerActive: false,
+    keys: { left: false, right: false },
+    blocks: [],
+    initialBlockCount: 80,
+    balls: [],
+    shards: [],
+    shockwaves: []
+  };
+
+  function makeBlock(x, y, z, ry, sx, sy, sz, mat) {
+    return {
+      x, y, z,
+      ry,
+      sx, sy, sz,
+      mat,
+      hp: mat === MAT_BRASS ? 2 : 1,
+      maxHp: mat === MAT_BRASS ? 2 : 1,
+      alive: true,
+      flash: 0,
+      crack: 0,
+      appearDelay: 0,
+      appearProgress: 1
+    };
+  }
+
+  function buildStageFormation(stageNum, isAttract) {
+    const blocks = [];
+    const kind = (stageNum - 1) % 3;
+
+    if (kind === 0) {
+      const innerN = 12;
+      for (const tierY of [-0.56, 0.56]) {
+        for (let i = 0; i < innerN; i++) {
+          const a = (i / innerN) * Math.PI * 2 + (tierY > 0 ? Math.PI / innerN : 0);
+          const r = 1.92;
+          const mat = i % 4 === 0 ? MAT_TERRACOTTA : i % 3 === 1 ? MAT_BRASS : MAT_OBSIDIAN;
+          blocks.push(makeBlock(Math.cos(a) * r, tierY, Math.sin(a) * r, -a, 0.54, 0.96, 0.76, mat));
+        }
+      }
+      const outerN = 16;
+      for (const tierY of [-0.52, 0.52]) {
+        for (let i = 0; i < outerN; i++) {
+          const a = (i / outerN) * Math.PI * 2 + (tierY > 0 ? Math.PI / outerN : 0);
+          const r = 2.86;
+          const isPillar = i % 4 === 0;
+          const mat = isPillar ? MAT_BRASS : i % 8 === 2 ? MAT_TERRACOTTA : MAT_OBSIDIAN;
+          blocks.push(makeBlock(Math.cos(a) * r, tierY, Math.sin(a) * r, -a, isPillar ? 0.58 : 0.62, isPillar ? 1.12 : 0.86, isPillar ? 0.74 : 0.84, mat));
+        }
+      }
+      const capN = 12;
+      for (const tierY of [-1.42, 1.42]) {
+        for (let i = 0; i < capN; i++) {
+          const a = (i / capN) * Math.PI * 2;
+          const r = 1.96;
+          const mat = i % 3 === 0 ? MAT_BRASS : i % 6 === 2 ? MAT_TERRACOTTA : MAT_OBSIDIAN;
+          blocks.push(makeBlock(Math.cos(a) * r, tierY, Math.sin(a) * r, -a, 0.60, 0.62, 0.76, mat));
+        }
+      }
+    } else if (kind === 1) {
+      const strata = 6;
+      const perStratum = 12;
+      for (let s = 0; s < strata; s++) {
+        const t = s / (strata - 1);
+        const y = -1.42 + t * 2.84;
+        const r = 2.15 + Math.sin(t * Math.PI) * 0.92;
+        const twist = s * 0.38;
+        for (let i = 0; i < perStratum; i++) {
+          const a = (i / perStratum) * Math.PI * 2 + twist;
+          const isSpine = i % 3 === 0;
+          const mat = isSpine ? MAT_BRASS : (i + s) % 5 === 0 ? MAT_TERRACOTTA : MAT_OBSIDIAN;
+          blocks.push(makeBlock(
+            Math.cos(a) * r,
+            y,
+            Math.sin(a) * r,
+            -a + 0.16,
+            isSpine ? 0.68 : 0.56,
+            0.46,
+            isSpine ? 0.86 : 0.78,
+            mat
+          ));
+        }
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.15;
+        const r = 1.72;
+        const y = (i % 2 === 0 ? -0.38 : 0.38);
+        const mat = i % 4 === 0 ? MAT_TERRACOTTA : MAT_OBSIDIAN;
+        blocks.push(makeBlock(Math.cos(a) * r, y, Math.sin(a) * r, -a, 0.48, 0.76, 0.68, mat));
+      }
+    } else {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const r = 1.88;
+        for (const ty of [-0.45, 0.45]) {
+          const mat = i % 7 === 0 ? MAT_TERRACOTTA : i % 2 === 0 ? MAT_OBSIDIAN : MAT_BRASS;
+          blocks.push(makeBlock(Math.cos(a) * r, ty, Math.sin(a) * r, -a, 0.50, 0.74, 0.68, mat));
+        }
+      }
+      for (let b = 0; b < 4; b++) {
+        const ba = (b / 4) * Math.PI * 2 + Math.PI * 0.25;
+        for (let k = -2; k <= 2; k++) {
+          const a = ba + k * 0.22;
+          const r = 3.12 - Math.abs(k) * 0.14;
+          for (const ty of [-0.72, 0.0, 0.72]) {
+            const mat = k === 0 && ty === 0 ? MAT_TERRACOTTA : (Math.abs(ty) > 0.5 && k === 0) ? MAT_BRASS : MAT_OBSIDIAN;
+            blocks.push(makeBlock(Math.cos(a) * r, ty, Math.sin(a) * r, -a, 0.58, 0.60, 0.64, mat));
+          }
+        }
+      }
+    }
+
+    if (isAttract) {
+      for (const blk of blocks) {
+        const ang = Math.atan2(blk.z, blk.x);
+        const worldAng = ang + state.fortressYaw;
+        const diff = Math.abs(Math.atan2(Math.sin(worldAng - Math.PI * 0.5), Math.cos(worldAng - Math.PI * 0.5)));
+        if (diff < 0.62 && Math.abs(blk.y) < 0.92) {
+          blk.alive = false;
+        } else if (diff < 0.88 && blk.mat === MAT_BRASS) {
+          blk.hp = 1;
+          blk.crack = 0.85;
+        }
+      }
+    }
+
+    return blocks;
+  }
+
+  function spawnShards(wx, wy, wz, mat, count, speedBoost, isCore) {
+    const col = isCore
+      ? PALETTE.gold
+      : mat === MAT_BRASS
+        ? PALETTE.brass
+        : mat === MAT_TERRACOTTA
+          ? PALETTE.terracotta
+          : PALETTE.obsidian;
+
+    for (let i = 0; i < count; i++) {
+      if (state.shards.length >= MAX_SHARDS) {
+        state.shards.shift();
+      }
+      const theta = Math.random() * Math.PI * 2;
+      const elev = (Math.random() - 0.22) * 1.4;
+      const spd = (2.4 + Math.random() * 4.4) * (speedBoost || 1);
+      const radDirX = wx * 0.35;
+      const radDirZ = wz * 0.35;
+      const baseScale = isCore ? 0.28 + Math.random() * 0.34 : 0.22 + Math.random() * 0.26;
+      state.shards.push({
+        x: wx + (Math.random() - 0.5) * 0.32,
+        y: wy + (Math.random() - 0.5) * 0.32,
+        z: wz + (Math.random() - 0.5) * 0.32,
+        vx: Math.cos(theta) * spd + radDirX,
+        vy: Math.sin(elev) * spd + 2.2 + Math.random() * 1.8,
+        vz: Math.sin(theta) * spd + radDirZ,
+        rx: Math.random() * 6.28,
+        ry: Math.random() * 6.28,
+        rz: Math.random() * 6.28,
+        vrx: (Math.random() - 0.5) * 11,
+        vry: (Math.random() - 0.5) * 11,
+        vrz: (Math.random() - 0.5) * 11,
+        sx: baseScale * (0.7 + Math.random() * 0.8),
+        sy: baseScale * (1.0 + Math.random() * 0.9),
+        sz: baseScale * (0.6 + Math.random() * 0.7),
+        r: col[0],
+        g: col[1],
+        b: col[2],
+        emissive: isCore ? 1.0 : mat === MAT_TERRACOTTA ? 0.32 : mat === MAT_BRASS ? 0.22 : 0.04,
+        life: 0,
+        maxLife: isCore ? 2.4 + Math.random() * 1.2 : 1.55 + Math.random() * 0.85
+      });
+    }
+  }
+
+  function spawnShockwave(x, y, z, maxR, speed, tiltX, tiltZ, intensity) {
+    if (state.shockwaves.length >= MAX_SHOCKWAVES) {
+      state.shockwaves.shift();
+    }
+    state.shockwaves.push({
+      x, y, z,
+      radius: 0.45,
+      maxRadius: maxR,
+      speed,
+      tiltX: tiltX || 0,
+      tiltZ: tiltZ || 0,
+      alpha: intensity || 1.0
+    });
+  }
+
+  function addCameraPunch(dx, dy, dz, kick) {
+    state.camShakeX += dx;
+    state.camShakeY += dy;
+    state.camShakeZ += dz;
+    state.camKick = Math.min(1.2, state.camKick + kick);
+  }
+
+  function launchBall(fromAngle, speedMult, targetY) {
+    if (state.balls.length >= MAX_BALLS) return false;
+    const ca = Math.cos(fromAngle);
+    const sa = Math.sin(fromAngle);
+    const startR = RAIL_RADIUS - 0.48;
+    const bx = ca * startR;
+    const bz = sa * startR;
+    const lead = Math.max(-0.22, Math.min(0.22, state.paddleVel * 0.085));
+    const aimAngle = fromAngle + Math.PI + lead;
+    const spd = 9.4 * (speedMult || 1.0);
+    state.balls.push({
+      x: bx,
+      y: 0.0,
+      z: bz,
+      vx: Math.cos(aimAngle) * spd,
+      vy: (targetY !== undefined ? targetY : (Math.random() - 0.5) * 0.75) * 1.25,
+      vz: Math.sin(aimAngle) * spd,
+      supercharged: false,
+      trail: [],
+      age: 0
+    });
+    state.paddleRecoil = 0.34;
+    if (state.mode === "play") {
+      audioEngine.playLaunch();
+    }
+    return true;
+  }
+
+  function updateHud() {
+    stageLabelEl.textContent = stageDisplayTitle(state.stage);
+    scoreValEl.textContent = state.score.toLocaleString();
+    comboValEl.textContent = "x" + state.combo;
+    comboValEl.classList.toggle("combo-hot", state.combo >= 3);
+    bestValEl.textContent = state.bestScore.toLocaleString();
+    coreMeterEl.classList.toggle("visible", state.mode === "play");
+    for (let i = 0; i < 3; i++) {
+      corePipEls[i].classList.toggle("active", i < state.coreHp);
+    }
+  }
+
+  function showBanner(kicker, title, sub, duration) {
+    bannerKickerEl.textContent = kicker;
+    bannerTitleEl.textContent = title;
+    bannerSubEl.textContent = sub;
+    stageBannerEl.classList.add("visible");
+    state.bannerTimer = duration;
+  }
+
+  function setupStage(stageNum, isAttract, animateIn) {
+    state.stage = stageNum;
+    state.blocks = buildStageFormation(stageNum, isAttract);
+    state.initialBlockCount = state.blocks.length;
+    state.coreHp = state.coreMaxHp;
+    state.coreAlive = true;
+    state.coreFlash = 0;
+    state.balls = [];
+    state.fortressRotSpeed = 0.24 + Math.min(0.32, (stageNum - 1) * 0.06);
+    if (animateIn) {
+      for (let i = 0; i < state.blocks.length; i++) {
+        state.blocks[i].appearDelay = (i / state.blocks.length) * 0.42;
+        state.blocks[i].appearProgress = 0;
+      }
+    }
+    updateHud();
+  }
+
+  function seedAttractSpectacle() {
+    state.mode = "attract";
+    state.score = 0;
+    state.combo = 3;
+    state.fortressYaw = 0.32;
+    state.camYaw = Math.PI * 0.5;
+    state.paddleAngle = Math.PI * 0.5 + 0.16;
+    state.paddleTargetAngle = state.paddleAngle;
+    state.shards = [];
+    state.shockwaves = [];
+    setupStage(1, true, false);
+
+    spawnShards(0.4, 0.25, 2.35, MAT_OBSIDIAN, 10, 0.65, false);
+    spawnShards(-0.5, 0.45, 2.2, MAT_BRASS, 6, 0.72, false);
+    spawnShards(0.1, -0.1, 1.9, MAT_TERRACOTTA, 5, 0.68, false);
+    spawnShards(0.0, 0.1, 1.45, MAT_BRASS, 6, 0.55, true);
+    for (const s of state.shards) {
+      s.life = 0.18 + Math.random() * 0.35;
+      s.x += s.vx * 0.12;
+      s.y += s.vy * 0.08;
+      s.z += s.vz * 0.12;
+    }
+
+    spawnShockwave(0, 0.1, 0, 5.4, 4.2, 0.22, -0.14, 0.9);
+    state.shockwaves[0].radius = 2.6;
+
+    state.balls.push({
+      x: 1.55, y: 0.18, z: 3.95,
+      vx: -3.2, vy: 0.4, vz: -8.6,
+      supercharged: true,
+      trail: [[1.95, 0.14, 4.95], [1.75, 0.16, 4.45]],
+      age: 0.3
+    });
+    state.balls.push({
+      x: -3.45, y: -0.12, z: 2.15,
+      vx: 7.4, vy: 0.5, vz: -5.2,
+      supercharged: false,
+      trail: [[-4.2, -0.16, 2.7], [-3.82, -0.14, 2.42]],
+      age: 0.5
+    });
+    startPillEl.classList.remove("hidden");
+    updateHud();
+  }
+
+  function startPlay() {
+    audioEngine.ensure();
+    state.mode = "play";
+    state.score = 0;
+    state.combo = 1;
+    state.comboTimer = 0;
+    state.timeScale = 1;
+    state.hitStopTimer = 0;
+    state.stageTransition = 0;
+    state.shards = [];
+    state.shockwaves = [];
+    state.paddleAngle = Math.PI * 0.5;
+    state.paddleTargetAngle = Math.PI * 0.5;
+    setupStage(1, false, true);
+    startPillEl.classList.add("hidden");
+    stageBannerEl.classList.remove("visible");
+    state.bannerTimer = 0;
+    updateHud();
+    launchBall(state.paddleAngle, 1.0, 0.0);
+  }
+
+  function addScore(points) {
+    state.score += points;
+    if (state.score > state.bestScore) {
+      state.bestScore = state.score;
+      persistSave(state.bestScore, state.bestStage);
+    }
+  }
+
+  function shatterBlock(blk, impactX, impactY, impactZ, isChain) {
+    if (!blk.alive) return;
+    blk.alive = false;
+    const shardCount = blk.mat === MAT_BRASS ? 6 : 5;
+    spawnShards(impactX, impactY, impactZ, blk.mat, shardCount, isChain ? 1.15 : 1.0, false);
+    spawnShockwave(impactX, impactY, impactZ, blk.mat === MAT_TERRACOTTA ? 3.2 : 1.9, 6.2, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, blk.mat === MAT_TERRACOTTA ? 0.95 : 0.65);
+
+    if (state.mode === "play") {
+      const basePts = blk.mat === MAT_TERRACOTTA ? 150 : blk.mat === MAT_BRASS ? 120 : 80;
+      addScore(basePts * state.combo);
+      state.combo = Math.min(24, state.combo + 1);
+      state.comboTimer = 3.2;
+      audioEngine.playMarimba(state.combo, blk.mat, isChain ? 0.75 : 1.0);
+      updateHud();
+    }
+
+    if (blk.mat === MAT_TERRACOTTA && !isChain) {
+      const cy = Math.cos(state.fortressYaw);
+      const sy = Math.sin(state.fortressYaw);
+      for (const other of state.blocks) {
+        if (!other.alive) continue;
+        const d = Math.hypot(other.x - blk.x, other.y - blk.y, other.z - blk.z);
+        if (d < 1.28) {
+          const ox = other.x * cy + other.z * sy;
+          const oz = -other.x * sy + other.z * cy;
+          shatterBlock(other, ox, other.y, oz, true);
+        }
+      }
+    }
+  }
+
+  function handleCoreHit(ball, nx, ny, nz) {
+    if (!state.coreAlive) return;
+    state.coreFlash = 1.0;
+    state.corePulse = 1.0;
+    const dmg = ball.supercharged ? 2 : 1;
+
+    if (state.mode === "play") {
+      state.coreHp = Math.max(0, state.coreHp - dmg);
+      state.score += 250 * state.combo;
+      state.combo = Math.min(24, state.combo + 2);
+      state.comboTimer = 3.6;
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        persistSave(state.bestScore, state.bestStage);
+      }
+    } else {
+      state.coreHp = state.coreHp > 1 ? state.coreHp - 1 : 3;
+    }
+
+    const shattered = state.mode === "play" && state.coreHp <= 0;
+
+    spawnShockwave(0, 0, 0, shattered ? 11.5 : 6.8, shattered ? 9.5 : 8.0, 0.16, -0.12, 1.0);
+    if (shattered) {
+      spawnShockwave(0, 0, 0, 9.5, 6.4, -0.58, 0.42, 0.95);
+    }
+
+    addCameraPunch(nx * (shattered ? 0.52 : 0.24), ny * 0.25, nz * (shattered ? 0.52 : 0.24), shattered ? 0.85 : 0.38);
+
+    if (shattered) {
+      state.coreAlive = false;
+      state.hitStopTimer = 0.42;
+      state.timeScale = 0.12;
+      state.stageTransition = 1.85;
+      spawnShards(0, 0, 0, MAT_BRASS, 44, 1.65, true);
+
+      const cy = Math.cos(state.fortressYaw);
+      const sy = Math.sin(state.fortressYaw);
+      for (const blk of state.blocks) {
+        if (!blk.alive) continue;
+        blk.alive = false;
+        const wx = blk.x * cy + blk.z * sy;
+        const wz = -blk.x * sy + blk.z * cy;
+        spawnShards(wx, blk.y, wz, blk.mat, 3, 1.25, false);
+      }
+
+      const bonus = 1000 * state.stage;
+      state.score += bonus;
+      const nextStage = state.stage + 1;
+      if (state.score > state.bestScore || nextStage > state.bestStage) {
+        state.bestScore = Math.max(state.bestScore, state.score);
+        state.bestStage = Math.max(state.bestStage, nextStage);
+        persistSave(state.bestScore, state.bestStage);
+      }
+      audioEngine.playCoreHit(true);
+      showBanner("CORE SHATTERED", stageDisplayTitle(nextStage), "+" + bonus.toLocaleString() + " BONUS", 1.75);
+      updateHud();
+    } else {
+      spawnShards(nx * CORE_RADIUS, ny * CORE_RADIUS, nz * CORE_RADIUS, MAT_BRASS, 14, 1.15, true);
+      if (state.mode === "play") {
+        audioEngine.playCoreHit(false);
+        updateHud();
+      }
+    }
+  }
+
+  function stepBalls(dt) {
+    const floatY = Math.sin(state.simTime * 1.15) * 0.12;
+    const cy = Math.cos(state.fortressYaw);
+    const sy = Math.sin(state.fortressYaw);
+
+    for (let bi = state.balls.length - 1; bi >= 0; bi--) {
+      const b = state.balls[bi];
+      b.age += dt;
+      b.trail.push([b.x, b.y, b.z]);
+      if (b.trail.length > 10) b.trail.shift();
+
+      const rNow = Math.hypot(b.x, b.z);
+      if (rNow > 3.6) {
+        b.vy += (-b.y * 5.2 - b.vy * 2.2) * dt;
+      } else {
+        b.vy += (-b.y * 0.9) * dt;
+      }
+
+      const subSteps = 3;
+      const sdt = dt / subSteps;
+      let removed = false;
+
+      for (let st = 0; st < subSteps; st++) {
+        b.x += b.vx * sdt;
+        b.y += b.vy * sdt;
+        b.z += b.vz * sdt;
+
+        if (b.y > 1.68) {
+          b.y = 1.68;
+          b.vy = -Math.abs(b.vy) * 0.85;
+        } else if (b.y < -1.68) {
+          b.y = -1.68;
+          b.vy = Math.abs(b.vy) * 0.85;
+        }
+
+        const lx = b.x * cy - b.z * sy;
+        const ly = b.y - floatY;
+        const lz = b.x * sy + b.z * cy;
+
+        let hitBlock = false;
+        for (let k = 0; k < state.blocks.length; k++) {
+          const blk = state.blocks[k];
+          if (!blk.alive || blk.appearProgress < 0.85) continue;
+
+          const dx = lx - blk.x;
+          const dy = ly - blk.y;
+          const dz = lz - blk.z;
+          const maxExt = Math.max(blk.sx, blk.sy, blk.sz) * 0.72 + BALL_RADIUS;
+          if (dx * dx + dy * dy + dz * dz > maxExt * maxExt * 1.8) continue;
+
+          const cb = Math.cos(-blk.ry);
+          const sb = Math.sin(-blk.ry);
+          const rx = dx * cb - dz * sb;
+          const rz = dx * sb + dz * cb;
+
+          const hx = blk.sx * 0.5;
+          const hy = blk.sy * 0.5;
+          const hz = blk.sz * 0.5;
+
+          const qx = Math.max(-hx, Math.min(hx, rx));
+          const qy = Math.max(-hy, Math.min(hy, dy));
+          const qz = Math.max(-hz, Math.min(hz, rz));
+
+          const ox = rx - qx;
+          const oy = dy - qy;
+          const oz = rz - qz;
+          const distSq = ox * ox + oy * oy + oz * oz;
+
+          if (distSq <= BALL_RADIUS * BALL_RADIUS) {
+            let nlx, nly, nlz;
+            if (distSq > 0.00001) {
+              const d = Math.sqrt(distSq);
+              nlx = ox / d; nly = oy / d; nlz = oz / d;
+            } else {
+              const px = hx - Math.abs(rx);
+              const py = hy - Math.abs(dy);
+              const pz = hz - Math.abs(rz);
+              if (px < py && px < pz) {
+                nlx = rx >= 0 ? 1 : -1; nly = 0; nlz = 0;
+              } else if (py < pz) {
+                nlx = 0; nly = dy >= 0 ? 1 : -1; nlz = 0;
+              } else {
+                nlx = 0; nly = 0; nlz = rz >= 0 ? 1 : -1;
+              }
+            }
+
+            const cbi = Math.cos(blk.ry);
+            const sbi = Math.sin(blk.ry);
+            const flx = nlx * cbi - nlz * sbi;
+            const flz = nlx * sbi + nlz * cbi;
+            const wnx = flx * cy + flz * sy;
+            const wny = nly;
+            const wnz = -flx * sy + flz * cy;
+
+            const vn = b.vx * wnx + b.vy * wny + b.vz * wnz;
+            if (vn < 0) {
+              b.vx -= 2 * vn * wnx;
+              b.vy -= 2 * vn * wny;
+              b.vz -= 2 * vn * wnz;
+            }
+            const push = BALL_RADIUS - Math.sqrt(Math.max(0, distSq)) + 0.04;
+            b.x += wnx * push;
+            b.y += wny * push;
+            b.z += wnz * push;
+
+            const spd = Math.hypot(b.vx, b.vy, b.vz) || 9.2;
+            const targetSpd = b.supercharged ? 11.4 : 9.6;
+            b.vx = (b.vx / spd) * targetSpd;
+            b.vy = (b.vy / spd) * targetSpd;
+            b.vz = (b.vz / spd) * targetSpd;
+
+            const wx = blk.x * cy + blk.z * sy;
+            const wz = -blk.x * sy + blk.z * cy;
+            const dmg = b.supercharged ? 2 : 1;
+            blk.hp -= dmg;
+            blk.flash = 1.0;
+
+            addCameraPunch(-wnx * 0.14, -wny * 0.08, -wnz * 0.14, 0.16);
+
+            if (blk.hp <= 0) {
+              shatterBlock(blk, wx, blk.y + floatY, wz, false);
+            } else {
+              blk.crack = 0.9;
+              spawnShards(b.x, b.y, b.z, MAT_BRASS, 3, 0.72, false);
+              if (state.mode === "play") {
+                addScore(40 * state.combo);
+                audioEngine.playMarimba(state.combo, MAT_BRASS, 0.7);
+                updateHud();
+              }
+            }
+            hitBlock = true;
+            break;
+          }
+        }
+
+        if (!hitBlock && state.coreAlive) {
+          const coreDist = Math.hypot(b.x, b.y - floatY, b.z);
+          const minCoreDist = CORE_RADIUS + BALL_RADIUS;
+          if (coreDist < minCoreDist) {
+            const nx = b.x / (coreDist || 1);
+            const ny = (b.y - floatY) / (coreDist || 1);
+            const nz = b.z / (coreDist || 1);
+            const vn = b.vx * nx + b.vy * ny + b.vz * nz;
+            if (vn < 0) {
+              b.vx -= 2 * vn * nx;
+              b.vy -= 2 * vn * ny;
+              b.vz -= 2 * vn * nz;
+            }
+            b.x = nx * (minCoreDist + 0.06);
+            b.y = floatY + ny * (minCoreDist + 0.06);
+            b.z = nz * (minCoreDist + 0.06);
+            handleCoreHit(b, nx, ny, nz);
+          }
+        }
+
+        const r2d = Math.hypot(b.x, b.z);
+        const radialDot = b.x * b.vx + b.z * b.vz;
+        if (radialDot > 0 && r2d >= RAIL_RADIUS - 0.52 && r2d <= RAIL_RADIUS + 0.44) {
+          const ballAng = Math.atan2(b.z, b.x);
+          const diff = Math.atan2(Math.sin(ballAng - state.paddleAngle), Math.cos(ballAng - state.paddleAngle));
+          if (Math.abs(diff) <= PADDLE_HALF_ARC + 0.09) {
+            const normOffset = diff / PADDLE_HALF_ARC;
+            const aimBack = ballAng + Math.PI + normOffset * 0.44;
+            const newSpd = 11.2;
+            b.vx = Math.cos(aimBack) * newSpd;
+            b.vz = Math.sin(aimBack) * newSpd;
+            b.vy = (Math.random() - 0.5) * 1.45;
+            b.x = Math.cos(ballAng) * (RAIL_RADIUS - 0.56);
+            b.z = Math.sin(ballAng) * (RAIL_RADIUS - 0.56);
+            b.supercharged = true;
+            state.paddleRecoil = 0.45;
+            spawnShockwave(b.x, 0, b.z, 2.2, 6.8, 0, 0, 0.72);
+            addCameraPunch(Math.cos(ballAng) * 0.08, 0, Math.sin(ballAng) * 0.08, 0.12);
+            if (state.mode === "play") {
+              state.combo = Math.min(24, state.combo + 1);
+              state.comboTimer = 3.4;
+              audioEngine.playDeflect(state.combo);
+              updateHud();
+            }
+          }
+        }
+
+        if (r2d > RAIL_RADIUS + 2.4 || b.age > 18) {
+          state.balls.splice(bi, 1);
+          if (state.mode === "play" && state.balls.length === 0 && state.combo > 1) {
+            state.combo = 1;
+            updateHud();
+          }
+          removed = true;
+          break;
+        }
+      }
+      if (removed) continue;
+    }
+  }
+
+  function stepShards(dt) {
+    for (let i = state.shards.length - 1; i >= 0; i--) {
+      const s = state.shards[i];
+      s.life += dt;
+      if (s.life >= s.maxLife) {
+        state.shards.splice(i, 1);
+        continue;
+      }
+      s.vy -= 9.8 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+      s.rx += s.vrx * dt;
+      s.ry += s.vry * dt;
+      s.rz += s.vrz * dt;
+
+      if (s.y < FLOOR_Y + 0.14) {
+        s.y = FLOOR_Y + 0.14;
+        s.vy = Math.abs(s.vy) * 0.34;
+        s.vx *= 0.78;
+        s.vz *= 0.78;
+        s.vrx *= 0.72;
+        s.vry *= 0.72;
+        s.vrz *= 0.72;
+      }
+    }
+  }
+
+  function stepShockwaves(dt) {
+    for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+      const sw = state.shockwaves[i];
+      sw.radius += sw.speed * dt;
+      const t = sw.radius / sw.maxRadius;
+      sw.alpha = Math.max(0, (1 - t) * (1 - t));
+      if (sw.radius >= sw.maxRadius) {
+        state.shockwaves.splice(i, 1);
+      }
+    }
+  }
+
+  function stepAttractAI(dt) {
+    state.camYaw += dt * 0.22;
+
+    let trackedAngle = state.camYaw + Math.sin(state.time * 0.7) * 0.55;
+    let urgent = false;
+    for (const b of state.balls) {
+      const r = Math.hypot(b.x, b.z);
+      const out = b.x * b.vx + b.z * b.vz > 0;
+      if (out && r > 2.2) {
+        trackedAngle = Math.atan2(b.z, b.x);
+        urgent = true;
+        break;
+      }
+    }
+    state.paddleTargetAngle = trackedAngle;
+
+    state.attractShootTimer -= dt;
+    if (state.attractShootTimer <= 0 && state.balls.length < 2 && !urgent) {
+      launchBall(state.paddleAngle, 1.0, (Math.random() - 0.5) * 0.8);
+      state.attractShootTimer = 1.45;
+    }
+
+    let aliveCount = 0;
+    for (const blk of state.blocks) {
+      if (blk.alive) aliveCount++;
+    }
+    if (aliveCount < 32) {
+      setupStage((state.stage % 3) + 1, true, true);
+    }
+  }
+
+  function stepSimulation(rawDt) {
+    state.time += rawDt;
+
+    if (state.hitStopTimer > 0) {
+      state.hitStopTimer -= rawDt;
+      if (state.hitStopTimer <= 0) {
+        state.timeScale = 1.0;
+      }
+    } else {
+      state.timeScale += (1.0 - state.timeScale) * Math.min(1, rawDt * 6);
+    }
+
+    const dt = rawDt * state.timeScale;
+    state.simTime += dt;
+
+    if (state.bannerTimer > 0) {
+      state.bannerTimer -= rawDt;
+      if (state.bannerTimer <= 0) {
+        stageBannerEl.classList.remove("visible");
+      }
+    }
+
+    if (state.stageTransition > 0) {
+      state.stageTransition -= rawDt;
+      if (state.stageTransition <= 0) {
+        setupStage(state.stage + 1, false, true);
+      }
+    }
+
+    if (state.mode === "attract") {
+      stepAttractAI(rawDt);
+    } else {
+      const keySpeed = 2.65;
+      if (state.keys.left) {
+        state.paddleTargetAngle -= keySpeed * rawDt;
+      }
+      if (state.keys.right) {
+        state.paddleTargetAngle += keySpeed * rawDt;
+      }
+      const targetCamYaw = Math.PI * 0.5 + (state.pointerActive ? -state.pointerNdcX * 0.16 : 0);
+      const yawDiff = Math.atan2(Math.sin(targetCamYaw - state.camYaw), Math.cos(targetCamYaw - state.camYaw));
+      state.camYaw += yawDiff * Math.min(1, rawDt * 4.5);
+
+      if (state.comboTimer > 0) {
+        state.comboTimer -= rawDt;
+        if (state.comboTimer <= 0 && state.combo > 1) {
+          state.combo = 1;
+          updateHud();
+        }
+      }
+    }
+
+    const angDiff = Math.atan2(
+      Math.sin(state.paddleTargetAngle - state.paddleAngle),
+      Math.cos(state.paddleTargetAngle - state.paddleAngle)
+    );
+    const prevAngle = state.paddleAngle;
+    state.paddleAngle += angDiff * Math.min(1, rawDt * 14.5);
+    state.paddleVel = (state.paddleAngle - prevAngle) / Math.max(0.001, rawDt);
+    state.paddleRecoil *= Math.exp(-rawDt * 12);
+    state.launchCooldown = Math.max(0, state.launchCooldown - rawDt);
+
+    state.fortressYaw += state.fortressRotSpeed * dt;
+    state.coreFlash *= Math.exp(-rawDt * 6.5);
+    state.corePulse *= Math.exp(-rawDt * 3.8);
+
+    const shakeDecay = Math.exp(-rawDt * 11.5);
+    state.camShakeX *= shakeDecay;
+    state.camShakeY *= shakeDecay;
+    state.camShakeZ *= shakeDecay;
+    state.camKick *= Math.exp(-rawDt * 8.5);
+
+    for (const blk of state.blocks) {
+      if (!blk.alive) continue;
+      if (blk.flash > 0) blk.flash = Math.max(0, blk.flash - rawDt * 5.2);
+      if (blk.appearDelay > 0) {
+        blk.appearDelay = Math.max(0, blk.appearDelay - rawDt);
+      } else if (blk.appearProgress < 1) {
+        blk.appearProgress = Math.min(1, blk.appearProgress + rawDt * 3.8);
+      }
+    }
+
+    stepBalls(dt);
+    stepShards(dt);
+    stepShockwaves(dt);
+  }
+
+  const projMat = mat4Create();
+  const viewMat = mat4Create();
+  const viewProjMat = mat4Create();
+  const invViewProjMat = mat4Create();
+  const modelMat = mat4Create();
+  const tmpMatA = mat4Create();
+  const tmpMatB = mat4Create();
+  const floorShockUniform = new Float32Array(24);
+  const camPos = [0, 12, 14];
+  let viewportW = 760;
+  let viewportH = 760;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewportW = Math.max(1, window.innerWidth);
+    viewportH = Math.max(1, window.innerHeight);
+    const targetW = Math.floor(viewportW * dpr);
+    const targetH = Math.floor(viewportH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+
+  function updateCameraMatrices() {
+    const aspect = viewportW / Math.max(1, viewportH);
+    const fovY = 42 * (Math.PI / 180);
+    const tanHalf = Math.tan(fovY * 0.5);
+    const fitDist = 7.45 / (tanHalf * Math.min(aspect, 1.0));
+    const baseDist = Math.max(17.8, fitDist);
+    const dist = baseDist - state.camKick * 0.85;
+    const pitch = state.mode === "attract" ? 0.64 : 0.74;
+
+    camPos[0] = Math.cos(state.camYaw) * Math.cos(pitch) * dist + state.camShakeX;
+    camPos[1] = Math.sin(pitch) * dist + state.camShakeY;
+    camPos[2] = Math.sin(state.camYaw) * Math.cos(pitch) * dist + state.camShakeZ;
+
+    mat4Perspective(projMat, fovY, aspect, 0.4, 95.0);
+    mat4LookAt(viewMat, camPos, [0, -0.15, 0], [0, 1, 0]);
+    mat4Multiply(viewProjMat, projMat, viewMat);
+    mat4Invert(invViewProjMat, viewProjMat);
+  }
+
+  function pointerToPlaneAngle(clientX, clientY) {
+    const ndcX = (clientX / Math.max(1, viewportW)) * 2 - 1;
+    const ndcY = 1 - (clientY / Math.max(1, viewportH)) * 2;
+    state.pointerNdcX = ndcX;
+    state.pointerNdcY = ndcY;
+    state.pointerActive = true;
+
+    function unproject(x, y, z) {
+      const m = invViewProjMat;
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      return [
+        (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
+        (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
+        (m[2] * x + m[6] * y + m[10] * z + m[14]) / w
+      ];
+    }
+
+    const p0 = unproject(ndcX, ndcY, -1);
+    const p1 = unproject(ndcX, ndcY, 1);
+    const dy = p1[1] - p0[1];
+    if (Math.abs(dy) < 0.0001) return null;
+    const t = -p0[1] / dy;
+    const wx = p0[0] + (p1[0] - p0[0]) * t;
+    const wz = p0[2] + (p1[2] - p0[2]) * t;
+    return Math.atan2(wz, wx);
+  }
+
+  function renderFrame() {
+    updateCameraMatrices();
+
+    gl.clearColor(0.059, 0.063, 0.071, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+
+    let aliveBlocks = 0;
+    for (const blk of state.blocks) {
+      if (blk.alive) aliveBlocks++;
+    }
+    const breachRatio = 1 - aliveBlocks / Math.max(1, state.initialBlockCount);
+    const corePower = state.coreAlive
+      ? (1.75 + breachRatio * 2.4 + state.corePulse * 1.8 + Math.sin(state.time * 3.1) * 0.16)
+      : 0.4;
+    const floatY = Math.sin(state.simTime * 1.15) * 0.12;
+
+    gl.useProgram(floorProg);
+    gl.uniformMatrix4fv(uFloor.viewProj, false, viewProjMat);
+    gl.uniform3fv(uFloor.camPos, camPos);
+    gl.uniform1f(uFloor.time, state.time);
+    gl.uniform1f(uFloor.corePower, corePower);
+    gl.uniform1f(uFloor.paddleAngle, state.paddleAngle);
+    gl.uniform1f(uFloor.railRadius, RAIL_RADIUS);
+
+    floorShockUniform.fill(0);
+    const swCount = Math.min(6, state.shockwaves.length);
+    for (let i = 0; i < swCount; i++) {
+      const sw = state.shockwaves[state.shockwaves.length - 1 - i];
+      floorShockUniform[i * 4] = sw.x;
+      floorShockUniform[i * 4 + 1] = sw.z;
+      floorShockUniform[i * 4 + 2] = sw.radius;
+      floorShockUniform[i * 4 + 3] = sw.alpha;
+    }
+    gl.uniform4fv(uFloor.shockwaves, floorShockUniform);
+    gl.bindVertexArray(floorMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, floorMesh.count);
+
+    gl.useProgram(crystalProg);
+    gl.uniformMatrix4fv(uCrystal.viewProj, false, viewProjMat);
+    gl.uniform3fv(uCrystal.camPos, camPos);
+    gl.uniform3f(uCrystal.corePos, 0, floatY, 0);
+    gl.uniform1f(uCrystal.corePower, corePower);
+    gl.uniform1f(uCrystal.time, state.time);
+
+    mat4FromTRS(modelMat, 0, -0.26, 0, 0, 0, 0, 1, 1, 1);
+    gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+    gl.uniform3fv(uCrystal.baseColor, PALETTE.railDark);
+    gl.uniform1f(uCrystal.metallic, 0.65);
+    gl.uniform1f(uCrystal.roughness, 0.36);
+    gl.uniform1f(uCrystal.flatShade, 0.0);
+    gl.uniform1f(uCrystal.emissive, 0.0);
+    gl.uniform1f(uCrystal.crack, 0.0);
+    gl.uniform1f(uCrystal.flash, 0.0);
+    gl.bindVertexArray(railMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, railMesh.count);
+
+    const padPush = state.paddleRecoil * 0.18;
+    const padShiftX = Math.cos(state.paddleAngle) * padPush;
+    const padShiftZ = Math.sin(state.paddleAngle) * padPush;
+    mat4FromTRS(modelMat, padShiftX, 0.0, padShiftZ, 0, -state.paddleAngle, 0, 1, 1, 1);
+    gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+    gl.uniform3fv(uCrystal.baseColor, PALETTE.ivory);
+    gl.uniform1f(uCrystal.metallic, 0.08);
+    gl.uniform1f(uCrystal.roughness, 0.42);
+    gl.uniform1f(uCrystal.flatShade, 0.0);
+    gl.uniform1f(uCrystal.emissive, 0.0);
+    gl.uniform1f(uCrystal.crack, 0.0);
+    gl.uniform1f(uCrystal.flash, state.paddleRecoil * 0.45);
+    gl.bindVertexArray(paddleMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, paddleMesh.count);
+
+    gl.uniform3fv(uCrystal.baseColor, PALETTE.brass);
+    gl.uniform1f(uCrystal.metallic, 0.88);
+    gl.uniform1f(uCrystal.roughness, 0.24);
+    gl.bindVertexArray(paddleCapMesh.vao);
+    for (const side of [-1, 1]) {
+      const capAng = state.paddleAngle + side * (PADDLE_HALF_ARC + 0.015);
+      mat4FromTRS(modelMat, padShiftX, 0.0, padShiftZ, 0, -capAng, 0, 1, 1, 1);
+      gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+      gl.drawArrays(gl.TRIANGLES, 0, paddleCapMesh.count);
+    }
+
+    if (state.coreAlive) {
+      const coreScale = 1.0 + Math.sin(state.time * 3.4) * 0.032 + state.corePulse * 0.09;
+      mat4FromTRS(modelMat, 0, floatY, 0, state.time * 0.42, -state.fortressYaw * 1.4, state.time * 0.28, coreScale, coreScale, coreScale);
+      gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+      gl.uniform3fv(uCrystal.baseColor, PALETTE.gold);
+      gl.uniform1f(uCrystal.metallic, 0.72);
+      gl.uniform1f(uCrystal.roughness, 0.22);
+      gl.uniform1f(uCrystal.flatShade, 1.0);
+      gl.uniform1f(uCrystal.emissive, 1.25 + (state.coreMaxHp - state.coreHp) * 0.35);
+      gl.uniform1f(uCrystal.crack, (state.coreMaxHp - state.coreHp) * 0.55);
+      gl.uniform1f(uCrystal.flash, state.coreFlash);
+      gl.bindVertexArray(coreMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, coreMesh.count);
+
+      mat4FromTRS(modelMat, 0, floatY, 0, 0.45 + state.time * 0.35, state.time * 0.6, -0.32, 1, 1, 1);
+      gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+      gl.uniform3fv(uCrystal.baseColor, PALETTE.brass);
+      gl.uniform1f(uCrystal.metallic, 0.92);
+      gl.uniform1f(uCrystal.roughness, 0.18);
+      gl.uniform1f(uCrystal.flatShade, 0.0);
+      gl.uniform1f(uCrystal.emissive, 0.18);
+      gl.uniform1f(uCrystal.crack, 0.0);
+      gl.uniform1f(uCrystal.flash, state.coreFlash * 0.5);
+      gl.bindVertexArray(coreRingMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, coreRingMesh.count);
+    }
+
+    mat4FromTRS(tmpMatA, 0, floatY, 0, 0, state.fortressYaw, 0, 1, 1, 1);
+    gl.bindVertexArray(blockMesh.vao);
+    gl.uniform1f(uCrystal.flatShade, 1.0);
+    gl.uniform1f(uCrystal.emissive, 0.0);
+
+    for (let i = 0; i < state.blocks.length; i++) {
+      const blk = state.blocks[i];
+      if (!blk.alive || blk.appearProgress <= 0.01) continue;
+      const ease = 1 - (1 - blk.appearProgress) ** 3;
+      const liftY = (1 - ease) * 1.8;
+      mat4FromTRS(
+        tmpMatB,
+        blk.x,
+        blk.y + liftY,
+        blk.z,
+        0,
+        blk.ry,
+        0,
+        blk.sx * ease,
+        blk.sy * ease,
+        blk.sz * ease
+      );
+      mat4Multiply(modelMat, tmpMatA, tmpMatB);
+      gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+
+      if (blk.mat === MAT_BRASS) {
+        gl.uniform3fv(uCrystal.baseColor, PALETTE.brass);
+        gl.uniform1f(uCrystal.metallic, 0.88);
+        gl.uniform1f(uCrystal.roughness, 0.25);
+      } else if (blk.mat === MAT_TERRACOTTA) {
+        gl.uniform3fv(uCrystal.baseColor, PALETTE.terracotta);
+        gl.uniform1f(uCrystal.metallic, 0.16);
+        gl.uniform1f(uCrystal.roughness, 0.34);
+      } else {
+        gl.uniform3fv(uCrystal.baseColor, PALETTE.obsidian);
+        gl.uniform1f(uCrystal.metallic, 0.32);
+        gl.uniform1f(uCrystal.roughness, 0.16);
+      }
+      gl.uniform1f(uCrystal.crack, blk.crack);
+      gl.uniform1f(uCrystal.flash, blk.flash);
+      gl.drawArrays(gl.TRIANGLES, 0, blockMesh.count);
+    }
+
+    gl.bindVertexArray(sphereMesh.vao);
+    gl.uniform1f(uCrystal.flatShade, 0.0);
+    gl.uniform1f(uCrystal.crack, 0.0);
+    for (const b of state.balls) {
+      mat4FromTRS(modelMat, b.x, b.y, b.z, 0, 0, 0, BALL_RADIUS, BALL_RADIUS, BALL_RADIUS);
+      gl.uniformMatrix4fv(uCrystal.model, false, modelMat);
+      gl.uniform3fv(uCrystal.baseColor, b.supercharged ? PALETTE.superBall : PALETTE.brassBall);
+      gl.uniform1f(uCrystal.metallic, 0.94);
+      gl.uniform1f(uCrystal.roughness, 0.14);
+      gl.uniform1f(uCrystal.emissive, b.supercharged ? 0.52 : 0.12);
+      gl.uniform1f(uCrystal.flash, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, sphereMesh.count);
+    }
+
+    if (state.shards.length > 0) {
+      const data = shardRenderer.instData;
+      const sf = shardRenderer.strideFloats;
+      let count = 0;
+      for (let i = 0; i < state.shards.length && count < MAX_SHARDS; i++) {
+        const s = state.shards[i];
+        const remain = Math.max(0, 1 - s.life / s.maxLife);
+        const sc = remain < 0.3 ? remain / 0.3 : 1.0;
+        const off = count * sf;
+        data[off] = s.x;
+        data[off + 1] = s.y;
+        data[off + 2] = s.z;
+        data[off + 3] = s.rx;
+        data[off + 4] = s.ry;
+        data[off + 5] = s.rz;
+        data[off + 6] = s.sx * sc;
+        data[off + 7] = s.sy * sc;
+        data[off + 8] = s.sz * sc;
+        data[off + 9] = s.r;
+        data[off + 10] = s.g;
+        data[off + 11] = s.b;
+        data[off + 12] = s.emissive;
+        count++;
+      }
+
+      gl.useProgram(shardProg);
+      gl.uniformMatrix4fv(uShard.viewProj, false, viewProjMat);
+      gl.uniform3fv(uShard.camPos, camPos);
+      gl.uniform3f(uShard.corePos, 0, floatY, 0);
+      gl.uniform1f(uShard.corePower, corePower);
+
+      gl.bindVertexArray(shardRenderer.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, shardRenderer.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, count * sf));
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, shardRenderer.vertCount, count);
+    }
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    gl.useProgram(fxProg);
+    gl.uniformMatrix4fv(uFx.viewProj, false, viewProjMat);
+
+    gl.bindVertexArray(shockRingMesh.vao);
+    for (const sw of state.shockwaves) {
+      if (sw.alpha <= 0.005) continue;
+      mat4FromTRS(modelMat, sw.x, sw.y, sw.z, sw.tiltX, 0, sw.tiltZ, sw.radius, 1, sw.radius);
+      gl.uniformMatrix4fv(uFx.model, false, modelMat);
+      gl.uniform4f(uFx.color, 0.96, 0.78, 0.38, sw.alpha * 0.82);
+      gl.drawArrays(gl.TRIANGLES, 0, shockRingMesh.count);
+    }
+
+    gl.bindVertexArray(sphereMesh.vao);
+    for (const b of state.balls) {
+      for (let ti = 0; ti < b.trail.length; ti++) {
+        const pt = b.trail[ti];
+        const frac = (ti + 1) / (b.trail.length + 1);
+        const tr = BALL_RADIUS * 0.65 * frac;
+        mat4FromTRS(modelMat, pt[0], pt[1], pt[2], 0, 0, 0, tr, tr, tr);
+        gl.uniformMatrix4fv(uFx.model, false, modelMat);
+        gl.uniform4f(uFx.color, 0.96, 0.76, 0.36, frac * (b.supercharged ? 0.38 : 0.22));
+        gl.drawArrays(gl.TRIANGLES, 0, sphereMesh.count);
+      }
+    }
+
+    const aimBaseR = RAIL_RADIUS - 0.65;
+    for (let p = 0; p < 3; p++) {
+      const pr = aimBaseR - p * 0.62;
+      const ax = Math.cos(state.paddleAngle) * pr;
+      const az = Math.sin(state.paddleAngle) * pr;
+      const dotScale = 0.07 - p * 0.014;
+      mat4FromTRS(modelMat, ax, 0.0, az, 0, 0, 0, dotScale, dotScale, dotScale);
+      gl.uniformMatrix4fv(uFx.model, false, modelMat);
+      gl.uniform4f(uFx.color, 0.92, 0.86, 0.74, (0.42 - p * 0.11));
+      gl.drawArrays(gl.TRIANGLES, 0, sphereMesh.count);
+    }
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+  }
+
+  function toggleAudio() {
+    const next = !audioEngine.isEnabled();
+    audioEngine.setEnabled(next);
+    audioBtnEl.setAttribute("data-on", next ? "true" : "false");
+    audioIconOnEl.style.display = next ? "" : "none";
+    audioIconOffEl.style.display = next ? "none" : "";
+  }
+
+  audioBtnEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleAudio();
+  });
+
+  playBtnEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    startPlay();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (state.mode !== "play") return;
+    const ang = pointerToPlaneAngle(e.clientX, e.clientY);
+    if (ang !== null) {
+      state.paddleTargetAngle = ang;
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    audioEngine.ensure();
+    if (state.mode === "attract") {
+      startPlay();
+      const ang = pointerToPlaneAngle(e.clientX, e.clientY);
+      if (ang !== null) state.paddleTargetAngle = ang;
+      return;
+    }
+    const ang = pointerToPlaneAngle(e.clientX, e.clientY);
+    if (ang !== null) {
+      state.paddleTargetAngle = ang;
+    }
+    if (state.launchCooldown <= 0) {
+      if (launchBall(state.paddleAngle, 1.0)) {
+        state.launchCooldown = 0.22;
+      }
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      state.keys.left = true;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      state.keys.right = true;
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      audioEngine.ensure();
+      if (state.mode === "attract") {
+        startPlay();
+      } else if (state.launchCooldown <= 0) {
+        if (launchBall(state.paddleAngle, 1.0)) {
+          state.launchCooldown = 0.22;
+        }
+      }
+    } else if (e.code === "KeyM") {
+      toggleAudio();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      state.keys.left = false;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      state.keys.right = false;
+    }
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+
+  resizeCanvas();
+  seedAttractSpectacle();
+  renderFrame();
+
+  let lastTs = performance.now();
+  function frameLoop(ts) {
+    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) * 0.001));
+    lastTs = ts;
+    stepSimulation(rawDt);
+    renderFrame();
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1547">
+<title>Planet Pip</title>
+<style>
+:root {
+  --ink: #1a0d33;
+  --focus: #fff08f;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1547;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+#scene {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+button {
+  position: fixed;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+  line-height: 0;
+}
+button[hidden] { display: none; }
+button canvas { pointer-events: none; }
+button:hover { filter: brightness(1.07); }
+button:focus { outline: none; }
+button:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+}
+.quiet {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#insets {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+</style>
+</head>
+<body>
+<h1 class="quiet">Planet Pip</h1>
+<canvas id="scene" aria-hidden="true"></canvas>
+<button id="pause" type="button" aria-label="Pause" hidden></button>
+<button id="sound" type="button" aria-label="Sound" aria-pressed="true"></button>
+<button id="play" type="button" aria-label="Play"></button>
+<button id="retry" type="button" aria-label="Retry" hidden></button>
+<div id="live" class="quiet" aria-live="polite"></div>
+<div id="insets"></div>
+<script>
+"use strict";
+
+const TICK = 1 / 120;
+const MAX_FRAME_TIME = 0.1;
+
+const HOME_RADIUS = 28;
+const HOME_SPIN = 1.4;
+const HOME_GAP_UP = 88;
+const HOME_GAP_SIDE = 38;
+const RADIUS_START = 24;
+const RADIUS_END = 17;
+const CATCH_START = 17;
+const CATCH_END = 13;
+const CATCH_MERCY = 2;
+const SPIN_START = 2.1;
+const SPIN_END = 3.3;
+const GAP_UP_START = 92;
+const GAP_UP_END = 98;
+const GAP_SIDE_MIN = 22;
+const GAP_SIDE_MAX = 50;
+const HARDEST_AT_HOP = 38;
+const EASY_HOPS = 4;
+const EASY_SPIN = 0.72;
+const EASY_CATCH = 5;
+
+const JUMP_SPEED = 165;
+const PULL_SPEED = 170;
+const PULL_TURN = 13;
+const LAND_GUARD = 0.16;
+const PERFECT_ZONE = 0.3;
+const PERFECT_BONUS_MAX = 3;
+const LONG_AIM_HOPS = 5;
+
+const CRACK_TIME_START = 7;
+const CRACK_TIME_END = 4.2;
+const CRACK_VISIBLE_FROM = 0.45;
+
+const REVERSE_FROM = 5;
+const HAZARD_FROM = 9;
+const HAZARD_CHANCE_START = 0.3;
+const HAZARD_CHANCE_END = 0.5;
+const HAZARD_ORBIT = 31;
+const HAZARD_HIT = 9;
+const STAR_CHANCE = 0.6;
+const STAR_HIT = 12;
+
+const RETRY_LOCK = 0.5;
+const READY_TIME = 0.8;
+const HIT_STOP = 0.08;
+const BEST_KEY = "planet-pip-best";
+
+const PIP_ALTITUDE = 10;
+const HERO_ZOOM = 2;
+const SCORE_BOTTOM = 26;
+const PROP_ROOM = 17;
+const DETAIL = 4;
+const TAU = Math.PI * 2;
+const UP = -Math.PI / 2;
+
+const PALETTE = {
+  k: "#1a0d33", a: "#1b1547", b: "#2b1d66", c: "#472a86", d: "#72339b", e: "#ab3f9f", f: "#e65f9f", h: "#ffa3b5",
+  i: "#153f66", j: "#1a6b86", l: "#23a3a0", m: "#5bdcb9", n: "#c2f8d4", q: "#3c63d2", r: "#66b4f2", s: "#b8ecff",
+  w: "#fffaf0", y: "#ffe6b5", D: "#7b2440", E: "#bb3b34", F: "#ec682d", G: "#ff9a3c", H: "#ffc95e", Y: "#fff08f",
+  t: "#17565c", u: "#228a5c", v: "#55c04f", x: "#b0e85c", A: "#47245a", B: "#7b3d60", C: "#b4684f", I: "#e0a066",
+  L: "#b794f4", M: "#e6dcff"
+};
+const DARKER = {
+  k: "k", a: "k", b: "a", c: "b", d: "c", e: "d", f: "e", h: "f", i: "a", j: "i", l: "j", m: "l", n: "m",
+  q: "c", r: "q", s: "r", w: "M", y: "I", D: "A", E: "D", F: "E", G: "F", H: "G", Y: "H", t: "i", u: "t",
+  v: "u", x: "v", A: "b", B: "A", C: "B", I: "C", L: "d", M: "L"
+};
+const KEYS = Object.keys(PALETTE);
+const INDEX = Object.fromEntries(KEYS.map((key, i) => [key, i + 1]));
+const INK = INDEX.k;
+
+const toPixel = (hex) => {
+  const value = parseInt(hex.slice(1), 16);
+  return (255 << 24 | (value & 255) << 16 | (value >> 8 & 255) << 8 | value >> 16) >>> 0;
+};
+const SHADES = (() => {
+  const levels = [new Uint32Array(64), new Uint32Array(64), new Uint32Array(64)];
+  KEYS.forEach((key, i) => {
+    let shade = key;
+    for (const level of levels) {
+      level[i + 1] = toPixel(PALETTE[shade]);
+      shade = DARKER[shade];
+    }
+  });
+  return levels;
+})();
+const INK_PIXEL = SHADES[0][INK];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
+const dither = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const mix = (from, to, t) => from + (to - from) * t;
+const mod = (value, size) => ((value % size) + size) % size;
+const wrapAngle = (angle) => mod(angle + Math.PI, TAU) - Math.PI;
+const smooth = (t) => t * t * (3 - 2 * t);
+const randomFrom = (seed) => {
+  let state = seed >>> 0;
+  return () => {
+    state = state + 0x6d2b79f5 >>> 0;
+    let t = Math.imul(state ^ state >>> 15, 1 | state);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+};
+const between = (random, low, high) => low + random() * (high - low);
+
+const makeCanvas = (width, height) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, width);
+  canvas.height = Math.max(1, height);
+  return canvas;
+};
+
+const FONT = {
+  A: "ehhvhhh", B: "uhhuhhu", C: "ehggghe", D: "uhhhhhu", E: "vgguggv", F: "vgguggg", G: "ehgnhhf", H: "hhhvhhh",
+  I: "e44444e", J: "72222ic", K: "hikokih", L: "ggggggv", M: "hrllhhh", N: "hpljhhh", O: "ehhhhhe", P: "uhhuggg",
+  Q: "ehhhlid", R: "uhhukih", S: "fggeh1u", T: "v444444", U: "hhhhhhe", V: "hhhhha4", W: "hhhllla", X: "hha4ahh",
+  Y: "hha4444", Z: "v1248gv", 0: "ehhhhhe", 1: "4c4444e", 2: "eh1248v", 3: "u11e11u", 4: "26aiv22", 5: "vgu11he",
+  6: "egguhhe", 7: "v124488", 8: "ehhehhe", 9: "ehhf11e", "!": "4444404", "?": "eh12404",
+  "+": "044v440", ".": "00000cc", "*": "00ha4ah", "-": "000v000"
+};
+
+const BLOCKS = {
+  P: ["###", "#.#", "###", "#..", "#.."], L: ["#..", "#..", "#..", "#..", "###"], A: ["###", "#.#", "###", "#.#", "#.#"],
+  N: ["#..#", "##.#", "####", "#.##", "#..#"], E: ["###", "#..", "##.", "#..", "###"], T: ["###", ".#.", ".#.", ".#.", ".#."],
+  I: ["#", "#", "#", "#", "#"], i: [".", "#", "#", "#", "#"], G: ["###", "#..", "#.#", "#.#", "###"],
+  M: ["#...#", "##.##", "#####", "#.#.#", "#...#"], O: ["###", "#.#", "#.#", "#.#", "###"],
+  V: ["#.#", "#.#", "#.#", "###", ".#."], R: ["###", "#.#", "###", "##.", "#.#"], Y: ["#.#", "#.#", "###", ".#.", ".#."],
+  U: ["#.#", "#.#", "#.#", "#.#", "###"], S: ["###", "#..", "###", "..#", "###"], D: ["###", "#.#", "#.#", "#.#", "###"],
+  0: ["###", "#.#", "#.#", "#.#", "###"], 1: ["##.", ".#.", ".#.", ".#.", "###"], 2: ["###", "..#", "###", "#..", "###"],
+  3: ["###", "..#", ".##", "..#", "###"], 4: ["#.#", "#.#", "###", "..#", "..#"], 5: ["###", "#..", "###", "..#", "###"],
+  6: ["###", "#..", "###", "#.#", "###"], 7: ["###", "..#", "..#", ".#.", ".#."], 8: ["###", "#.#", "###", "#.#", "###"],
+  9: ["###", "#.#", "###", "..#", "###"]
+};
+const CENTER_STEM = "TYV17";
+
+const SPRITES = {
+  pine: ["....x....", "...xv....", "...vvu...", "..xvvu...", "..vvuut..", "...vvu...", ".xvvvuu..", ".vvvuuut.", "..xvvuu..", "xvvvvuuu.", "vvvvuuutt", "...BA....", "...BA...."],
+  tree: ["...xxx.....", "..xvvvvu...", ".xvvvvvuu..", ".vvxvvvuuu.", "xvvvvvuvuu.", "vvxvvvvuuut", ".vvuvvuuut.", "..uuuuutt..", "....BA.....", "....BA.....", "....BA....."],
+  house: [".........MM..", ".........LL..", "....GF...LL..", "...GFFE..LL..", "..GFFFFEEEE..", ".GFFFFFFEEEE.", "GFFFFFFFFEEED", ".wwwwwwwyyI..", ".wqrwwBBwyI..", ".wrswwBCwyI..", ".wwwwwBCwyI..", ".wwwwwBCwyI.."],
+  flower: [".h.", "hYf", ".f.", ".v.", ".v."],
+  daisy: [".w.", "wYw", ".M.", ".v."],
+  bush: ["..xvv..", ".xvvvu.", "xvhvvuu", "vvvvhut"],
+  cactus: ["...xvv...", "...xvu...", "x..xvu...", "v..xvu.xv", "v..xvu.vu", "vvvxvu.vu", ".vuxvuvvu", "...xvuuu.", "...xvu...", "...xvu...", "...xvu...", "...xvu..."],
+  barrel: ["...f...", "..hff..", "..xvu..", ".xvxuu.", ".vvvuu.", ".xvxuu.", "..vuu.."],
+  mesa: ["...HHHHII...", "..HIIIIICC..", "..IIIIICCC..", "..CCCCCBBB..", ".HIIIIICCBB.", ".IIIIICCCBB.", "CCCCCCBBBBAA"],
+  tent: ["......h......", ".....fwf.....", "....ffwff....", "...fffwffe...", "..ffffwffee..", ".fffffkfffee.", "fffffkkkfffee"],
+  crystals: [".....w.....", "....ws.....", "....wsr....", ".w..wsr..w.", ".ws.wsr.wsr", ".wsrwsrrwsr", ".wsrwsrqwrr", "..wrwsrqsrq", "..wrwsrqrq.", "...rssrqrq."],
+  shard: ["..w..", ".ws..", ".wsr.", ".wsr.", ".wsrq", "wssrq"],
+  snowpine: ["....w....", "...wws...", "...wlj...", "..wwsl...", "..wlljj..", "...wws...", ".wwwsss..", ".wllljji.", "..wwwss..", "wwwwssss.", "lllljjjii", "...BA....", "...BA...."],
+  igloo: ["....wwwws....", "..wwMwwMwss..", ".wwwMwwMwwss.", ".MMMMMMMMMss.", "wwMwwkkwwMwss", "wwMwkkkkwMwss", "wwMwkkkkwMwss"],
+  lollipop: ["...hww...", ".hhfffww.", ".hfwwwfw.", "hfwwffwfw", "hfwfwfwfw", "hfwfwwwfe", ".wfffffe.", ".wwwwfee.", "...wee...", "....w....", "....M....", "....w....", "....M...."],
+  cane: ["..wff..", ".wwffw.", ".ff.ww.", ".fw.wf.", "....ff.", "....fw.", "....ww.", "....wf.", "....ff.", "....fw.", "....ww."],
+  cupcake: ["....F....", "...hwE...", "..hhwhf..", ".hhYhhff.", ".hhhhfsf.", "hhnhhhfff", ".yCyCyCB.", ".yCyCyCB.", "..yCyCB..", "..yCyCB.."],
+  gumdrop: ["..nm..", ".wnmm.", ".nmml.", "nmmmll", "mmmlll"],
+  toadstool: ["....fffe.....", "..ffwwfeee...", ".ffwwwfeeeee.", ".ffwwffeewwe.", "fffffffeewwee", "fwwfffffeeeee", "ewwffweeeeedd", ".dddddddddcc.", "...wwyyI.....", "....wyyI.....", "....wyyI.....", "....wyyI.....", "...wwyyII...."],
+  glowcap: ["...nnm...", "..nnmmll.", ".nmmmlmll", ".mmnmllll", "mmmmlllll", ".jjjjjjj.", "...wyI...", "...wyI...", "...wyI..."],
+  sprout: [".nm..", "nmml.", "mmllj", "..w..", "..y.."],
+  volcano: [".....HYHG......", "....BFHGFA.....", "....BGFFAA.....", "...CBFGAAAb....", "...BBBFAAAb....", "..CBBBGAAAbb...", "..BBBBFGAAbb...", ".CBBBBBFAAAbb..", ".BBCBBBGAAAbb..", "CBBBBBBBFAAAbbb", "BBBBBBBBAAAAbbb"],
+  spike: ["...L...", "...Lc..", "..Ldc..", "..Ldcb.", ".Lddcb.", ".Ldccb.", ".Ldccbb", "Lddccbb"],
+  ember: ["..H..", ".HG..", ".GGF.", "FGFFE", "AAAAb"],
+  palm: ["...xv..vx....", ".xvvvvvvvvx..", "xvu.vvIvuuvv.", "vu.vuICuu.uv.", "u..u.IC.u..u.", ".....IC......", "....IC.......", "....IC.......", "....IC.......", "...IIC.......", "..wwwyyy.....", ".wwyyyyyII...", "yyyyyyyyyIIC."],
+  boat: [".....B.....", "....wBh....", "...wwBhh...", "..wwwBhhh..", ".wwwwBhhhh.", ".....B.....", "GFFFFFFFFFE", ".FEEEEEEEE.", "..DDDDDDD.."],
+  lighthouse: ["...E...", "..FEE..", "..YHY..", "..HYH..", ".BBBBA.", "..wwM..", "..wwM..", "..fff..", "..ffe..", ".wwwMM.", ".wwwMM.", ".fffee.", ".fffee.", "yyyyIII"],
+  whale: [".r.....r.", "rrr...rrq", ".rrrrrqq.", "...rrq...", "...rrq...", "..rrrqq.."],
+  spiky: ["......h......", "..h..hff..h..", "..ffffffffe..", "...fffffffe..", "..kkffffkke..", ".hfwkffwkfed.", "hfffffffffedd", ".fffkkkkfeed.", "..fffffffee..", "..feeeeeeed..", "..eddeeddde..", "..d..edd..d..", "......d......"],
+  star: ["....Y....", "....Y....", "...wYH...", "YYwYYHHHG", ".YYYYHHG.", "..YYHHG..", "..YYHHG..", ".YHG.GGG.", ".H.....G."],
+  crown: ["F...F...F", "HF.FHF.FH", "HHFHHHFHG", "YHHHHHHHG", "YHHfHfHHG", "FFFFFFFFF"],
+  satellite: ["qrq...w...qrq", "rsr..MMM..rsr", "qrqLLMFMLLqrq", "rsr..LLL..rsr", "qrq...d...qrq"]
+};
+
+const HEAD = [
+  ".G.........G.",
+  ".HG.......HG.",
+  ".GDG.....GDG.",
+  ".GHHGGGGGGGF.",
+  "GHHGGGGGGGGGF",
+  "GHGGGGGGGGGGF",
+  "GGGGGGGGGGGGF",
+  "GGGwwwGGGwwwF",
+  "FGwwwwwkwwwwy",
+  ".FwwwwwwwwwI.",
+  "...FwwwwyI..."
+];
+const EYES = {
+  open: ["kw...kw", "kk...kk", "kk...kk"],
+  blink: [".......", ".......", "kk...kk"],
+  happy: [".......", "kk...kk", "k.k.k.k"],
+  wide: ["kk...kk", "kw...kw", "kk...kk"],
+  dizzy: ["k.k.k.k", ".k...k.", "k.k.k.k"]
+};
+const TORSO = ["..wwwwM..", ".wwwwwwM.", "wwwGGwwML", "wwwGFwwML", ".MwwwwML.", "..MMMLL.."];
+const BOOT = ["GF.", "FFE"];
+const FAR_BOOT = ["EE.", "EED"];
+
+const POSES = {
+  idle0: { feet: [[-3, 0], [2, 0]], lift: 0, tail: 0, scarf: 0, eyes: "open" },
+  idle1: { feet: [[-3, 0], [2, 0]], lift: 1, tail: 1, scarf: 1.4, eyes: "open" },
+  blink: { feet: [[-3, 0], [2, 0]], lift: 0, tail: 0, scarf: 0.6, eyes: "blink" },
+  cheer: { feet: [[-3, 0], [2, 0]], lift: 0, tail: 2, scarf: 2, eyes: "happy" },
+  run0: { feet: [[-5, -1], [4, 0]], lift: 0, tail: 0, scarf: 0, eyes: "open" },
+  run1: { feet: [[-2, -3], [1, 0]], lift: -1, tail: 1, scarf: 1.1, eyes: "open" },
+  run2: { feet: [[2, -2], [-2, 0]], lift: 0, tail: 2, scarf: 2.2, eyes: "open" },
+  run3: { feet: [[4, 0], [-5, -1]], lift: 0, tail: 2, scarf: 3.3, eyes: "open" },
+  run4: { feet: [[1, 0], [-2, -3]], lift: -1, tail: 1, scarf: 4.4, eyes: "open" },
+  run5: { feet: [[-2, 0], [2, -2]], lift: 0, tail: 0, scarf: 5.5, eyes: "open" },
+  fly0: { feet: [[-5, -1], [-1, 0]], lift: -1, tail: 2, scarf: 1, eyes: "wide" },
+  fly1: { feet: [[-4, 0], [0, -1]], lift: -1, tail: 1, scarf: 3, eyes: "wide" },
+  hurt: { feet: [[-6, -2], [5, -2]], lift: -1, tail: 2, scarf: 2, eyes: "dizzy" },
+  float0: { feet: [[-5, -1], [4, -2]], lift: -1, tail: 0, scarf: 0.5, eyes: "wide" },
+  float1: { feet: [[-4, -2], [3, -1]], lift: -1, tail: 1, scarf: 2.5, eyes: "wide" },
+  floatBlink: { feet: [[-4, -2], [3, -1]], lift: -1, tail: 1, scarf: 2.5, eyes: "blink" }
+};
+const RUN_CYCLE = ["run0", "run1", "run2", "run3", "run4", "run5"];
+
+const readRows = (rows) => {
+  const width = Math.max(...rows.map((row) => row.length));
+  const cells = new Uint8Array(width * rows.length);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) cells[y * width + x] = INDEX[row[x]] ?? 0;
+  });
+  return { width, height: rows.length, cells };
+};
+
+const doubleSmooth = ({ width, height, cells }) => {
+  const out = new Uint8Array(width * height * 4);
+  const at = (x, y) => x < 0 || y < 0 || x >= width || y >= height ? 0 : cells[y * width + x];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const self = at(x, y);
+      const north = at(x, y - 1);
+      const south = at(x, y + 1);
+      const west = at(x - 1, y);
+      const east = at(x + 1, y);
+      const corner = y * 4 * width + x * 2;
+      const mixed = north !== south && west !== east;
+      out[corner] = mixed && west === north ? west : self;
+      out[corner + 1] = mixed && north === east ? east : self;
+      out[corner + width * 2] = mixed && west === south ? west : self;
+      out[corner + width * 2 + 1] = mixed && south === east ? east : self;
+    }
+  }
+  return { width: width * 2, height: height * 2, cells: out };
+};
+const enlarge = (bitmap) => doubleSmooth(doubleSmooth(bitmap));
+
+const paintCells = (cells, width, height, outline) => {
+  const pad = outline ? 1 : 0;
+  const canvas = makeCanvas(width + pad * 2, height + pad * 2);
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(canvas.width, canvas.height);
+  const pixels = new Uint32Array(image.data.buffer);
+  const at = (x, y) => x < 0 || y < 0 || x >= width || y >= height ? 0 : cells[y * width + x];
+  for (let y = -pad; y < height + pad; y++) {
+    for (let x = -pad; x < width + pad; x++) {
+      const self = at(x, y);
+      const edge = outline && !self && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1));
+      if (self || edge) pixels[(y + pad) * canvas.width + x + pad] = self ? SHADES[0][self] : INK_PIXEL;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+};
+const bakeSprite = (rows, outline = true) => {
+  const { width, height, cells } = readRows(rows);
+  return paintCells(cells, width, height, outline);
+};
+
+const makeSpinner = (size) => {
+  const canvas = makeCanvas(size, size);
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(size, size);
+  return { size, canvas, context, image, pixels: new Uint32Array(image.data.buffer), cells: new Uint8Array(size * size), key: "" };
+};
+
+const spin = (spinner, source, rotation, flip, stretchX, stretchY, levels) => {
+  const { size, pixels, cells } = spinner;
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  const middle = size / 2 - 0.5;
+  const sourceSize = source.size;
+  const sourceMiddle = sourceSize / 2;
+  const scaleX = DETAIL * flip / stretchX;
+  const scaleY = DETAIL / stretchY;
+  for (let y = 0; y < size; y++) {
+    const dy = y - middle;
+    for (let x = 0; x < size; x++) {
+      const dx = x - middle;
+      const u = Math.floor((dx * cos + dy * sin) * scaleX + sourceMiddle);
+      const v = Math.floor((dy * cos - dx * sin) * scaleY + sourceMiddle);
+      cells[y * size + x] = u >= 0 && v >= 0 && u < sourceSize && v < sourceSize ? source.cells[v * sourceSize + u] : 0;
+    }
+  }
+  const plain = SHADES[0];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const cell = cells[i];
+      if (cell) {
+        pixels[i] = levels ? SHADES[levels[i]][cell] : plain[cell];
+      } else {
+        const touches = x > 0 && cells[i - 1] || x < size - 1 && cells[i + 1] || y > 0 && cells[i - size] || y < size - 1 && cells[i + size];
+        pixels[i] = touches ? INK_PIXEL : 0;
+      }
+    }
+  }
+  spinner.context.putImageData(spinner.image, 0, 0);
+};
+
+const PIP_SIZE = 44;
+const pipSources = new Map();
+const composePip = (name) => {
+  const pose = POSES[name];
+  const cells = new Uint8Array(PIP_SIZE * PIP_SIZE);
+  const center = PIP_SIZE / 2;
+  const put = (x, y, key) => {
+    const px = Math.round(x + center);
+    const py = Math.round(y + center);
+    if (px >= 0 && py >= 0 && px < PIP_SIZE && py < PIP_SIZE) cells[py * PIP_SIZE + px] = INDEX[key];
+  };
+  const stamp = (rows, x, y) => rows.forEach((row, dy) => {
+    for (let dx = 0; dx < row.length; dx++) if (row[dx] !== ".") put(x + dx, y + dy, row[dx]);
+  });
+  const ball = (cx, cy, radius, keyAt) => {
+    for (let y = Math.floor(cy - radius); y <= cy + radius; y++) {
+      for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= radius * radius) put(x, y, keyAt(x - cx, y - cy));
+      }
+    }
+  };
+  const lift = pose.lift;
+  const sway = pose.tail - 1;
+  const fur = (x, y) => y > 1.2 ? "F" : y < -1.4 ? "H" : "G";
+  ball(-6, 6 + lift, 2, fur);
+  ball(-8.5, 5 + lift + sway * 0.5, 3, fur);
+  ball(-11, 3 + lift + sway, 3.3, fur);
+  ball(-12.5, 0 + lift + sway * 1.5, 2.6, (x, y) => y > 0.6 ? "y" : "w");
+  put(-12, -3 + lift + Math.round(sway * 1.5), "w");
+  const [far, near] = pose.feet;
+  stamp(FAR_BOOT, far[0], 8 + far[1]);
+  stamp(TORSO, -4, 3 + lift);
+  stamp(BOOT, near[0], 8 + near[1]);
+  const headY = -5 + lift;
+  ball(1, headY, 8.6, (x, y) => x + y > 7 ? "q" : x + y > 3 ? "r" : "s");
+  stamp(HEAD, -5, headY - 5);
+  stamp(EYES[pose.eyes], -1, headY - 1);
+  for (let step = 0; step < 12; step++) {
+    const angle = -2.75 + step * 0.13;
+    put(1 + Math.cos(angle) * 7.6, headY + Math.sin(angle) * 7.6, "w");
+  }
+  put(7, headY - 5, "w");
+  for (let x = -4; x <= 6; x++) {
+    put(x, 3 + lift, x < 4 ? "m" : "l");
+    put(x, 4 + lift, x < 1 ? "l" : "j");
+  }
+  for (let step = 0; step < 10; step++) {
+    const wave = Math.round(Math.sin(pose.scarf + step * 0.65) * Math.min(1.6, step * 0.4));
+    put(-5 - step, 2 + lift + wave - Math.floor(step / 4), "m");
+    if (step < 9) put(-5 - step, 3 + lift + wave - Math.floor(step / 4), step % 4 === 3 ? "n" : "l");
+  }
+  const large = enlarge({ width: PIP_SIZE, height: PIP_SIZE, cells });
+  return { size: large.width, cells: large.cells };
+};
+const pipSource = (name) => {
+  if (!pipSources.has(name)) pipSources.set(name, composePip(name));
+  return pipSources.get(name);
+};
+
+const squareSource = (rows, size) => {
+  const { width, height, cells } = readRows(rows);
+  const square = new Uint8Array(size * size);
+  const left = Math.floor((size - width) / 2);
+  const top = Math.floor((size - height) / 2);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) square[(y + top) * size + x + left] = cells[y * width + x];
+  }
+  const large = enlarge({ width: size, height: size, cells: square });
+  return { size: large.width, cells: large.cells };
+};
+
+const wobble = (angle, seed) => Math.sin(angle * 5 + seed) * 0.5 + Math.sin(angle * 9 + seed * 2.3) * 0.32 + Math.sin(angle * 16 + seed * 4.1) * 0.25;
+
+const scatterSpots = (random, radius, count, low, high) => Array.from({ length: count }, () => {
+  const angle = random() * TAU;
+  const distance = Math.sqrt(random()) * (radius - 7);
+  return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, size: between(random, low, high) };
+});
+const spotColor = (spots, x, y, colors) => {
+  for (const spot of spots) {
+    const dx = x - spot.x;
+    const dy = y - spot.y;
+    if (dx * dx + dy * dy * 1.5 > spot.size * spot.size) continue;
+    const ex = dx + 0.9;
+    const ey = dy + 1.1;
+    return ex * ex + ey * ey * 1.5 > spot.size * spot.size ? colors[2] : dx + dy < -spot.size * 0.45 ? colors[0] : colors[1];
+  }
+  return "";
+};
+const nearestCells = (spots, x, y) => {
+  let first = 1e9;
+  let second = 1e9;
+  for (const spot of spots) {
+    const distance = Math.hypot(x - spot.x, y - spot.y);
+    if (distance < first) {
+      second = first;
+      first = distance;
+    } else if (distance < second) second = distance;
+  }
+  return second - first;
+};
+
+const LAKE = [[-0.3, 0.05, 0.17], [-0.05, 0.22, 0.2], [0.24, 0.12, 0.13], [0.3, -0.42, 0.11]];
+
+const THEMES = {
+  grass: {
+    halo: "m",
+    big: ["pine", "house", "tree", "pine", "tree"],
+    small: ["flower", "bush", "daisy", "flower"],
+    smoke: "M",
+    paint: ({ radius, seed, spots }) => (x, y, u, angle) => {
+      const depth = radius - u;
+      if (depth < 1.3) return "x";
+      if (depth < 4 + wobble(angle, seed) * 1.8) return "v";
+      const lake = LAKE.reduce((sum, [cx, cy, size]) => sum + (size * radius) ** 2 / ((x - cx * radius) ** 2 + (y - cy * radius) ** 2 + 0.01), 0);
+      if (lake > 1.9) return "r";
+      if (lake > 1.2) return "s";
+      if (lake > 0.98) return "y";
+      const tuft = lake < 0.75 && spotColor(spots, x, y, ["x", "v", "t"]);
+      if (tuft) return tuft;
+      const hill = Math.sin(x * 0.17 + seed) + Math.sin(y * 0.23 + x * 0.09 + seed * 2);
+      return hill > 0.5 ? "v" : "u";
+    }
+  },
+  desert: {
+    halo: "H",
+    big: ["cactus", "mesa", "cactus", "tent"],
+    small: ["barrel", "barrel", "flower"],
+    paint: ({ radius, seed, spots }) => (x, y, u, angle) => {
+      const depth = radius - u;
+      if (depth < 1.3) return "Y";
+      if (depth < 3.4 + wobble(angle, seed) * 1.6) return "H";
+      const layer = depth + wobble(angle, seed + 1) * 1.8;
+      if (layer < 6) return "I";
+      if (layer < 7.2) return "C";
+      if (layer < 10.5) return "I";
+      if (layer < 12.5) return "C";
+      return spotColor(spots, x, y, ["I", "C", "A"]) || "B";
+    }
+  },
+  ice: {
+    halo: "s",
+    big: ["crystals", "snowpine", "igloo", "crystals", "snowpine"],
+    small: ["shard", "shard"],
+    glint: "w",
+    paint: ({ radius, seed, cells }) => (x, y, u, angle) => {
+      const depth = radius - u;
+      const snow = 4 + wobble(angle, seed) * 2.2;
+      if (depth < snow - 1.2) return "w";
+      if (depth < snow) return "M";
+      const edge = nearestCells(cells, x, y);
+      if (edge < 0.9) return "s";
+      return x + y + wobble(angle, seed) * 3 < 2 ? "r" : "q";
+    }
+  },
+  candy: {
+    halo: "h",
+    big: ["lollipop", "cupcake", "cane", "lollipop", "cupcake"],
+    small: ["gumdrop", "gumdrop"],
+    paint: ({ radius, seed }) => (x, y, u, angle) => {
+      const depth = radius - u;
+      const icing = 4.6 + wobble(angle, seed) * 3;
+      if (depth < 1.3) return "w";
+      if (depth < icing - 1.3) return "h";
+      if (depth < icing) return "f";
+      if (depth < icing + 1) return "d";
+      const swirl = mod(angle * 5 / TAU + u * 0.055, 1);
+      return swirl < 0.5 ? "y" : swirl < 0.58 ? "I" : "f";
+    }
+  },
+  mushroom: {
+    halo: "L",
+    big: ["toadstool", "glowcap", "toadstool", "glowcap"],
+    small: ["sprout", "sprout", "sprout"],
+    glint: "n",
+    paint: ({ radius, seed, spots }) => (x, y, u, angle) => {
+      const depth = radius - u;
+      const moss = 4.2 + wobble(angle, seed) * 2.8;
+      if (depth < 1.3) return "n";
+      if (depth < moss - 1.5) return "m";
+      if (depth < moss) return "l";
+      if (depth < moss + 1.1) return "b";
+      return spotColor(spots, x, y, ["n", "m", "b"]) || (depth > moss + 8 + wobble(angle, seed + 4) * 2 ? "c" : "d");
+    }
+  },
+  lava: {
+    halo: "F",
+    big: ["volcano", "spike", "spike", "volcano"],
+    small: ["ember", "ember", "spike"],
+    smoke: "B",
+    paint: ({ radius, seed, cells }) => (x, y, u, angle) => {
+      const depth = radius - u;
+      const rock = 3 + wobble(angle, seed) * 1.4;
+      if (depth < 1.3) return "B";
+      const edge = nearestCells(cells, x, y);
+      if (depth > rock && edge < 0.8) return "Y";
+      if (depth > rock && edge < 1.9) return "G";
+      if (depth > rock && edge < 2.7) return "E";
+      return depth < rock ? "A" : u < radius * 0.62 ? "A" : "b";
+    }
+  },
+  ocean: {
+    halo: "r",
+    big: ["palm", "boat", "lighthouse", "whale"],
+    small: ["whale"],
+    glint: "s",
+    paint: ({ radius, seed, spots }) => (x, y, u, angle) => {
+      const depth = radius - u + Math.sin(angle * 14 + seed) * 0.6;
+      if (depth < 1.4) return "w";
+      if (depth < 2.7) return "s";
+      if (depth < 5.5 + wobble(angle, seed) * 1.6) return "r";
+      const ripple = mod(u + Math.sin(angle * 8 + seed) * 1.1, 6.5);
+      if (ripple < 1 && Math.sin(angle * 6 + u * 1.7) > 0.1) return "r";
+      return spotColor(spots, x, y, ["x", "v", "y"]) || "q";
+    }
+  }
+};
+const THEME_ORDER = ["mushroom", "ocean", "desert", "candy", "ice", "lava"];
+const largeSprites = new Map();
+const largeSprite = (name) => {
+  if (!largeSprites.has(name)) largeSprites.set(name, enlarge(readRows(SPRITES[name])));
+  return largeSprites.get(name);
+};
+
+const plantProp = (cells, size, name, angle, radius) => {
+  const sprite = largeSprite(name);
+  const middle = size / 2;
+  const outX = Math.cos(angle);
+  const outY = Math.sin(angle);
+  const base = (radius - 1) * DETAIL;
+  const reach = Math.hypot(sprite.width, sprite.height * 2) / 2 + 2;
+  const centerX = middle + outX * (base + sprite.height / 2);
+  const centerY = middle + outY * (base + sprite.height / 2);
+  for (let y = Math.max(0, Math.floor(centerY - reach)); y < Math.min(size, centerY + reach); y++) {
+    for (let x = Math.max(0, Math.floor(centerX - reach)); x < Math.min(size, centerX + reach); x++) {
+      const dx = x + 0.5 - middle;
+      const dy = y + 0.5 - middle;
+      const height = dx * outX + dy * outY - base;
+      const side = -dx * outY + dy * outX + sprite.width / 2;
+      const row = sprite.height - 1 - Math.floor(height);
+      const column = Math.floor(side);
+      if (row < 0 || column < 0 || row >= sprite.height || column >= sprite.width) continue;
+      const cell = sprite.cells[row * sprite.width + column];
+      if (cell) cells[y * size + x] = cell;
+    }
+  }
+};
+
+const planetSources = new Map();
+const planetSource = (themeName, radius) => {
+  const key = `${themeName}-${radius}`;
+  if (planetSources.has(key)) return planetSources.get(key);
+  const theme = THEMES[themeName];
+  const random = randomFrom(radius * 977 + themeName.length * 131 + themeName.charCodeAt(1));
+  const seed = random() * 10;
+  const color = theme.paint({
+    radius,
+    seed,
+    spots: scatterSpots(random, radius, Math.round(radius * 0.45), 1.7, 4.2),
+    cells: scatterSpots(random, radius + 6, Math.round(radius * 0.6), 1, 2)
+  });
+  const size = (radius + PROP_ROOM) * 2 * DETAIL;
+  const middle = size / 2;
+  const cells = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5 - middle) / DETAIL;
+      const dy = (y + 0.5 - middle) / DETAIL;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance <= radius) cells[y * size + x] = INDEX[color(dx, dy, distance, Math.atan2(dy, dx))];
+    }
+  }
+  const slots = Math.max(5, Math.round(radius * TAU / 17));
+  const plumes = [];
+  for (let slot = 0; slot < slots; slot++) {
+    const angle = (slot + 0.12 * (random() - 0.5)) / slots * TAU + UP + 0.35;
+    const name = theme.big[slot % theme.big.length];
+    plantProp(cells, size, theme.small[slot % theme.small.length], angle + Math.PI / slots, radius);
+    plantProp(cells, size, name, angle, radius);
+    if (name === "house" || name === "volcano") plumes.push({ angle: angle + (name === "house" ? 3.5 / radius : 0), height: SPRITES[name].length });
+  }
+  const source = { size, cells, plumes };
+  planetSources.set(key, source);
+  return source;
+};
+
+const planetLevels = new Map();
+const levelsFor = (radius, size) => {
+  if (planetLevels.has(radius)) return planetLevels.get(radius);
+  const levels = new Uint8Array(size * size);
+  const middle = size / 2 - 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - middle) / radius;
+      const dy = (y - middle) / radius;
+      const distance = Math.hypot(dx, dy);
+      const flat = Math.min(distance, 1);
+      const height = Math.sqrt(1 - flat * flat);
+      const light = distance > 1
+        ? (-dx * 0.55 - dy * 0.72) / distance + 0.42
+        : -dx * 0.55 - dy * 0.72 + height * 0.62;
+      const value = light + (dither(x, y) - 0.5) * 0.16;
+      levels[y * size + x] = value > 0.06 ? 0 : value > -0.42 || distance > 1 ? 1 : 2;
+    }
+  }
+  planetLevels.set(radius, levels);
+  return levels;
+};
+
+const circlePoints = new Map();
+const pointsOnCircle = (radius) => {
+  if (circlePoints.has(radius)) return circlePoints.get(radius);
+  const seen = new Map();
+  let x = radius;
+  let y = 0;
+  let error = 1 - radius;
+  while (x >= y) {
+    for (const [px, py] of [[x, y], [y, x], [-y, x], [-x, y], [-x, -y], [-y, -x], [y, -x], [x, -y]]) {
+      seen.set(`${px},${py}`, { x: px, y: py, angle: mod(Math.atan2(py, px), TAU) });
+    }
+    y++;
+    if (error < 0) error += 2 * y + 1;
+    else {
+      x--;
+      error += 2 * (y - x) + 1;
+    }
+  }
+  const points = [...seen.values()];
+  circlePoints.set(radius, points);
+  return points;
+};
+
+const halos = new Map();
+const haloFor = (radius, key) => {
+  const name = `${radius}${key}`;
+  if (halos.has(name)) return halos.get(name);
+  const canvas = makeCanvas(radius * 2 + 1, radius * 2 + 1);
+  const context = canvas.getContext("2d");
+  context.fillStyle = PALETTE[key];
+  for (const [size, alpha] of [[radius, 0.1], [radius - 6, 0.12]]) {
+    context.globalAlpha = alpha;
+    fillDisc(context, radius, radius, size);
+  }
+  halos.set(name, canvas);
+  return canvas;
+};
+
+function fillDisc(context, cx, cy, radius) {
+  for (let y = -Math.floor(radius); y <= radius; y++) {
+    const half = Math.floor(Math.sqrt(radius * radius - y * y) + 0.35);
+    context.fillRect(Math.round(cx) - half, Math.round(cy) + y, half * 2 + 1, 1);
+  }
+}
+
+const blockColumns = (char, stroke, counter) => {
+  const count = BLOCKS[char][0].length;
+  if (count === 1) return [stroke + 1];
+  if (count === 4) return [stroke, counter - 1, counter - 1, stroke];
+  if (count === 5) return [stroke, counter - 2, counter, counter - 2, stroke];
+  if (CENTER_STEM.includes(char)) {
+    const wing = Math.floor((stroke + counter) / 2);
+    return [wing, stroke, wing];
+  }
+  return [stroke, counter, stroke];
+};
+
+const blockMask = (text, { stroke, counter, rows, gap, space, cut, arc = 0 }) => {
+  const letters = [];
+  let width = 0;
+  for (const char of text) {
+    if (char === " ") {
+      width += space;
+      continue;
+    }
+    const columns = blockColumns(char, stroke, counter);
+    const letterWidth = columns.reduce((sum, n) => sum + n, 0);
+    letters.push({ char, columns, x: width, width: letterWidth });
+    width += letterWidth + gap;
+  }
+  width -= gap;
+  const height = rows.reduce((sum, n) => sum + n, 0);
+  const mask = new Uint8Array(width * (height + arc));
+  for (const letter of letters) {
+    const lean = (letter.x + letter.width / 2) / width * 2 - 1;
+    letter.y = Math.round(arc * lean * lean);
+    let top = letter.y;
+    const shape = new Set();
+    BLOCKS[letter.char].forEach((row, r) => {
+      let left = letter.x;
+      letter.columns.forEach((columnWidth, c) => {
+        if (row[c] === "#") {
+          for (let y = top; y < top + rows[r]; y++) for (let x = left; x < left + columnWidth; x++) shape.add(y * width + x);
+        }
+        left += columnWidth;
+      });
+      top += rows[r];
+    });
+    if (letter.char === "D") {
+      const slope = stroke - 2;
+      for (const cell of [...shape]) {
+        const fromRight = letter.x + letter.width - 1 - cell % width;
+        const row = Math.floor(cell / width) - letter.y;
+        if (fromRight + Math.min(row, height - 1 - row) < slope) shape.delete(cell);
+      }
+    }
+    const filled = (x, y) => x >= 0 && x < width && shape.has(y * width + x);
+    for (const cell of shape) {
+      const x = cell % width;
+      const y = (cell - x) / width;
+      const sideX = filled(x - 1, y) ? filled(x + 1, y) ? 0 : 1 : -1;
+      const sideY = filled(x, y - 1) ? filled(x, y + 1) ? 0 : 1 : -1;
+      mask[cell] = letters.indexOf(letter) + 1;
+      if (sideX && sideY && !filled(x + sideX, y + sideY)) letter.corners = [...letter.corners ?? [], [cell, sideX, sideY]];
+    }
+    for (const [cell, sideX, sideY] of letter.corners ?? []) {
+      mask[cell] = 0;
+      if (cut > 1) {
+        mask[cell - sideX] = 0;
+        mask[cell - sideY * width] = 0;
+      }
+    }
+  }
+  return { width, height: height + arc, letterHeight: height, mask, letters };
+};
+
+const LOGO_BLOCK = { stroke: 7, counter: 5, rows: [6, 5, 5, 5, 6], gap: 4, space: 7, cut: 2 };
+const BUTTON_BLOCK = { stroke: 3, counter: 3, rows: [3, 2, 2, 2, 3], gap: 2, space: 5, cut: 1 };
+const SCORE_BLOCK = { stroke: 4, counter: 5, rows: [4, 3, 3, 3, 4], gap: 3, space: 5, cut: 2 };
+const LARGE_LOGO = { stroke: 9, counter: 6, rows: [7, 6, 7, 6, 8], gap: 5, space: 10 };
+const COOL_FACE = { top: "w", high: "w", low: "s", edge: "r", side: "c" };
+const WARM_FACE = { top: "Y", high: "H", low: "G", edge: "F", side: "D" };
+
+const paintLogo = (text, warmFrom, style = {}) => {
+  const block = blockMask(text, { ...LOGO_BLOCK, ...style });
+  const pad = 5;
+  const depth = 4;
+  const headroom = text.includes("i") ? 5 : 0;
+  const canvas = makeCanvas(block.width + pad * 2, block.height + pad * 2 + depth + headroom + 2);
+  const context = canvas.getContext("2d");
+  const originX = pad;
+  const originY = pad + headroom;
+  const dot = (key, x, y, width = 1, height = 1) => {
+    context.fillStyle = PALETTE[key];
+    context.fillRect(originX + x, originY + y, width, height);
+  };
+  const letterAt = (x, y) => x < 0 || y < 0 || x >= block.width || y >= block.height ? 0 : block.mask[y * block.width + x];
+  const dotted = block.letters.find((letter) => letter.char === "i");
+  const ballX = dotted ? dotted.x + Math.floor(dotted.width / 2) : 0;
+  const ballY = dotted ? dotted.y - 1 : 0;
+  const cells = [];
+  for (let y = 0; y < block.height; y++) for (let x = 0; x < block.width; x++) if (letterAt(x, y)) cells.push([x, y]);
+  if (dotted) for (let y = -5; y <= 5; y++) for (let x = -7; x <= 7; x++) if (x * x + y * y < 27 || Math.abs(y + x * 0.35) < 1.1) cells.push([ballX + x, ballY + y]);
+  context.globalAlpha = 0.35;
+  for (const [x, y] of cells) dot("k", x - 2, y + depth + 2, 5, 4);
+  context.globalAlpha = 1;
+  for (const [x, y] of cells) {
+    dot("k", x - 2, y - 3, 5, 7 + depth);
+    dot("k", x - 3, y - 2, 7, 5 + depth);
+  }
+  for (const [x, y] of cells) {
+    const letter = letterAt(x, y);
+    dot(letter > warmFrom ? WARM_FACE.side : COOL_FACE.side, x, y + 1, 1, depth - 1);
+  }
+  for (let y = 0; y < block.height; y++) {
+    for (let x = 0; x < block.width; x++) {
+      const letter = letterAt(x, y);
+      if (!letter) continue;
+      const face = letter > warmFrom ? WARM_FACE : COOL_FACE;
+      const { y: top } = block.letters[letter - 1];
+      const progress = (y - top) / block.letterHeight;
+      const edge = letterAt(x, y + 1) !== letter || letterAt(x, y + 2) !== letter && letterAt(x, y + 1) === letter;
+      const lit = letterAt(x, y - 1) !== letter || letterAt(x - 1, y) !== letter && progress < 0.6;
+      const blend = progress > 0.52 && progress < 0.6 && (x + y) % 2 === 0;
+      dot(edge ? face.edge : lit ? face.top : progress > 0.6 || blend ? face.low : face.high, x, y);
+    }
+  }
+  if (dotted) {
+    for (let y = -5; y <= 5; y++) {
+      for (let x = -5; x <= 5; x++) {
+        if (x * x + y * y < 27) dot(x + y > 4 ? "j" : x + y > 0 ? "l" : x + y > -5 ? "m" : "n", ballX + x, ballY + y);
+      }
+    }
+    for (let x = -7; x <= 7; x++) {
+      const y = Math.round(-x * 0.35);
+      dot(x < 2 ? "w" : "h", ballX + x, ballY + y);
+      dot("e", ballX + x, ballY + y + 1);
+    }
+  }
+  return { canvas, offsetX: Math.floor(block.width / 2) + pad, top: originY };
+};
+
+const paintBlockText = (context, text, x, y, style, key) => {
+  const block = blockMask(text, style);
+  context.fillStyle = PALETTE[key];
+  for (let row = 0; row < block.height; row++) {
+    for (let column = 0; column < block.width; column++) if (block.mask[row * block.width + column]) context.fillRect(x + column, y + row, 1, 1);
+  }
+  return block.width;
+};
+
+const digitCache = new Map();
+const scoreDigit = (char, key) => {
+  const name = char + key;
+  if (digitCache.has(name)) return digitCache.get(name);
+  const block = blockMask(char, SCORE_BLOCK);
+  const canvas = makeCanvas(block.width + 4, block.height + 6);
+  const context = canvas.getContext("2d");
+  const cells = [];
+  for (let y = 0; y < block.height; y++) for (let x = 0; x < block.width; x++) if (block.mask[y * block.width + x]) cells.push([x, y]);
+  context.fillStyle = PALETTE.k;
+  for (const [x, y] of cells) {
+    context.fillRect(x + 1, y, 3, 7);
+    context.fillRect(x, y + 1, 5, 5);
+  }
+  for (const [x, y] of cells) {
+    context.fillStyle = PALETTE[key === "w" ? y > 9 ? "s" : "w" : y > 9 ? "G" : "Y"];
+    context.fillRect(x + 2, y + 2, 1, 1);
+  }
+  digitCache.set(name, { canvas, width: block.width });
+  return digitCache.get(name);
+};
+const bigNumberWidth = (value) => [...String(value)].reduce((sum, char) => sum + scoreDigit(char, "w").width + 3, -3);
+const drawBigNumber = (value, centerX, y, key) => {
+  const digits = [...String(value)].map((char) => scoreDigit(char, key));
+  let x = Math.round(centerX - bigNumberWidth(value) / 2);
+  for (const digit of digits) {
+    pen.drawImage(digit.canvas, x - 2, y - 2);
+    x += digit.width + 3;
+  }
+};
+
+const glyphCache = new Map();
+const glyph = (char, key, outlined) => {
+  const name = char + key + outlined;
+  if (glyphCache.has(name)) return glyphCache.get(name);
+  const rows = [...FONT[char]].map((digit) => {
+    const bits = parseInt(digit, 32);
+    return bits << 1 | bits;
+  });
+  const used = rows.reduce((all, bits) => all | bits, 0);
+  let high = 5;
+  let low = 0;
+  while (high > 0 && !(used >> high & 1)) high--;
+  while (low < high && !(used >> low & 1)) low++;
+  const width = high - low + 1;
+  const canvas = makeCanvas(width + 2, 10);
+  const context = canvas.getContext("2d");
+  rows.forEach((bits, y) => {
+    for (let x = 0; x < width; x++) {
+      if (!(bits >> high - x & 1)) continue;
+      context.fillStyle = PALETTE[outlined ? "k" : key];
+      if (outlined) context.fillRect(x, y, 3, 4);
+      else context.fillRect(x + 1, y + 1, 1, 1);
+    }
+  });
+  glyphCache.set(name, { canvas, width });
+  return glyphCache.get(name);
+};
+const textWidth = (text) => {
+  let width = -1;
+  for (const char of text) width += char === " " ? 4 : glyph(char, "w", false).width + 1;
+  return width;
+};
+const drawText = (context, text, x, y, key, outlined = true) => {
+  for (const pass of outlined ? [true, false] : [false]) {
+    let cursor = Math.round(x);
+    for (const char of text) {
+      if (char === " ") {
+        cursor += 4;
+        continue;
+      }
+      const cell = glyph(char, pass ? "k" : key, pass);
+      context.drawImage(cell.canvas, cursor - 1, Math.round(y) - 1);
+      cursor += cell.width + 1;
+    }
+  }
+};
+const drawCentered = (text, x, y, key) => drawText(pen, text, x - textWidth(text) / 2, y, key);
+
+const roundedPanel = (context, x, y, width, height, cut, key) => {
+  context.fillStyle = PALETTE[key];
+  for (let row = 0; row < height; row++) {
+    const edge = Math.max(0, cut - Math.min(row, height - 1 - row));
+    context.fillRect(x + edge, y + row, width - edge * 2, 1);
+  }
+};
+const drawPanel = (context, x, y, width, height, colors, pressed) => {
+  const drop = pressed ? 2 : 0;
+  context.globalAlpha = 0.35;
+  roundedPanel(context, x, y + 3, width, height, 2, "k");
+  context.globalAlpha = 1;
+  roundedPanel(context, x, y + drop, width, height - drop + 1, 2, "k");
+  roundedPanel(context, x + 1, y + drop + 1, width - 2, height - drop - 1, 1, colors.base);
+  roundedPanel(context, x + 1, y + drop + 1, width - 2, height - 4, 1, colors.light);
+  roundedPanel(context, x + 1, y + drop + 2, width - 2, height - 5, 1, colors.face);
+};
+const WARM_PANEL = { light: "Y", face: "H", base: "F" };
+const PALE_PANEL = { light: "w", face: "M", base: "L" };
+
+const paintBigButton = (label, icon) => (pressed) => {
+  const width = 78;
+  const height = 24;
+  const canvas = makeCanvas(width, height + 4);
+  const context = canvas.getContext("2d");
+  drawPanel(context, 0, 0, width, height, WARM_PANEL, pressed);
+  const shift = pressed ? 2 : 0;
+  context.fillStyle = PALETTE.G;
+  context.fillRect(2, 15 + shift, width - 4, 5);
+  const words = blockMask(label, BUTTON_BLOCK).width;
+  const start = Math.round((width - words - (icon ? 13 : 0)) / 2);
+  if (icon) {
+    context.fillStyle = PALETTE.k;
+    for (let row = 0; row < 11; row++) context.fillRect(start, 6 + shift + row, Math.min(row, 10 - row) * 2 - (row === 5 ? 1 : 0) + 1, 1);
+  }
+  paintBlockText(context, label, start + (icon ? 13 : 0), 6 + shift, BUTTON_BLOCK, "k");
+  return canvas;
+};
+
+const ICONS = {
+  pause: ["kkk..kkk", "kkk..kkk", "kkk..kkk", "kkk..kkk", "kkk..kkk", "kkk..kkk", "kkk..kkk"],
+  resume: ["kk......", "kkkk....", "kkkkkk..", "kkkkkkkk", "kkkkkk..", "kkkk....", "kk......"],
+  soundOn: ["...k..k..", "..kk...k.", "kkkk.k.k.", "kkkk.k.k.", "kkkk.k.k.", "..kk...k.", "...k..k.."],
+  soundOff: ["...k.....", "..kk.k.k.", "kkkk.k.k.", "kkkk..k..", "kkkk.k.k.", "..kk.k.k.", "...k....."]
+};
+const iconCanvases = Object.fromEntries(Object.entries(ICONS).map(([name, rows]) => [name, bakeSprite(rows, false)]));
+const TILE = 19;
+const paintTile = (iconName) => (pressed) => {
+  const canvas = makeCanvas(TILE, TILE + 3);
+  const context = canvas.getContext("2d");
+  drawPanel(context, 0, 0, TILE, TILE, PALE_PANEL, pressed);
+  const icon = iconCanvases[iconName];
+  context.drawImage(icon, Math.floor((TILE - icon.width + 1) / 2), 5 + (pressed ? 2 : 0));
+  return canvas;
+};
+
+const periodicNoise = (random, columns, rows) => {
+  const grid = Float32Array.from({ length: columns * rows }, random);
+  return (x, y) => {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const tx = smooth(x - x0);
+    const ty = smooth(y - y0);
+    const left = mod(x0, columns);
+    const right = mod(x0 + 1, columns);
+    const top = mod(y0, rows) * columns;
+    const bottom = mod(y0 + 1, rows) * columns;
+    return mix(mix(grid[top + left], grid[top + right], tx), mix(grid[bottom + left], grid[bottom + right], tx), ty);
+  };
+};
+
+const SKY_HEIGHT = 720;
+const SKY_MARGIN = 24;
+const PINK_SKY = ["a", "a", "b", "c", "d", "e"];
+const TEAL_SKY = ["a", "a", "b", "i", "j", "l"];
+const paintSky = (width) => {
+  const canvas = makeCanvas(width + SKY_MARGIN * 2, SKY_HEIGHT);
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(canvas.width, canvas.height);
+  const pixels = new Uint32Array(image.data.buffer);
+  const random = randomFrom(41);
+  const large = periodicNoise(random, 16, 9);
+  const middle = periodicNoise(random, 32, 24);
+  const small = periodicNoise(random, 64, 60);
+  const pink = PINK_SKY.map((key) => SHADES[0][INDEX[key]]);
+  const teal = TEAL_SKY.map((key) => SHADES[0][INDEX[key]]);
+  for (let y = 0; y < SKY_HEIGHT; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      const warp = large(x / 80, y / 80);
+      const cloud = warp * 0.5 + middle(x / 30 + warp * 2, y / 30) * 0.32 + small(x / 12, y / 12) * 0.18;
+      const band = 0.5 + 0.5 * Math.cos(y / SKY_HEIGHT * TAU * 3 - (x - canvas.width / 2) * 0.009 + warp * 3.4);
+      const glow = clamp((cloud - 0.3) * 1.5 * (0.35 + band * 0.9) + band * 0.2, 0, 0.999);
+      const level = clamp(Math.floor(glow * 5 + 0.75 + (dither(x, y) - 0.5) * 0.62), 0, 5);
+      const hue = Math.sin(y / SKY_HEIGHT * TAU * 2 + 2.2 + x * 0.008) + (warp - 0.5) * 1.6 + (dither(x, y) - 0.5) * 0.3;
+      pixels[y * canvas.width + x] = (hue > 0.15 ? teal : pink)[level];
+    }
+  }
+  context.putImageData(image, 0, 0);
+  for (let n = 0; n < width * 1.1; n++) {
+    context.fillStyle = PALETTE[["L", "s", "h", "d", "r"][n % 5]];
+    context.fillRect(Math.floor(random() * canvas.width), Math.floor(random() * SKY_HEIGHT), 1, 1);
+  }
+  return canvas;
+};
+
+const drawTier = (context, puffs, ramp) => {
+  const layers = [[0, 1], [2, 1], [0.34, 0.95], [0.72, 0.9]];
+  ramp.forEach((key, i) => {
+    context.fillStyle = PALETTE[key];
+    const [sink, size] = layers[i];
+    for (const puff of puffs) fillDisc(context, puff.x + (i > 1 ? puff.radius * 0.1 : 0), puff.y + (i > 1 ? puff.radius * sink : sink), puff.radius * size);
+  });
+};
+
+const paintCloudBank = (width, height, ramp, random, crest) => {
+  const canvas = makeCanvas(width, height);
+  const context = canvas.getContext("2d");
+  for (const tier of [0, 1]) {
+    const puffs = [];
+    for (let x = between(random, 0, 12); x < width - 6; x += between(random, 13, 27)) {
+      const hill = Math.sin(x / width * TAU * 2 + crest + tier * 1.7) * 0.5 + Math.sin(x / width * TAU * 3 + crest * 2) * 0.5;
+      const radius = between(random, 9, 22);
+      for (const shift of [-width, 0, width]) puffs.push({ x: x + shift, y: 34 + tier * 17 - hill * 9, radius });
+    }
+    context.fillStyle = PALETTE[ramp[3]];
+    drawTier(context, puffs, ramp);
+    context.fillRect(0, 66 + tier * 17, width, height);
+  }
+  return canvas;
+};
+
+const paintCloudCluster = (width, height, ramp, random) => {
+  const canvas = makeCanvas(width, height);
+  const context = canvas.getContext("2d");
+  const floor = Math.round(height * 0.8);
+  for (const tier of [0, 1, 2]) {
+    const spread = width * (0.27 + tier * 0.085);
+    const tallest = height * (0.33 - tier * 0.065);
+    const puffs = [];
+    let taper = 0;
+    for (let x = -spread; x < spread; x += tallest * taper * between(random, 0.7, 1.15)) {
+      taper = 1 - (x / spread) ** 2 * 0.72;
+      const radius = tallest * taper * between(random, 0.75, 1.1);
+      puffs.push({ x: width / 2 + x, y: Math.max(radius + 1, floor - tallest * (1.55 - tier * 0.62) * taper + between(random, -2, 2)), radius });
+    }
+    drawTier(context, puffs, ramp);
+  }
+  for (let y = floor; y < height; y++) {
+    const step = y - floor;
+    const lane = step >> 1;
+    for (let x = 0; x < width; x++) {
+      const wisp = Math.sin(x * 0.13 + lane * 2.1) + Math.sin(x * 0.05 + lane);
+      if (step > 1 && wisp < step * 0.32 - 0.6) context.clearRect(x, y, 1, 1);
+    }
+  }
+  return canvas;
+};
+
+const paintGiant = (radius, bands, ringKeys, tilt, craters) => {
+  const reach = Math.ceil(radius * (ringKeys ? 2.1 : 1)) + 2;
+  const size = reach * 2;
+  const cells = new Uint8Array(size * size);
+  const random = randomFrom(radius * 13);
+  const holes = craters ? scatterSpots(random, radius, craters, radius * 0.1, radius * 0.26) : [];
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x + 0.5 - reach;
+      const dy = y + 0.5 - reach;
+      const u = dx * cos + dy * sin;
+      const v = dy * cos - dx * sin;
+      const distance = Math.hypot(dx, dy);
+      let key = "";
+      if (distance <= radius) {
+        const band = Math.floor((v / radius * 0.5 + 0.5 + Math.sin(u / radius * 4) * 0.025) * bands.length * 1.999);
+        key = bands[band % bands.length];
+        const hole = spotColor(holes, dx, dy, [DARKER[key], DARKER[key], key]);
+        key = hole || key;
+        const height = Math.sqrt(1 - (distance / radius) ** 2);
+        const light = -dx / radius * 0.62 - dy / radius * 0.5 + height * 0.5 + (dither(x, y) - 0.5) * 0.22;
+        if (light < 0.08) key = DARKER[key];
+        if (light < -0.35) key = DARKER[key];
+        if (light < -0.35) key = DARKER[key];
+      }
+      if (ringKeys) {
+        const ring = Math.hypot(u, v * 3.6) / radius;
+        const inFront = v > 0 || distance > radius;
+        if (ring > 1.32 && ring < 2 && inFront) {
+          const lane = Math.floor((ring - 1.32) / 0.68 * ringKeys.length);
+          if (ringKeys[lane] !== ".") key = ringKeys[lane];
+        } else if (distance <= radius && v > -radius * 0.02 && ring > 1.05 && ring <= 1.32) key = DARKER[key];
+      }
+      if (key) cells[y * size + x] = INDEX[key];
+    }
+  }
+  return paintCells(cells, size, size, false);
+};
+
+const canvas = document.getElementById("scene");
+const pen = canvas.getContext("2d", { alpha: false });
+const live = document.getElementById("live");
+const insetProbe = document.getElementById("insets");
+const buttons = Object.fromEntries(["pause", "sound", "play", "retry"].map((id) => [id, document.getElementById(id)]));
+const calmQuery = matchMedia("(prefers-reduced-motion: reduce)");
+
+const view = { width: 320, height: 200, scale: 4, ratio: 1, top: 0, right: 0, bottom: 0, left: 0, wide: true };
+const layout = {};
+const art = {
+  star: bakeSprite(SPRITES.star),
+  crown: bakeSprite(SPRITES.crown),
+  satellite: bakeSprite(SPRITES.satellite),
+  giant: paintGiant(30, ["h", "f", "h", "e", "f", "e"], ["y", "L", ".", "L", "d"], -0.42, 0),
+  blueGiant: paintGiant(24, ["r", "q", "r", "q", "q"], ["M", ".", "L"], 0.5, 0),
+  tealMoon: paintGiant(11, ["l"], null, 0, 6),
+  pinkMoon: paintGiant(7, ["L"], null, 0, 4),
+  sky: null,
+  banks: [],
+  clusters: []
+};
+const LOGOS = {
+  titleWide: ["PLANET PiP", 6, { arc: 5 }],
+  titleTop: ["PLANET", 6, { arc: 4 }],
+  titleBottom: ["PiP", 0],
+  overWide: ["GAME OVER", 4],
+  overTop: ["GAME", 4],
+  overBottom: ["OVER", 0],
+  pausedWide: ["PAUSED", 6]
+};
+const logoCache = new Map();
+const logoNamed = (name) => {
+  const large = view.roomy && name.endsWith("Wide");
+  const key = name + large;
+  if (!logoCache.has(key)) {
+    const [text, warmFrom, style] = LOGOS[name];
+    logoCache.set(key, paintLogo(text, warmFrom, { ...style, ...large ? LARGE_LOGO : {} }));
+  }
+  return logoCache.get(key);
+};
+const spikySource = squareSource(SPRITES.spiky, 20);
+const spikySpinner = makeSpinner(20);
+const pipSpinner = makeSpinner(38);
+const heroSpinner = makeSpinner(38 * HERO_ZOOM);
+
+const world = {
+  phase: "title",
+  clock: 0,
+  phaseTime: 0,
+  score: 0,
+  best: 0,
+  hops: 0,
+  combo: 0,
+  jumped: false,
+  newBest: false,
+  freeze: 0,
+  ready: 0,
+  shake: 0,
+  scorePop: 0,
+  drop: 0,
+  reveal: 1,
+  zoom: HERO_ZOOM,
+  aimed: null,
+  scroll: 0,
+  bank: 1,
+  cameraX: 0,
+  cameraY: 0,
+  planets: [],
+  nextIndex: 0,
+  side: 1,
+  themes: [],
+  hazardRest: 0,
+  popups: [],
+  pulses: [],
+  comet: null,
+  cometTimer: 1.2
+};
+const pip = { mode: "run", planet: null, angle: UP, x: 0, y: 0, vx: 0, vy: 0, up: UP, facing: 1, travel: 0, guard: 0, squash: 0, stride: 0, spinRate: 0, from: null, screenX: 0, screenY: 0 };
+
+const PARTICLE_COUNT = 180;
+const particles = Array.from({ length: PARTICLE_COUNT }, () => ({ life: 0, span: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, key: "w", drag: 0, plus: false }));
+let particleCursor = 0;
+const emit = (x, y, vx, vy, span, key, size = 1, drag = 1.5, plus = false) => {
+  const particle = particles[particleCursor];
+  particleCursor = (particleCursor + 1) % PARTICLE_COUNT;
+  Object.assign(particle, { x, y, vx, vy, life: span, span, key, size, drag, plus });
+};
+const burst = (x, y, count, speed, keys, span = 0.5) => {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * TAU;
+    const pace = speed * between(Math.random, 0.35, 1);
+    emit(x, y, Math.cos(angle) * pace, Math.sin(angle) * pace, span * between(Math.random, 0.6, 1.2), keys[i % keys.length], Math.random() < 0.35 ? 2 : 1, 2.5);
+  }
+};
+
+const sound = { context: null, output: null, noise: null, on: true };
+const wakeSound = () => {
+  if (!sound.on) return;
+  try {
+    if (!sound.context) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      sound.context = new Context();
+      sound.output = sound.context.createGain();
+      sound.output.gain.value = 0.32;
+      sound.output.connect(sound.context.destination);
+      const length = sound.context.sampleRate * 0.5;
+      sound.noise = sound.context.createBuffer(1, length, sound.context.sampleRate);
+      const samples = sound.noise.getChannelData(0);
+      for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    if (sound.context.state === "suspended") sound.context.resume();
+  } catch {
+    sound.on = false;
+  }
+};
+const tone = (from, to, length, volume, type = "sine", delay = 0) => {
+  if (!sound.on || !sound.context) return;
+  const start = sound.context.currentTime + delay;
+  const oscillator = sound.context.createOscillator();
+  const gain = sound.context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  oscillator.connect(gain).connect(sound.output);
+  oscillator.start(start);
+  oscillator.stop(start + length + 0.02);
+};
+const hush = (length, volume, cutoff) => {
+  if (!sound.on || !sound.context) return;
+  const start = sound.context.currentTime;
+  const source = sound.context.createBufferSource();
+  const filter = sound.context.createBiquadFilter();
+  const gain = sound.context.createGain();
+  source.buffer = sound.noise;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(cutoff, start);
+  filter.frequency.exponentialRampToValueAtTime(90, start + length);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  source.connect(filter).connect(gain).connect(sound.output);
+  source.start(start);
+  source.stop(start + length);
+};
+const SCALE_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const note = (step, base = 392) => base * 2 ** (SCALE_STEPS[clamp(step, 0, SCALE_STEPS.length - 1)] / 12);
+const play = {
+  button: () => tone(520, 700, 0.09, 0.2, "triangle"),
+  jump: () => {
+    tone(300, 640, 0.17, 0.26, "sine");
+    hush(0.12, 0.08, 1800);
+  },
+  land: () => {
+    tone(note(0), note(0) * 0.99, 0.18, 0.24, "triangle");
+    tone(150, 80, 0.1, 0.3, "sine");
+  },
+  perfect: (combo) => {
+    tone(note(combo), note(combo), 0.28, 0.24, "triangle");
+    tone(note(combo + 2), note(combo + 2), 0.36, 0.2, "sine", 0.07);
+    tone(note(combo + 3) * 2, note(combo + 3) * 2, 0.3, 0.07, "sine", 0.12);
+  },
+  star: () => [0, 2, 4].forEach((step, i) => { tone(note(step, 784), note(step, 784), 0.16, 0.13, "sine", i * 0.05); }),
+  crack: () => hush(0.18, 0.22, 500),
+  burst: () => hush(0.45, 0.6, 1400),
+  hit: () => {
+    hush(0.2, 0.5, 900);
+    tone(240, 70, 0.3, 0.32, "triangle");
+  },
+  lost: () => {
+    tone(520, 190, 0.6, 0.2, "sine");
+    tone(390, 140, 0.7, 0.13, "triangle", 0.08);
+  },
+  newBest: () => [0, 2, 3, 5, 7].forEach((step, i) => { tone(note(step, 523), note(step, 523), 0.3, 0.17, "triangle", 0.35 + i * 0.09); }),
+  ready: () => tone(660, 660, 0.08, 0.14, "triangle")
+};
+
+const readBest = () => {
+  try {
+    return Number(localStorage.getItem(BEST_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+const saveBest = (value) => {
+  try {
+    localStorage.setItem(BEST_KEY, String(value));
+  } catch {
+    return;
+  }
+};
+
+const spinnerPool = [];
+const releasePlanet = (planet) => {
+  spinnerPool.push(planet.spinner);
+  planet.spinner = null;
+};
+const takeSpinner = (size) => {
+  const found = spinnerPool.findIndex((spinner) => spinner.size === size);
+  const spinner = found >= 0 ? spinnerPool.splice(found, 1)[0] : makeSpinner(size);
+  if (spinnerPool.length > 12) spinnerPool.shift();
+  spinner.key = "";
+  return spinner;
+};
+
+const easiness = (index) => clamp(1 - (index - 1) / EASY_HOPS, 0, 1);
+const hardness = (index) => smooth(clamp(index / HARDEST_AT_HOP, 0, 1));
+const nextTheme = (index) => {
+  if (index === 0) return "grass";
+  if (index <= THEME_ORDER.length) return THEME_ORDER[index - 1];
+  if (!world.themes.length) {
+    const last = world.planets.at(-1).theme;
+    const bag = Object.keys(THEMES).sort(() => Math.random() - 0.5);
+    if (bag.at(-1) === last) bag.unshift(bag.pop());
+    world.themes = bag;
+  }
+  return world.themes.pop();
+};
+
+const addPlanet = () => {
+  const index = world.nextIndex++;
+  const hard = hardness(index);
+  const previous = world.planets.at(-1);
+  const theme = nextTheme(index);
+  const radius = index === 0 ? HOME_RADIUS : Math.round(mix(RADIUS_START, RADIUS_END, hard) + (index > 3 ? between(Math.random, -2, 2) : 0));
+  let x = 0;
+  let y = 0;
+  if (previous) {
+    if (index > 2 && Math.random() < 0.3 && Math.abs(x) < 60) world.side *= 1;
+    else world.side *= -1;
+    if (Math.abs(previous.x) > 55) world.side = -Math.sign(previous.x);
+    const aside = index === 1 ? HOME_GAP_SIDE : between(Math.random, GAP_SIDE_MIN, GAP_SIDE_MAX);
+    x = previous.x + world.side * aside;
+    y = previous.y - (index === 1 ? HOME_GAP_UP : mix(GAP_UP_START, GAP_UP_END, hard));
+  }
+  const reversed = index >= REVERSE_FROM ? Math.random() < 0.5 : index % 2 === 1 && index > 2;
+  const planet = {
+    index,
+    theme,
+    radius,
+    x,
+    y,
+    ring: radius + Math.round(mix(CATCH_START, CATCH_END, hard) + easiness(index) * EASY_CATCH),
+    turn: reversed ? -1 : 1,
+    speed: index === 0 ? HOME_SPIN : mix(SPIN_START, SPIN_END, hard) * mix(1, EASY_SPIN, easiness(index)) * between(Math.random, 0.96, 1.04),
+    rotation: 0,
+    stood: 0,
+    limit: index === 0 ? Infinity : mix(CRACK_TIME_START, CRACK_TIME_END, hard),
+    crackStage: 0,
+    cracks: Array.from({ length: 6 }, (_, i) => makeCrack(i, radius)),
+    source: planetSource(theme, radius),
+    spinner: takeSpinner((radius + PROP_ROOM) * 2),
+    puffTimer: Math.random(),
+    squash: 0,
+    hidden: index > 1 ? 1 : 0,
+    hazard: null,
+    star: null
+  };
+  const wantsHazard = index >= HAZARD_FROM && world.hazardRest <= 0 && Math.random() < mix(HAZARD_CHANCE_START, HAZARD_CHANCE_END, hard);
+  world.hazardRest = wantsHazard ? 1 : world.hazardRest - 1;
+  if (wantsHazard) {
+    planet.hazard = { angle: Math.random() * TAU, speed: (Math.random() < 0.5 ? -1 : 1) * mix(1.1, 1.7, hard), orbit: radius + HAZARD_ORBIT };
+  } else if (previous && index > 1 && Math.random() < STAR_CHANCE) {
+    const heading = Math.atan2(y - previous.y, x - previous.x);
+    const along = previous.radius + PIP_ALTITUDE + 18;
+    const aside = between(Math.random, -1, 1) * mix(3, 9, hard);
+    planet.star = {
+      x: previous.x + Math.cos(heading) * along - Math.sin(heading) * aside,
+      y: previous.y + Math.sin(heading) * along + Math.cos(heading) * aside
+    };
+  }
+  world.planets.push(planet);
+  return planet;
+};
+
+const makeCrack = (index, radius) => {
+  const points = [];
+  let angle = index / 6 * TAU + between(Math.random, -0.3, 0.3);
+  for (let distance = radius - 1; distance > radius * 0.25; distance -= radius * 0.16) {
+    points.push({ distance, angle });
+    angle += between(Math.random, -0.24, 0.24);
+  }
+  return points;
+};
+
+const fillAhead = () => {
+  while (world.planets.at(-1).y > world.cameraY - 130) addPlanet();
+  while (world.planets.length > 8 && world.planets[0].y > world.cameraY + view.height + 120 && world.planets[0] !== pip.planet) releasePlanet(world.planets.shift());
+};
+
+const resetWorld = () => {
+  for (const planet of world.planets) if (planet.spinner) releasePlanet(planet);
+  Object.assign(world, { score: 0, hops: 0, combo: 0, jumped: false, newBest: false, nextIndex: 0, side: -1, themes: [], hazardRest: 0, popups: [], pulses: [], planets: [], shake: 0, ready: 0, freeze: 0 });
+  const home = addPlanet();
+  Object.assign(pip, { mode: "run", planet: home, angle: UP, up: UP, facing: 1, guard: 0, squash: 0, travel: 0, from: null });
+  placeOnPlanet();
+};
+
+const placeOnPlanet = () => {
+  const { planet } = pip;
+  pip.x = planet.x + Math.cos(pip.angle) * (planet.radius + PIP_ALTITUDE);
+  pip.y = planet.y + Math.sin(pip.angle) * (planet.radius + PIP_ALTITUDE);
+  pip.up = pip.angle;
+  pip.facing = planet.turn;
+};
+
+const cameraTarget = () => {
+  if (world.phase === "title") return { x: 0, y: -layout.planetY };
+  const planet = pip.planet;
+  const next = world.planets.find((other) => other.index === planet.index + 1) ?? planet;
+  const anchor = Math.min(view.height - planet.radius - 23 - view.bottom, view.height * 0.76);
+  return { x: (planet.x + next.x) / 2, y: planet.y - anchor };
+};
+const snapCamera = () => {
+  const target = cameraTarget();
+  world.cameraX = target.x;
+  world.cameraY = target.y;
+};
+
+const setPhase = (phase) => {
+  world.phase = phase;
+  world.phaseTime = 0;
+  refreshButtons();
+};
+
+const startRun = () => {
+  const fromTitle = world.phase === "title";
+  resetWorld();
+  setPhase("playing");
+  if (!fromTitle) {
+    snapCamera();
+    world.drop = view.height * 0.75;
+  }
+  fillAhead();
+  live.textContent = "";
+  play.button();
+};
+
+const reachFrom = (planet, x, y, dx, dy) => {
+  const toX = planet.x - x;
+  const toY = planet.y - y;
+  const along = toX * dx + toY * dy;
+  return { along, miss: Math.abs(toX * dy - toY * dx) };
+};
+const canCatch = (planet, x, y, dx, dy) => {
+  const { along, miss } = reachFrom(planet, x, y, dx, dy);
+  return along > 0 && along < 260 && miss < planet.ring + CATCH_MERCY - 1;
+};
+const aimedPlanet = () => {
+  const dx = Math.cos(pip.angle);
+  const dy = Math.sin(pip.angle);
+  return world.planets.find((planet) => planet.index > pip.planet.index && canCatch(planet, pip.x, pip.y, dx, dy));
+};
+
+const hazardPosition = (planet, ahead = 0) => {
+  const angle = planet.hazard.angle + planet.hazard.speed * ahead;
+  return { x: planet.x + Math.cos(angle) * planet.hazard.orbit, y: planet.y + Math.sin(angle) * planet.hazard.orbit };
+};
+const pathIsClear = () => {
+  const dx = Math.cos(pip.angle);
+  const dy = Math.sin(pip.angle);
+  for (const planet of world.planets) {
+    if (!planet.hazard) continue;
+    for (let ahead = 0; ahead < 0.6; ahead += 0.02) {
+      const spot = hazardPosition(planet, ahead);
+      if (Math.hypot(spot.x - pip.x - dx * JUMP_SPEED * ahead, spot.y - pip.y - dy * JUMP_SPEED * ahead) < HAZARD_HIT + 4) return false;
+    }
+  }
+  return true;
+};
+
+const jump = () => {
+  if (pip.mode !== "run" || pip.guard > 0) return;
+  world.jumped = true;
+  pip.mode = "fly";
+  pip.from = pip.planet;
+  pip.vx = Math.cos(pip.angle) * JUMP_SPEED;
+  pip.vy = Math.sin(pip.angle) * JUMP_SPEED;
+  pip.travel = 0;
+  pip.squash = -0.3;
+  pip.spinRate = pip.planet.turn * 13;
+  pip.planet.squash = 1;
+  const footX = pip.x - Math.cos(pip.angle) * PIP_ALTITUDE;
+  const footY = pip.y - Math.sin(pip.angle) * PIP_ALTITUDE;
+  for (let i = 0; i < 9; i++) {
+    const angle = pip.angle + between(Math.random, -1.3, 1.3);
+    emit(footX, footY, Math.cos(angle) * between(Math.random, 12, 46), Math.sin(angle) * between(Math.random, 12, 46), 0.4, ["w", "y", THEMES[pip.planet.theme].halo][i % 3], i % 3 ? 1 : 2, 4);
+  }
+  play.jump();
+};
+
+const popup = (text, x, y, key) => world.popups.push({ text, x, y, key, life: 0.95 });
+
+const land = (planet) => {
+  const gained = Math.max(0, planet.index - world.hops);
+  pip.mode = "run";
+  pip.planet = planet;
+  pip.angle = Math.atan2(pip.y - planet.y, pip.x - planet.x);
+  pip.guard = LAND_GUARD;
+  pip.squash = 0.34;
+  planet.squash = 1;
+  placeOnPlanet();
+  const keys = ["w", THEMES[planet.theme].halo, "y"];
+  burst(pip.x - Math.cos(pip.angle) * 8, pip.y - Math.sin(pip.angle) * 8, 10, 60, keys, 0.45);
+  if (!gained) {
+    world.combo = 0;
+    play.land();
+    return;
+  }
+  world.hops = planet.index;
+  let points = gained;
+  if (pip.perfect) {
+    world.combo++;
+    points += Math.min(world.combo, PERFECT_BONUS_MAX);
+    popup("PERFECT", planet.x, planet.y - 8, "Y");
+    popup(world.combo > 1 ? `COMBO ${world.combo}` : `+${points}`, planet.x, planet.y + 2, "w");
+    world.pulses.push({ x: planet.x, y: planet.y, from: planet.ring, life: 0.4, key: "Y" });
+    world.freeze = Math.max(world.freeze, 0.035);
+    burst(pip.x, pip.y, 14, 100, ["Y", "H", "w"], 0.6);
+    play.perfect(world.combo);
+  } else {
+    world.combo = 0;
+    if (gained > 1) popup(`SUPER +${gained}`, planet.x, planet.y - 3, "m");
+    world.pulses.push({ x: planet.x, y: planet.y, from: planet.ring, life: 0.3, key: "w" });
+    play.land();
+  }
+  addScore(points);
+};
+
+const addScore = (points) => {
+  world.score += points;
+  world.scorePop = 1;
+};
+
+const loseRun = (reason) => {
+  if (world.phase !== "playing") return;
+  pip.mode = "lost";
+  pip.spinRate = (pip.facing || 1) * 3.1;
+  world.newBest = world.score > world.best;
+  if (world.newBest) {
+    world.best = world.score;
+    saveBest(world.best);
+    play.newBest();
+  }
+  if (reason === "drift") play.lost();
+  setPhase("over");
+  live.textContent = `Game over. Score ${world.score}. ${world.newBest ? "New best!" : `Best ${world.best}.`}`;
+};
+
+const crash = () => {
+  world.freeze = HIT_STOP;
+  world.shake = 1;
+  pip.vx *= -0.3;
+  pip.vy *= -0.3;
+  burst(pip.x, pip.y, 20, 110, ["f", "h", "w", "Y"], 0.6);
+  play.hit();
+  loseRun("hit");
+};
+
+const shatter = (planet) => {
+  const theme = planet.theme;
+  const random = Math.random;
+  const keys = { grass: ["v", "B", "C"], desert: ["H", "I", "C"], ice: ["w", "s", "r"], candy: ["h", "y", "f"], mushroom: ["m", "d", "c"], lava: ["G", "B", "Y"], ocean: ["s", "r", "q"] }[theme];
+  for (let i = 0; i < 70; i++) {
+    const angle = random() * TAU;
+    const distance = Math.sqrt(random()) * planet.radius;
+    const pace = between(random, 20, 85);
+    emit(planet.x + Math.cos(angle) * distance, planet.y + Math.sin(angle) * distance, Math.cos(angle) * pace, Math.sin(angle) * pace, between(random, 0.5, 1.1), keys[i % 3], 1 + i % 4, 1.2);
+  }
+  planet.gone = true;
+  world.freeze = HIT_STOP;
+  world.shake = 1;
+  pip.vx = Math.cos(pip.angle) * 60;
+  pip.vy = Math.sin(pip.angle) * 60;
+  play.burst();
+  loseRun("drift");
+};
+
+const updateStanding = (dt) => {
+  const { planet } = pip;
+  pip.guard = Math.max(0, pip.guard - dt);
+  pip.angle = wrapAngle(pip.angle + planet.turn * planet.speed * dt);
+  pip.stride += dt * 15;
+  placeOnPlanet();
+  planet.stood += dt;
+  const progress = planet.stood / planet.limit;
+  const stage = progress < CRACK_VISIBLE_FROM ? 0 : 1 + Math.floor((progress - CRACK_VISIBLE_FROM) / (1 - CRACK_VISIBLE_FROM) * 4);
+  if (stage > planet.crackStage) {
+    planet.crackStage = stage;
+    planet.squash = 0.6;
+    burst(planet.x, planet.y, 6, 60, ["w", "I", "B"], 0.4);
+    play.crack();
+  }
+  if (progress >= 1) shatter(planet);
+};
+
+const collectStars = () => {
+  for (const planet of world.planets) {
+    const { star } = planet;
+    if (!star || Math.hypot(star.x - pip.x, star.y - pip.y) > STAR_HIT) continue;
+    planet.star = null;
+    addScore(1);
+    popup("+1", star.x, star.y - 6, "Y");
+    burst(star.x, star.y, 12, 80, ["Y", "w", "H"], 0.5);
+    play.star();
+  }
+};
+
+const updateFlight = (dt) => {
+  pip.x += pip.vx * dt;
+  pip.y += pip.vy * dt;
+  pip.travel += JUMP_SPEED * dt;
+  pip.up += pip.spinRate * dt;
+  if (Math.random() < 0.55) emit(pip.x + between(Math.random, -3, 3), pip.y + between(Math.random, -3, 3), pip.vx * 0.12, pip.vy * 0.12, 0.42, ["G", "H", "Y", "h"][Math.floor(Math.random() * 4)], Math.random() < 0.4 ? 2 : 1, 2);
+  collectStars();
+  const dx = pip.vx / JUMP_SPEED;
+  const dy = pip.vy / JUMP_SPEED;
+  let hopeful = false;
+  for (const planet of world.planets) {
+    if (planet.hazard) {
+      const spot = hazardPosition(planet);
+      if (Math.hypot(spot.x - pip.x, spot.y - pip.y) < HAZARD_HIT) {
+        crash();
+        return;
+      }
+    }
+    if (planet === pip.from || planet.gone) continue;
+    if (Math.hypot(planet.x - pip.x, planet.y - pip.y) < planet.ring + CATCH_MERCY) {
+      pip.perfect = reachFrom(planet, pip.x, pip.y, dx, dy).miss < planet.ring * PERFECT_ZONE;
+      pip.mode = "pull";
+      pip.planet = planet;
+      return;
+    }
+    if (canCatch(planet, pip.x, pip.y, dx, dy)) hopeful = true;
+  }
+  if (!hopeful && pip.travel > 74) loseRun("drift");
+};
+
+const updatePull = (dt) => {
+  const { planet } = pip;
+  const toX = planet.x - pip.x;
+  const toY = planet.y - pip.y;
+  const distance = Math.hypot(toX, toY);
+  const turn = Math.min(1, PULL_TURN * dt);
+  const vx = mix(pip.vx / PULL_SPEED, toX / distance, turn);
+  const vy = mix(pip.vy / PULL_SPEED, toY / distance, turn);
+  const length = Math.hypot(vx, vy);
+  pip.vx = vx / length * PULL_SPEED;
+  pip.vy = vy / length * PULL_SPEED;
+  pip.x += pip.vx * dt + toX / distance * 40 * dt;
+  pip.y += pip.vy * dt + toY / distance * 40 * dt;
+  pip.up += wrapAngle(Math.atan2(-toY, -toX) - pip.up) * Math.min(1, 24 * dt);
+  collectStars();
+  if (Math.hypot(planet.x - pip.x, planet.y - pip.y) <= planet.radius + PIP_ALTITUDE) land(planet);
+};
+
+const updatePlanets = (dt) => {
+  for (const planet of world.planets) {
+    const running = pip.mode === "run" && pip.planet === planet;
+    planet.rotation -= planet.turn * planet.speed * (world.phase === "title" ? 0.2 : running ? 0.28 : 0.22) * dt;
+    planet.squash = Math.max(0, planet.squash - dt * 5);
+    if (planet.hazard) planet.hazard.angle += planet.hazard.speed * dt;
+    const theme = THEMES[planet.theme];
+    planet.puffTimer -= dt;
+    if (planet.puffTimer > 0 || planet.gone) continue;
+    planet.puffTimer = between(Math.random, 0.16, 0.34);
+    if (theme.smoke && planet.source.plumes.length) {
+      const plume = planet.source.plumes[Math.floor(Math.random() * planet.source.plumes.length)];
+      const angle = plume.angle + planet.rotation;
+      const distance = planet.radius + plume.height;
+      const glowing = planet.theme === "lava" && Math.random() < 0.5;
+      emit(planet.x + Math.cos(angle) * distance, planet.y + Math.sin(angle) * distance, Math.cos(angle) * 11, Math.sin(angle) * 11, glowing ? 0.7 : 1.3, glowing ? "G" : theme.smoke, glowing ? 1 : 2, 0.4);
+    } else if (theme.glint && Math.random() < 0.5) {
+      const angle = Math.random() * TAU;
+      const distance = planet.radius + between(Math.random, 3, 14);
+      emit(planet.x + Math.cos(angle) * distance, planet.y + Math.sin(angle) * distance, Math.cos(angle) * 4, Math.sin(angle) * 4, 0.6, theme.glint, 1, 0, planet.theme === "ice");
+    }
+  }
+};
+
+const fade = (list, dt) => {
+  for (let i = list.length - 1; i >= 0; i--) {
+    list[i].life -= dt;
+    if (list[i].life <= 0) list.splice(i, 1);
+  }
+};
+
+const updateEffects = (dt) => {
+  for (const particle of particles) {
+    if (particle.life <= 0) continue;
+    particle.life -= dt;
+    const drag = Math.max(0, 1 - particle.drag * dt);
+    particle.vx *= drag;
+    particle.vy *= drag;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+  }
+  fade(world.popups, dt);
+  fade(world.pulses, dt);
+  world.shake = Math.max(0, world.shake - dt * 4);
+  world.scorePop = Math.max(0, world.scorePop - dt * 5);
+  pip.squash += (0 - pip.squash) * Math.min(1, dt * 11);
+  world.cometTimer -= dt;
+  if (world.comet) {
+    world.comet.x += world.comet.vx * dt;
+    world.comet.y += world.comet.vy * dt;
+    if (world.comet.y > view.height + 60) world.comet = null;
+  } else if (world.cometTimer <= 0) {
+    const left = Math.random() < 0.5;
+    world.comet = { x: left ? view.width * 0.05 : view.width * 0.95, y: -20, vx: (left ? 1 : -1) * between(Math.random, 55, 85), vy: between(Math.random, 45, 60) };
+    world.cometTimer = between(Math.random, 5, 9);
+  }
+};
+
+const updateCamera = (dt) => {
+  if (world.phase !== "over") {
+    const target = cameraTarget();
+    const follow = Math.min(1, dt * (world.phase === "title" ? 9 : 5.2));
+    world.cameraX += (target.x - world.cameraX) * follow;
+    world.cameraY += (target.y - world.cameraY) * follow;
+  }
+  const dropGoal = world.phase === "over" ? view.height + 90 : 0;
+  world.drop += (dropGoal - world.drop) * Math.min(1, dt * (world.phase === "over" ? 4.5 : 9));
+  world.reveal = world.phase === "title" ? 1 : world.reveal * Math.max(0, 1 - dt * 8);
+  const bankGoal = world.phase === "title" || world.phase === "over" ? 1 : 0;
+  world.bank += (bankGoal - world.bank) * Math.min(1, dt * 3.5);
+  world.scroll = -world.cameraY + world.drop * 0.7;
+  const zoomGoal = world.phase === "title" || world.phase === "over" ? HERO_ZOOM : 1;
+  world.zoom += (zoomGoal - world.zoom) * Math.min(1, dt * (zoomGoal > 1 ? 4 : 10));
+  hideBehindScore(dt);
+};
+
+const hideBehindScore = (dt) => {
+  for (const planet of world.planets) {
+    const top = planet.y - world.cameraY - planet.radius - 13;
+    const waits = planet.index > pip.planet.index + 1 && top < SCORE_BOTTOM + view.top;
+    planet.hidden += ((waits ? 1 : 0) - planet.hidden) * Math.min(1, dt * 9);
+  }
+};
+
+const updateDrift = (dt) => {
+  pip.up += pip.spinRate * dt;
+  pip.spinRate = mix(pip.spinRate, (pip.spinRate < 0 ? -1 : 1) * 0.9, Math.min(1, dt * 1.6));
+  const pull = Math.min(1, dt * 4.2);
+  pip.screenX += (view.width / 2 - pip.screenX) * pull;
+  pip.screenY += (layout.overPipY + Math.sin(world.clock * 1.8) * 2 - pip.screenY) * pull;
+};
+
+const update = (dt) => {
+  world.clock += dt;
+  world.phaseTime += dt;
+  if (world.phase === "playing") {
+    if (pip.mode === "run") updateStanding(dt);
+    else if (pip.mode === "fly") updateFlight(dt);
+    else if (pip.mode === "pull") updatePull(dt);
+    if (world.phase === "playing") fillAhead();
+  } else if (world.phase === "title") {
+    pip.stride += dt * 9;
+  } else if (world.phase === "over") {
+    updateDrift(dt);
+  }
+  updatePlanets(dt);
+  updateEffects(dt);
+  updateCamera(dt);
+};
+
+const pauseRun = () => {
+  if (world.phase !== "playing") return;
+  setPhase("paused");
+};
+const resumeRun = () => {
+  if (world.phase !== "paused") return;
+  world.ready = READY_TIME;
+  setPhase("playing");
+  play.ready();
+};
+
+const act = () => {
+  wakeSound();
+  if (world.phase === "title") startRun();
+  else if (world.phase === "paused") resumeRun();
+  else if (world.phase === "over") {
+    if (world.phaseTime > RETRY_LOCK) startRun();
+  } else if (world.ready <= 0) jump();
+};
+
+const drawLayer = (image, y, x = 0) => {
+  const top = Math.round(mod(y, image.height));
+  for (let at = top - image.height; at < view.height; at += image.height) pen.drawImage(image, Math.round(x), at);
+};
+
+const floaters = [
+  { art: "giant", side: 0.86, y: 0.52, speed: 0.16, period: 1150 },
+  { art: "tealMoon", side: 0.13, y: 0.36, speed: 0.13, period: 760 },
+  { art: "pinkMoon", side: 0.73, y: 0.16, speed: 0.1, period: 560 },
+  { art: "blueGiant", side: 0.1, y: -1.6, speed: 0.16, period: 1150 }
+];
+
+const drawFloaters = () => {
+  for (const floater of floaters) {
+    const image = art[floater.art];
+    const margin = image.height / 2 + 4;
+    const y = mod(floater.y * view.height + world.scroll0 * floater.speed + margin, Math.max(floater.period, view.height + margin * 2)) - margin;
+    if (y > view.height + margin) continue;
+    pen.drawImage(image, Math.round(floater.side * view.width - image.width / 2 - world.cameraX * floater.speed), Math.round(y - image.height / 2));
+  }
+};
+
+const starRandom = randomFrom(7);
+const twinkles = Array.from({ length: 64 }, (_, i) => ({ x: starRandom(), y: starRandom(), depth: 0.2 + (i % 3) * 0.07, phase: starRandom() * TAU, big: i % 4 === 0, key: ["w", "s", "h", "Y"][i % 4] }));
+const drawTwinkles = () => {
+  const span = view.height + 20;
+  for (const star of twinkles) {
+    const x = Math.round(mod(star.x * view.width - world.cameraX * star.depth, view.width));
+    const y = Math.round(mod(star.y * span + world.scroll0 * star.depth, span)) - 10;
+    const glow = calmQuery.matches ? 0.5 : Math.sin(world.clock * 1.7 + star.phase);
+    pen.fillStyle = PALETTE[star.key];
+    if (star.big && glow > -0.2) {
+      const reach = glow > 0.75 ? 2 : 1;
+      pen.fillRect(x - reach, y, reach * 2 + 1, 1);
+      pen.fillRect(x, y - reach, 1, reach * 2 + 1);
+    } else if (glow > -0.75) pen.fillRect(x, y, 1, 1);
+  }
+};
+
+const drawClusters = () => {
+  const span = 520;
+  art.clusters.forEach((cluster, i) => {
+    const x = cluster.left ? -cluster.image.width * cluster.tuck : view.width - cluster.image.width * (1 - cluster.tuck);
+    const y = mod(cluster.y + world.scroll0 * cluster.depth, Math.max(span, view.height + 120)) - 80;
+    if (y > view.height) return;
+    const float = calmQuery.matches ? 0 : Math.sin(world.clock * 0.25 + i * 2) * 4;
+    pen.drawImage(cluster.image, Math.round(x - world.cameraX * cluster.depth + float), Math.round(y));
+  });
+};
+
+const drawBanks = () => {
+  if (world.bank < 0.01) return;
+  art.banks.forEach((bank, i) => {
+    const sink = (1 - world.bank) * (bank.image.height + 30) * (1 + i * 0.25);
+    const y = Math.round(view.height - bank.show + sink);
+    const slide = mod(world.clock * (calmQuery.matches ? 0 : bank.drift) - world.cameraX * bank.depth, bank.image.width);
+    for (let x = Math.round(slide) - bank.image.width; x < view.width; x += bank.image.width) pen.drawImage(bank.image, x, y);
+  });
+};
+
+const drawComet = () => {
+  const { comet } = world;
+  if (!comet) return;
+  const length = Math.hypot(comet.vx, comet.vy);
+  const keys = ["w", "w", "s", "s", "r", "r", "q", "q"];
+  for (let i = 30; i >= 0; i--) {
+    const x = Math.round(comet.x - comet.vx / length * i);
+    const y = Math.round(comet.y - comet.vy / length * i);
+    if (i > 16 && (x + y) % 2) continue;
+    pen.fillStyle = PALETTE[keys[Math.min(7, i >> 2)]];
+    const size = i < 4 ? 3 : i < 12 ? 2 : 1;
+    pen.fillRect(x, y, size, size);
+  }
+};
+
+const drawSatellite = () => {
+  const x = mod(world.clock * 7 + 40, view.width + 60) - 30;
+  const y = mod(view.height * 0.31 + world.scroll0 * 0.32, view.height * 2.4) - 10;
+  if (y < view.height) pen.drawImage(art.satellite, Math.round(x), Math.round(y + Math.sin(world.clock * 0.6) * 3));
+};
+
+const drawBackdrop = () => {
+  world.scroll0 = world.scroll + layout.planetY * -1;
+  drawLayer(art.sky, world.scroll0 * 0.06 + layout.skyStart, -SKY_MARGIN - clamp(world.cameraX * 0.06, -SKY_MARGIN, SKY_MARGIN));
+  drawTwinkles();
+  drawFloaters();
+  drawComet();
+  drawClusters();
+  drawSatellite();
+  drawBanks();
+};
+
+const plotRing = (x, y, radius, key, dashes, phase, share) => {
+  pen.fillStyle = PALETTE[key];
+  for (const point of pointsOnCircle(radius)) {
+    if (dashes && mod(point.angle * dashes / TAU + phase, 1) > share) continue;
+    pen.fillRect(x + point.x, y + point.y, 1, 1);
+  }
+};
+
+const drawLine = (x0, y0, x1, y1, size) => {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= steps; i++) pen.fillRect(Math.round(mix(x0, x1, i / steps)), Math.round(mix(y0, y1, i / steps)), size, size);
+};
+const drawCracks = (planet, x, y) => {
+  if (!planet.crackStage) return;
+  const progress = planet.stood / planet.limit;
+  const hot = progress > 0.8 && Math.floor(world.clock * 8) % 2 === 0;
+  const count = Math.min(6, planet.crackStage + 2);
+  for (const pass of [0, 1]) {
+    pen.fillStyle = PALETTE[pass ? hot ? "Y" : "F" : "k"];
+    for (let i = 0; i < count; i++) {
+      const points = planet.cracks[i * 5 % 6];
+      const visible = Math.min(points.length - 1, planet.crackStage + 1);
+      for (let p = 0; p < visible; p++) {
+        const from = points[p];
+        const to = points[p + 1];
+        drawLine(
+          x + Math.cos(from.angle + planet.rotation) * from.distance,
+          y + Math.sin(from.angle + planet.rotation) * from.distance,
+          x + Math.cos(to.angle + planet.rotation) * to.distance,
+          y + Math.sin(to.angle + planet.rotation) * to.distance,
+          pass ? 1 : 3
+        );
+      }
+      if (!pass) continue;
+    }
+  }
+};
+
+const exitShift = (planet) => planet.y > pip.y - 12 ? world.drop : -world.drop - world.reveal * 150 - planet.hidden * 110;
+
+const drawPlanet = (planet, shiftX, shiftY) => {
+  const nervous = planet.crackStage >= 3 && pip.planet === planet && !calmQuery.matches ? Math.round(Math.sin(world.clock * 70)) : 0;
+  const x = Math.round(planet.x + shiftX) + nervous;
+  const y = Math.round(planet.y + shiftY);
+  const reach = planet.ring + 22;
+  if (planet.gone || y < -reach || y > view.height + reach) return;
+  const theme = THEMES[planet.theme];
+  const isTarget = world.phase === "playing" && planet.index > pip.planet.index && pip.mode === "run";
+  if (world.phase !== "title") {
+    pen.drawImage(haloFor(planet.ring, theme.halo), x - planet.ring, y - planet.ring);
+    if (planet.index > world.hops) plotRing(x, y, planet.ring, isTarget && planet === world.aimed ? "Y" : isTarget && planet.index === pip.planet.index + 1 ? "w" : theme.halo, 20, -planet.turn * world.clock * 0.9, 0.5);
+  }
+  if (planet.hazard) plotRing(x, y, planet.hazard.orbit, "f", 26, 0, 0.18);
+  const { spinner } = planet;
+  const steps = Math.ceil((planet.radius + 6) * TAU);
+  const step = mod(Math.round(planet.rotation / TAU * steps), steps);
+  if (spinner.key !== step) {
+    spinner.key = step;
+    spin(spinner, planet.source, step / steps * TAU, 1, 1, 1, levelsFor(planet.radius, spinner.size));
+  }
+  pen.drawImage(spinner.canvas, x - spinner.size / 2, y - spinner.size / 2);
+  drawCracks(planet, x, y);
+};
+
+const drawHazard = (planet, shiftX, shiftY) => {
+  if (!planet.hazard) return;
+  const spot = hazardPosition(planet);
+  const lean = Math.round(Math.sin(world.clock * 3 + planet.index) * 2) * 0.16;
+  spin(spikySpinner, spikySource, lean, 1, 1, 1, null);
+  pen.drawImage(spikySpinner.canvas, Math.round(spot.x + shiftX) - 10, Math.round(spot.y + shiftY) - 10);
+};
+
+const drawStar = (planet, shiftX, shiftY) => {
+  const { star } = planet;
+  if (!star) return;
+  const x = Math.round(star.x + shiftX);
+  const y = Math.round(star.y + shiftY + Math.sin(world.clock * 4 + planet.index) * 1.5);
+  pen.drawImage(art.star, x - 5, y - 5);
+  const phase = mod(world.clock * 1.3 + planet.index * 0.37, 1);
+  if (phase > 0.35) return;
+  pen.fillStyle = PALETTE.w;
+  pen.fillRect(x + 3, y - 6, 3, 1);
+  pen.fillRect(x + 4, y - 7, 1, 3);
+};
+
+const isGuided = () => world.hops < LONG_AIM_HOPS;
+const drawAim = (shiftX, shiftY) => {
+  if (world.phase !== "playing" || pip.mode !== "run") return;
+  const guided = isGuided();
+  const target = world.aimed;
+  const length = guided ? 78 : 30;
+  const dx = Math.cos(pip.angle);
+  const dy = Math.sin(pip.angle);
+  const flow = mod(world.clock * 18, 6);
+  for (let distance = 15 + flow; distance < length; distance += 6) {
+    const x = pip.x + dx * distance;
+    const y = pip.y + dy * distance;
+    if (target && Math.hypot(target.x - x, target.y - y) < target.radius) break;
+    const size = guided && distance < 60 ? 2 : 1;
+    pen.fillStyle = PALETTE.k;
+    if (size > 1) pen.fillRect(Math.round(x + shiftX) - 1, Math.round(y + shiftY) - 1, 4, 4);
+    pen.fillStyle = PALETTE[target ? "Y" : distance > length * 0.75 ? "L" : "M"];
+    pen.fillRect(Math.round(x + shiftX), Math.round(y + shiftY), size, size);
+  }
+};
+
+const pipPose = () => {
+  const blinking = mod(world.clock, 3.1) > 2.96;
+  if (world.phase === "over") {
+    if (world.phaseTime < 0.9) return "hurt";
+    return blinking ? "floatBlink" : Math.floor(world.clock * 2.5) % 2 ? "float0" : "float1";
+  }
+  if (world.phase === "title" && mod(world.clock, 9) > 6.6) return blinking ? "blink" : mod(world.clock, 9) > 8 ? "cheer" : Math.floor(world.clock * 3) % 2 ? "idle0" : "idle1";
+  if (pip.mode === "run") return RUN_CYCLE[Math.floor(pip.stride) % RUN_CYCLE.length];
+  return Math.floor(world.clock * 12) % 2 ? "fly0" : "fly1";
+};
+const drawPip = (shiftX, shiftY) => {
+  const adrift = pip.mode === "lost";
+  const angle = pip.up - UP;
+  const step = Math.round(angle / TAU * 64) / 64 * TAU;
+  const zoom = Math.abs(world.zoom - Math.round(world.zoom)) < 0.04 ? Math.round(world.zoom) : world.zoom;
+  const spinner = zoom > 1 ? heroSpinner : pipSpinner;
+  spin(spinner, pipSource(pipPose()), step, pip.facing, zoom * (1 + pip.squash * 0.7), zoom * (1 - pip.squash), null);
+  if (!adrift) {
+    const lift = PIP_ALTITUDE * (zoom - 1);
+    pip.screenX = pip.x + Math.cos(pip.up) * lift + shiftX;
+    pip.screenY = pip.y + Math.sin(pip.up) * lift + shiftY;
+  }
+  pen.drawImage(spinner.canvas, Math.round(pip.screenX) - spinner.size / 2, Math.round(pip.screenY) - spinner.size / 2);
+};
+
+const drawParticles = (shiftX, shiftY) => {
+  for (const particle of particles) {
+    if (particle.life <= 0) continue;
+    const x = Math.round(particle.x + shiftX);
+    const y = Math.round(particle.y + shiftY);
+    const size = particle.life < particle.span * 0.35 ? Math.max(1, particle.size - 1) : particle.size;
+    pen.fillStyle = PALETTE[particle.key];
+    if (particle.plus && particle.life > particle.span * 0.3) {
+      pen.fillRect(x - 1, y, 3, 1);
+      pen.fillRect(x, y - 1, 1, 3);
+    } else pen.fillRect(x, y, size, size);
+  }
+};
+
+const drawPulses = (shiftX, shiftY) => {
+  for (const pulse of world.pulses) plotRing(Math.round(pulse.x + shiftX), Math.round(pulse.y + shiftY), Math.round(pulse.from + (0.4 - pulse.life) * 34), pulse.key, 0, 0, 1);
+};
+const drawPopups = (shiftX, shiftY) => {
+  for (const message of world.popups) {
+    if (message.life < 0.2 && Math.floor(message.life * 40) % 2) continue;
+    const rise = Math.round((1 - (message.life / 0.95) ** 3) * 7);
+    drawCentered(message.text, Math.round(message.x + shiftX), Math.round(message.y + shiftY) - rise, message.key);
+  }
+};
+
+const drawWorld = () => {
+  const jolt = calmQuery.matches ? 0 : world.shake * 3;
+  const shiftX = Math.round(view.width / 2 - world.cameraX + Math.sin(world.clock * 90) * jolt);
+  const steadyY = Math.round(Math.cos(world.clock * 77) * jolt - world.cameraY);
+  const shiftY = steadyY + Math.round(world.drop);
+  world.aimed = world.phase === "playing" && pip.mode === "run" && isGuided() ? aimedPlanet() : null;
+  const shown = world.phase === "title" ? world.planets.slice(0, 1) : world.planets;
+  for (const draw of [drawPlanet, drawStar, drawHazard]) {
+    for (const planet of shown) draw(planet, shiftX, steadyY + Math.round(exitShift(planet)));
+  }
+  drawAim(shiftX, shiftY);
+  drawPulses(shiftX, shiftY);
+  drawParticles(shiftX, shiftY);
+  if (world.phase !== "over") drawPip(shiftX, shiftY);
+  drawPopups(shiftX, shiftY);
+};
+
+const drawLogo = (name, x, y) => {
+  const logo = logoNamed(name);
+  pen.drawImage(logo.canvas, Math.round(x) - logo.offsetX, Math.round(y) - logo.top);
+};
+
+const drawHint = (goal, y) => {
+  const before = "TAP OR PRESS";
+  const key = "SPACE";
+  const chip = textWidth(key) + 8;
+  const total = textWidth(before) + textWidth(goal) + chip + 10;
+  if (total > view.width - 24) {
+    drawCentered(`TAP ${goal}`, view.width / 2, y, "w");
+    return;
+  }
+  let x = Math.round(view.width / 2 - total / 2);
+  drawText(pen, before, x, y, "w");
+  x += textWidth(before) + 5;
+  roundedPanel(pen, x, y - 3, chip, 14, 1, "k");
+  roundedPanel(pen, x + 1, y - 2, chip - 2, 12, 1, "L");
+  roundedPanel(pen, x + 1, y - 2, chip - 2, 11, 1, "w");
+  drawText(pen, key, x + 4, y, "k", false);
+  drawText(pen, goal, x + chip + 5, y, "w");
+};
+
+const drawBestTile = () => {
+  const label = String(world.best);
+  const width = 21 + textWidth(label);
+  const x = view.left + 5;
+  const y = view.top + 5;
+  drawPanel(pen, x, y, width, TILE, PALE_PANEL, false);
+  pen.drawImage(art.crown, x + 4, y + 5);
+  drawText(pen, label, x + 17, y + 6, "k", false);
+};
+
+const drawTitle = () => {
+  const bob = calmQuery.matches ? 0 : Math.round(Math.sin(world.clock * 1.6) * 1.2);
+  if (view.wide) drawLogo("titleWide", view.width / 2, layout.logoY + bob);
+  else {
+    drawLogo("titleTop", view.width / 2, layout.logoY + bob);
+    drawLogo("titleBottom", view.width / 2, layout.logoY + 38 + bob);
+  }
+  drawHint("TO JUMP", layout.hintY);
+};
+
+const drawOver = () => {
+  const arrive = calmQuery.matches ? 0 : Math.round(-70 * (1 - clamp(world.phaseTime / 0.28, 0, 1)) ** 3);
+  if (view.wide) drawLogo("overWide", view.width / 2, layout.overLogoY + arrive);
+  else {
+    drawLogo("overTop", view.width / 2, layout.overLogoY + arrive);
+    drawLogo("overBottom", view.width / 2, layout.overLogoY + 38 + arrive);
+  }
+  const middle = view.width / 2;
+  const label = "SCORE";
+  const numberWidth = bigNumberWidth(world.score);
+  const left = Math.round(middle - (textWidth(label) + 7 + numberWidth) / 2);
+  drawText(pen, label, left, layout.overScoreY + 7, "w");
+  drawBigNumber(world.score, left + textWidth(label) + 7 + numberWidth / 2, layout.overScoreY, world.newBest ? "Y" : "w");
+  const beat = calmQuery.matches ? 0 : Math.round(Math.abs(Math.sin(world.clock * 5)) * -2);
+  if (world.newBest) drawCentered("NEW BEST!", middle, layout.overScoreY + 20 + beat, "Y");
+  else drawCentered(`BEST ${world.best}`, middle, layout.overScoreY + 20, "s");
+  drawHint("TO RETRY", layout.overHintY);
+  drawPip(0, 0);
+};
+
+const drawLesson = (y) => {
+  const first = "TAP WHEN THE DOTS";
+  const second = "TURN YELLOW!";
+  const key = world.aimed ? "Y" : "w";
+  if (textWidth(`${first} ${second}`) < view.width - 16) drawCentered(`${first} ${second}`, view.width / 2, y, key);
+  else {
+    drawCentered(first, view.width / 2, y - 12, key);
+    drawCentered(second, view.width / 2, y, key);
+  }
+};
+
+const drawPlay = () => {
+  const y = view.top + 6 - Math.round(world.scorePop * 3);
+  drawBigNumber(world.score, view.width / 2, y, world.scorePop > 0.35 ? "Y" : "w");
+  if (!world.jumped && world.phase === "playing") drawLesson(view.height - 13 - view.bottom);
+  if (world.ready > 0) drawCentered("READY?", view.width / 2, Math.round(view.height * 0.5), "Y");
+};
+
+const drawPaused = () => {
+  pen.globalAlpha = 0.45;
+  pen.fillStyle = PALETTE.a;
+  pen.fillRect(0, 0, view.width, view.height);
+  pen.globalAlpha = 1;
+  drawLogo("pausedWide", view.width / 2, Math.round(view.height * 0.3));
+  drawHint("TO PLAY", Math.round(view.height * 0.3) + 84);
+};
+
+const render = () => {
+  drawBackdrop();
+  drawWorld();
+  if (world.phase === "title") drawTitle();
+  else if (world.phase === "over") drawOver();
+  else {
+    drawPlay();
+    if (world.phase === "paused") drawPaused();
+  }
+  drawBestTile();
+};
+
+const buttonArt = {
+  play: paintBigButton("PLAY", true),
+  resume: paintBigButton("PLAY", true),
+  retry: paintBigButton("RETRY", false),
+  pause: paintTile("pause"),
+  resumeTile: paintTile("resume"),
+  soundOn: paintTile("soundOn"),
+  soundOff: paintTile("soundOff")
+};
+const dressButton = (button, name, pressed) => {
+  const image = buttonArt[name](pressed);
+  const unit = view.scale / view.ratio;
+  image.style.width = `${image.width * unit}px`;
+  image.style.height = `${image.height * unit}px`;
+  button.replaceChildren(image);
+};
+const placeButton = (button, x, y) => {
+  const unit = view.scale / view.ratio;
+  button.style.left = `${Math.round(x) * unit}px`;
+  button.style.top = `${Math.round(y) * unit}px`;
+};
+const pressedButtons = new Set();
+const refreshButtons = () => {
+  const { phase } = world;
+  buttons.play.hidden = phase !== "title" && phase !== "paused";
+  buttons.play.setAttribute("aria-label", phase === "paused" ? "Resume" : "Play");
+  buttons.retry.hidden = phase !== "over";
+  buttons.pause.hidden = phase !== "playing" && phase !== "paused";
+  buttons.pause.setAttribute("aria-label", phase === "paused" ? "Resume game" : "Pause");
+  buttons.sound.setAttribute("aria-pressed", String(sound.on));
+  dressButton(buttons.play, "play", pressedButtons.has("play"));
+  dressButton(buttons.retry, "retry", pressedButtons.has("retry"));
+  dressButton(buttons.pause, phase === "paused" ? "resumeTile" : "pause", pressedButtons.has("pause"));
+  dressButton(buttons.sound, sound.on ? "soundOn" : "soundOff", pressedButtons.has("sound"));
+  const right = view.width - view.right - 5;
+  placeButton(buttons.sound, right - TILE, view.top + 5);
+  placeButton(buttons.pause, right - TILE * 2 - 3, view.top + 5);
+  placeButton(buttons.play, view.width / 2 - 39, phase === "paused" ? view.height * 0.3 + 46 : layout.playY);
+  placeButton(buttons.retry, view.width / 2 - 39, layout.retryY);
+};
+
+const arrange = () => {
+  const { width, height, wide } = view;
+  const top = view.top;
+  const spare = Math.max(0, height - (wide ? view.roomy ? 230 : 200 : 240) - view.top - view.bottom);
+  const lowestHint = height - view.bottom - 11;
+  layout.logoY = top + (wide ? 14 : 32) + spare * 0.24;
+  layout.planetY = Math.round(top + (wide ? view.roomy ? 137 : 127 : 177) + spare * 0.42);
+  layout.playY = Math.round(layout.planetY + (wide ? 32 : 18) + spare * 0.12);
+  layout.hintY = Math.min(lowestHint, layout.playY + 34);
+  layout.overLogoY = top + (wide ? 14 : 32) + spare * 0.24;
+  const below = layout.overLogoY + (wide ? view.roomy ? 40 : 34 : 72);
+  layout.overPipY = below + 31 + spare * 0.1;
+  layout.overScoreY = Math.round(layout.overPipY + 28 + spare * 0.06);
+  layout.retryY = Math.round(layout.overScoreY + 32 + spare * 0.06);
+  layout.overHintY = Math.min(lowestHint, layout.retryY + 34);
+  layout.skyStart = 40;
+  layout.width = width;
+};
+
+const paintScenery = () => {
+  const width = Math.ceil(view.width / 80) * 80;
+  if (art.sky && art.sky.width === width + SKY_MARGIN * 2) return;
+  art.sky = paintSky(width);
+  const random = randomFrom(19);
+  art.banks = [
+    { image: paintCloudBank(width, 100, ["l", "j", "i", "a"], random, 1), show: 58, drift: 1.2, depth: 0.2 },
+    { image: paintCloudBank(width, 90, ["f", "e", "d", "c"], random, 3.2), show: 40, drift: 2.4, depth: 0.35 },
+    { image: paintCloudBank(width, 80, ["h", "f", "e", "d"], random, 5.1), show: 22, drift: 4, depth: 0.5 }
+  ];
+  const pink = ["f", "e", "d", "c"];
+  const teal = ["m", "l", "j", "i"];
+  art.clusters = [
+    { image: paintCloudCluster(120, 52, pink, random), left: true, tuck: 0.38, y: 190, depth: 0.3 },
+    { image: paintCloudCluster(104, 44, teal, random), left: false, tuck: 0.4, y: 120, depth: 0.26 },
+    { image: paintCloudCluster(130, 58, teal, random), left: true, tuck: 0.45, y: 420, depth: 0.3 },
+    { image: paintCloudCluster(110, 50, pink, random), left: false, tuck: 0.35, y: 350, depth: 0.34 }
+  ];
+};
+
+const chooseScale = (width, height) => {
+  let scale = 1;
+  for (let next = 2; next < 40; next++) {
+    const w = width / next;
+    const h = height / next;
+    if (w >= 290 && h >= 200 || w >= 150 && h >= 240) scale = next;
+  }
+  return scale;
+};
+
+const resize = () => {
+  windowSize = readWindowSize();
+  const ratio = window.devicePixelRatio || 1;
+  const deviceWidth = Math.round(innerWidth * ratio);
+  const deviceHeight = Math.round(innerHeight * ratio);
+  const scale = chooseScale(deviceWidth, deviceHeight);
+  const insets = getComputedStyle(insetProbe);
+  const inset = (side) => Math.ceil((parseFloat(insets[`padding${side}`]) || 0) * ratio / scale);
+  Object.assign(view, {
+    scale,
+    ratio,
+    width: Math.ceil(deviceWidth / scale),
+    height: Math.ceil(deviceHeight / scale),
+    top: inset("Top"),
+    right: inset("Right"),
+    bottom: inset("Bottom"),
+    left: inset("Left")
+  });
+  view.wide = view.width >= 290;
+  view.roomy = view.width >= 400 && view.height >= 250;
+  canvas.width = view.width;
+  canvas.height = view.height;
+  canvas.style.width = `${view.width * scale / ratio}px`;
+  canvas.style.height = `${view.height * scale / ratio}px`;
+  pen.imageSmoothingEnabled = false;
+  arrange();
+  paintScenery();
+  if (world.planets.length) {
+    snapCamera();
+    fillAhead();
+  }
+  refreshButtons();
+};
+
+const readWindowSize = () => `${innerWidth} ${innerHeight} ${devicePixelRatio}`;
+let windowSize = "";
+let lastTime = 0;
+let spareTime = 0;
+let frameRequest = 0;
+const frame = (now) => {
+  frameRequest = requestAnimationFrame(frame);
+  if (windowSize !== readWindowSize()) resize();
+  const elapsed = clamp((now - lastTime) / 1000, 0, MAX_FRAME_TIME);
+  lastTime = now;
+  if (world.phase !== "paused") {
+    if (world.ready > 0) world.ready -= elapsed;
+    else if (world.freeze > 0) world.freeze -= elapsed;
+    else {
+      spareTime += elapsed;
+      while (spareTime >= TICK) {
+        spareTime -= TICK;
+        update(TICK);
+      }
+    }
+  }
+  render();
+};
+const runLoop = () => {
+  cancelAnimationFrame(frameRequest);
+  lastTime = performance.now();
+  spareTime = 0;
+  frameRequest = requestAnimationFrame(frame);
+};
+
+const bindButton = (name, action) => {
+  const button = buttons[name];
+  const release = () => {
+    if (pressedButtons.delete(name)) refreshButtons();
+  };
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    pressedButtons.add(name);
+    wakeSound();
+    action();
+    refreshButtons();
+    button.blur();
+    setTimeout(release, 110);
+  });
+  button.addEventListener("click", (event) => {
+    if (event.detail !== 0) return;
+    wakeSound();
+    action();
+  });
+};
+bindButton("play", act);
+bindButton("retry", act);
+bindButton("pause", () => world.phase === "paused" ? resumeRun() : pauseRun());
+bindButton("sound", () => {
+  sound.on = !sound.on;
+  if (sound.on) {
+    wakeSound();
+    play.button();
+  }
+  refreshButtons();
+});
+
+addEventListener("pointerdown", (event) => {
+  if (event.button > 0) return;
+  event.preventDefault();
+  act();
+}, { passive: false });
+addEventListener("keydown", (event) => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.code === "KeyP" || event.code === "Escape") {
+    if (world.phase === "paused") resumeRun();
+    else pauseRun();
+    return;
+  }
+  const starts = world.phase !== "playing";
+  const isAction = event.code === "Space" || event.code === "ArrowUp" || event.code === "Enter" && starts;
+  if (!isAction) return;
+  const focused = document.activeElement;
+  if (event.code !== "ArrowUp" && (focused === buttons.sound || focused === buttons.pause)) return;
+  event.preventDefault();
+  act();
+});
+for (const name of ["touchstart", "touchmove", "contextmenu", "dblclick", "gesturestart"]) addEventListener(name, (event) => event.preventDefault(), { passive: false });
+addEventListener("blur", pauseRun);
+addEventListener("resize", resize);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pauseRun();
+    cancelAnimationFrame(frameRequest);
+  } else runLoop();
+});
+
+window.gameState = () => {
+  const { planet } = pip;
+  const next = world.planets.find((other) => other.index === planet.index + 1);
+  const heading = next ? Math.atan2(next.y - planet.y, next.x - planet.x) : UP;
+  return {
+    phase: world.phase,
+    score: world.score,
+    best: world.best,
+    hops: world.hops,
+    combo: world.combo,
+    running: pip.mode === "run" && pip.guard <= 0 && world.ready <= 0,
+    aimError: wrapAngle(pip.angle - heading) * planet.turn,
+    aimWindow: next ? Math.asin(clamp(next.ring / Math.hypot(next.x - planet.x, next.y - planet.y), 0, 1)) : 0,
+    spinSpeed: planet.speed,
+    pathClear: pathIsClear(),
+    hazards: world.planets.filter((other) => other.hazard).length,
+    crack: planet.stood / planet.limit
+  };
+};
+
+world.best = readBest();
+resize();
+resetWorld();
+fillAhead();
+snapCamera();
+refreshButtons();
+render();
+runLoop();
+</script>
+</body>
+</html>

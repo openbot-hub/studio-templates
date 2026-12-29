@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Desk &amp; Seat Estimator</title>
+<style>
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #121212;
+  --openbot-bg-surface: #1b1b1c;
+  --openbot-bg-surface-raised: #222224;
+  --openbot-bg-control: #1b1b1c;
+  --openbot-bg-control-hover: #242426;
+  --openbot-bg-control-active: #2a2a2d;
+  --openbot-tabs-bar-bg: #1b1b1c;
+  --openbot-tabs-pill-bg: #29292b;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-accent: #007cf7;
+  --openbot-accent-text: #42a0ff;
+  --openbot-success: #31cf76;
+  --openbot-success-text: #31cf76;
+  --openbot-success-soft: rgba(49, 207, 118, 0.12);
+  --openbot-warning-text: #ff9412;
+  --openbot-warning-soft: rgba(255, 148, 18, 0.12);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 12px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-tabs-bar-bg);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
+}
+
+.ui-sliding-tabs-trigger {
+  height: 28px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  padding: 0 11px;
+  background: transparent;
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ui-sliding-tabs-trigger:hover {
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.z-badge-variant-secondary {
+  background: #252527;
+  color: var(--openbot-text-secondary);
+}
+
+.z-badge-variant-outline {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-muted);
+}
+
+.z-badge-variant-success-light {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.ui-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--openbot-border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #f0f0f0;
+  border: 2px solid #121212;
+  cursor: grab;
+}
+
+.ui-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #f0f0f0;
+  border: 2px solid #121212;
+  cursor: grab;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+  color: var(--openbot-text-primary);
+}
+
+.app-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.seat-panel {
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  padding: 14px 16px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.seat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.seat-label-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.seat-value-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.seat-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--openbot-border-strong);
+  background: #222224;
+  color: var(--openbot-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.step-btn:hover {
+  background: #2b2b2e;
+  color: var(--openbot-text-primary);
+}
+
+.seat-value {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-primary);
+  min-width: 36px;
+  text-align: right;
+}
+
+.seat-unit {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.curve-wrap {
+  background: #151516;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
+  padding: 9px 11px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.curve-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+}
+
+.curve-meta-right {
+  font-family: var(--openbot-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-secondary);
+}
+
+.curve-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tier-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-text-primary);
+  text-align: left;
+  font-family: var(--openbot-font-sans);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.tier-card:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: #1f1f21;
+}
+
+.tier-card[aria-pressed="true"] {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 32%, #1d1d1f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.tier-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tier-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tier-tag {
+  height: 19px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--openbot-text-muted);
+}
+
+.tier-card[aria-pressed="true"] .tier-tag {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.tier-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tier-price {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tier-list-strike {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-dim);
+  text-decoration: line-through;
+}
+
+.tier-unit {
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+}
+
+.tier-blurb {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--openbot-text-muted);
+}
+
+.tier-features {
+  margin: 0;
+  padding: 10px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--openbot-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tier-card[aria-pressed="true"] .tier-features {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+.tier-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--openbot-text-secondary);
+}
+
+.tier-check {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--openbot-text-muted);
+}
+
+.tier-card[aria-pressed="true"] .tier-check {
+  color: #ffffff;
+}
+
+.addons-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section-label {
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--openbot-text-muted);
+}
+
+.addons-card {
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  overflow: hidden;
+}
+
+.addon-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--openbot-border);
+  background: transparent;
+  text-align: left;
+  font-family: var(--openbot-font-sans);
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.addon-row:first-child {
+  border-top: 0;
+}
+
+.addon-row:hover {
+  background: #232325;
+}
+
+.addon-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.addon-checkbox {
+  width: 16px;
+  height: 16px;
+  border-radius: 4.5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: #141415;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.addon-row:hover .addon-checkbox {
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.addon-row[aria-checked="true"] .addon-checkbox {
+  background: var(--openbot-surface-light);
+  border-color: var(--openbot-surface-light);
+}
+
+.addon-check-svg {
+  opacity: 0;
+  color: var(--openbot-text-on-light);
+  transition: opacity 120ms ease;
+}
+
+.addon-row[aria-checked="true"] .addon-check-svg {
+  opacity: 1;
+}
+
+.addon-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.addon-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--openbot-text-primary);
+}
+
+.addon-desc {
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+}
+
+.addon-price-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.addon-rate {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-primary);
+}
+
+.addon-subtotal {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-muted);
+}
+
+.summary-dock {
+  background: #1d1d1f;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--openbot-radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.summary-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.summary-top-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summary-context {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.summary-totals {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.monthly-total {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-primary);
+}
+
+.monthly-unit {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-muted);
+  margin-left: 2px;
+}
+
+.annual-total {
+  font-family: var(--openbot-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-secondary);
+}
+
+.copy-quote-btn {
+  height: 36px;
+  padding: 0 16px;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    padding: 14px 12px 24px;
+    gap: 12px;
+  }
+
+  .tiers-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-dock {
+    padding: 13px;
+    align-items: stretch;
+  }
+
+  .copy-quote-btn {
+    width: 100%;
+  }
+}
+</style>
+</head>
+<body>
+<main class="app-shell">
+  <header class="header-bar">
+    <div class="header-copy">
+      <h1 class="app-title">Deal Desk &amp; Seat Estimator</h1>
+      <p class="app-subtitle">Volume seat brackets &amp; enterprise governance add-ons</p>
+    </div>
+    <div class="ui-sliding-tabs" role="tablist" aria-label="Billing interval" id="billing-tabs">
+      <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-billing="monthly" aria-selected="false">Monthly</button>
+      <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-billing="annual" aria-selected="true">Annual · -20%</button>
+    </div>
+  </header>
+
+  <section class="seat-panel" aria-label="Seat count and volume curve">
+    <div class="seat-top">
+      <div class="seat-label-group">
+        <label class="seat-label" for="seat-range">Committed seats</label>
+        <span class="z-badge z-badge-variant-secondary" id="bracket-badge">1–49 tier · List</span>
+      </div>
+      <div class="seat-stepper">
+        <button type="button" class="step-btn" id="seat-dec" aria-label="Decrease seats by 5">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h7"></path></svg>
+        </button>
+        <div class="seat-value-wrap">
+          <span class="seat-value" id="seat-value">45</span>
+          <span class="seat-unit">seats</span>
+        </div>
+        <button type="button" class="step-btn" id="seat-inc" aria-label="Increase seats by 5">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="slider-wrap">
+      <input type="range" class="ui-range" id="seat-range" min="5" max="500" step="1" value="45" aria-label="Number of team seats">
+    </div>
+
+    <div class="curve-wrap">
+      <div class="curve-meta">
+        <span>Volume discount curve (effective unit price / seat)</span>
+        <span class="curve-meta-right" id="curve-readout">$27.20 / seat · Team</span>
+      </div>
+      <svg class="curve-svg" id="curve-svg" viewBox="0 0 600 86" role="img" aria-label="Volume discount unit price curve across seat tiers"></svg>
+    </div>
+  </section>
+
+  <section class="tiers-grid" id="tiers-grid" aria-label="Plan tiers"></section>
+
+  <section class="addons-section" aria-label="Enterprise add-ons">
+    <div class="section-label">Enterprise add-ons</div>
+    <div class="addons-card" id="addons-list"></div>
+  </section>
+
+  <footer class="summary-dock" aria-live="polite">
+    <div class="summary-numbers">
+      <div class="summary-top-line">
+        <span class="summary-context" id="summary-context">Team · 45 seats · Annual billing</span>
+        <span class="z-badge z-badge-variant-success-light" id="savings-badge">Save $3,672/yr</span>
+      </div>
+      <div class="summary-totals">
+        <div>
+          <span class="monthly-total" id="monthly-total">$1,440</span><span class="monthly-unit">/mo</span>
+        </div>
+        <span class="annual-total" id="annual-total">$17,280 ARR</span>
+      </div>
+    </div>
+    <button type="button" class="ui-button ui-button-variant-default copy-quote-btn" id="copy-quote">
+      <svg id="quote-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect>
+        <path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8V9.2A1.3 1.3 0 0 0 3.8 10.5H5.5"></path>
+      </svg>
+      <span id="quote-label">Copy quote</span>
+    </button>
+  </footer>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot.studio.pricing-tier-builder.v3";
+
+  var VOLUME_BRACKETS = [
+    { min: 1, max: 49, label: "1–49", discount: 0 },
+    { min: 50, max: 149, label: "50–149", discount: 0.10 },
+    { min: 150, max: 299, label: "150–299", discount: 0.18 },
+    { min: 300, max: 500, label: "300+", discount: 0.25 }
+  ];
+
+  var TIERS = [
+    {
+      id: "core",
+      name: "Core",
+      price: 18,
+      tag: "",
+      blurb: "Shared workspaces for growing teams",
+      features: ["Unlimited shared projects", "90-day version history", "Standard email support"]
+    },
+    {
+      id: "team",
+      name: "Team",
+      price: 34,
+      tag: "Popular",
+      blurb: "Cross-functional delivery & approvals",
+      features: ["Role-based permissions", "Automated release workflows", "Priority Slack channel"]
+    },
+    {
+      id: "enterprise",
+      name: "Enterprise",
+      price: 64,
+      tag: "Scale",
+      blurb: "Governance, SLAs & custom deployment",
+      features: ["99.95% uptime SLA", "SCIM directory provisioning", "Dedicated solutions architect"]
+    }
+  ];
+
+  var ADDONS = [
+    {
+      id: "saml",
+      name: "SAML SSO",
+      desc: "Okta, Entra ID & Google Workspace enforcement",
+      type: "per_seat",
+      rate: 6
+    },
+    {
+      id: "soc2",
+      name: "SOC 2 Audit Log",
+      desc: "Immutable 7-year SIEM export & compliance webhooks",
+      type: "flat",
+      rate: 180
+    },
+    {
+      id: "vpc",
+      name: "Dedicated VPC",
+      desc: "Single-tenant compute with private peering & BYOK",
+      type: "flat",
+      rate: 450
+    }
+  ];
+
+  var state = {
+    billing: "annual",
+    seats: 45,
+    tier: "team",
+    addons: { saml: true, soc2: false, vpc: false }
+  };
+
+  var billingTabsEl = document.getElementById("billing-tabs");
+  var bracketBadgeEl = document.getElementById("bracket-badge");
+  var seatDecEl = document.getElementById("seat-dec");
+  var seatIncEl = document.getElementById("seat-inc");
+  var seatValueEl = document.getElementById("seat-value");
+  var seatRangeEl = document.getElementById("seat-range");
+  var curveReadoutEl = document.getElementById("curve-readout");
+  var curveSvgEl = document.getElementById("curve-svg");
+  var tiersGridEl = document.getElementById("tiers-grid");
+  var addonsListEl = document.getElementById("addons-list");
+  var summaryContextEl = document.getElementById("summary-context");
+  var savingsBadgeEl = document.getElementById("savings-badge");
+  var monthlyTotalEl = document.getElementById("monthly-total");
+  var annualTotalEl = document.getElementById("annual-total");
+  var copyQuoteBtnEl = document.getElementById("copy-quote");
+  var quoteIconEl = document.getElementById("quote-icon");
+  var quoteLabelEl = document.getElementById("quote-label");
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      if (parsed.billing === "monthly" || parsed.billing === "annual") state.billing = parsed.billing;
+      if (typeof parsed.seats === "number" && parsed.seats >= 5 && parsed.seats <= 500) state.seats = Math.round(parsed.seats);
+      if (parsed.tier === "core" || parsed.tier === "team" || parsed.tier === "enterprise") state.tier = parsed.tier;
+      if (parsed.addons && typeof parsed.addons === "object") {
+        state.addons.saml = Boolean(parsed.addons.saml);
+        state.addons.soc2 = Boolean(parsed.addons.soc2);
+        state.addons.vpc = Boolean(parsed.addons.vpc);
+      }
+    } catch (err) {
+    }
+  }
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+    }
+  }
+
+  function getBracket(seats) {
+    for (let i = 0; i < VOLUME_BRACKETS.length; i++) {
+      const b = VOLUME_BRACKETS[i];
+      if (seats >= b.min && seats <= b.max) return b;
+    }
+    return VOLUME_BRACKETS[VOLUME_BRACKETS.length - 1];
+  }
+
+  function getTierById(id) {
+    for (let i = 0; i < TIERS.length; i++) {
+      if (TIERS[i].id === id) return TIERS[i];
+    }
+    return TIERS[1];
+  }
+
+  function effectiveSeatRate(basePrice, seats, billing) {
+    var bracket = getBracket(seats);
+    var annualMult = billing === "annual" ? 0.8 : 1;
+    return basePrice * (1 - bracket.discount) * annualMult;
+  }
+
+  function formatMoney(val) {
+    return "$" + Math.round(val).toLocaleString("en-US");
+  }
+
+  function formatUnitPrice(val) {
+    return "$" + (Math.round(val * 100) / 100).toFixed(val % 1 === 0 ? 0 : 2);
+  }
+
+  function updateRangeFill() {
+    var pct = ((state.seats - 5) / (500 - 5)) * 100;
+    seatRangeEl.style.background = "linear-gradient(to right, #f0f0f0 0%, #f0f0f0 " + pct.toFixed(1) + "%, rgba(255,255,255,0.12) " + pct.toFixed(1) + "%, rgba(255,255,255,0.12) 100%)";
+  }
+
+  function renderCurve(activeTier) {
+    var W = 600;
+    var H = 86;
+    var padL = 12;
+    var padR = 12;
+    var padT = 18;
+    var padB = 20;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var annualMult = state.billing === "annual" ? 0.8 : 1;
+    var maxRate = activeTier.price * annualMult;
+    var minRate = maxRate * 0.65;
+
+    function xFor(seats) {
+      return padL + ((seats - 5) / (500 - 5)) * plotW;
+    }
+
+    function yFor(rate) {
+      var ratio = (rate - minRate) / (maxRate - minRate);
+      return padT + plotH * (1 - ratio);
+    }
+
+    var steps = [
+      { s0: 5, s1: 50, rate: activeTier.price * annualMult * 1.0, tag: "1–49" },
+      { s0: 50, s1: 150, rate: activeTier.price * annualMult * 0.90, tag: "50–149" },
+      { s0: 150, s1: 300, rate: activeTier.price * annualMult * 0.82, tag: "150–299" },
+      { s0: 300, s1: 500, rate: activeTier.price * annualMult * 0.75, tag: "300+" }
+    ];
+
+    var linePts = [];
+    steps.forEach((st, idx) => {
+      var x0 = xFor(st.s0);
+      var x1 = xFor(st.s1);
+      var y = yFor(st.rate);
+      if (idx === 0) linePts.push("M " + x0.toFixed(1) + " " + y.toFixed(1));
+      else linePts.push("L " + x0.toFixed(1) + " " + y.toFixed(1));
+      linePts.push("L " + x1.toFixed(1) + " " + y.toFixed(1));
+    });
+    var linePath = linePts.join(" ");
+    var areaPath = linePath + " L " + xFor(500).toFixed(1) + " " + (padT + plotH).toFixed(1) + " L " + xFor(5).toFixed(1) + " " + (padT + plotH).toFixed(1) + " Z";
+
+    var curRate = effectiveSeatRate(activeTier.price, state.seats, state.billing);
+    var curX = xFor(state.seats);
+    var curY = yFor(curRate);
+
+    var svgParts = [];
+    svgParts.push('<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.08)" stroke-width="1"></line>');
+
+    [50, 150, 300].forEach((mark) => {
+      var mx = xFor(mark).toFixed(1);
+      svgParts.push('<line x1="' + mx + '" y1="' + padT + '" x2="' + mx + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1" stroke-dasharray="2 3"></line>');
+    });
+
+    svgParts.push('<path d="' + areaPath + '" fill="rgba(255,255,255,0.045)"></path>');
+    svgParts.push('<path d="' + linePath + '" fill="none" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" stroke-linejoin="round"></path>');
+
+    steps.forEach((st) => {
+      var midX = ((xFor(st.s0) + xFor(st.s1)) / 2).toFixed(1);
+      var yVal = (yFor(st.rate) - 5).toFixed(1);
+      var isCurrent = state.seats >= st.s0 && (st.s1 === 500 ? state.seats <= 500 : state.seats < st.s1);
+      svgParts.push('<text x="' + midX + '" y="' + yVal + '" text-anchor="middle" fill="' + (isCurrent ? "#ffffff" : "#78787d") + '" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">' + formatUnitPrice(st.rate) + "</text>");
+      svgParts.push('<text x="' + midX + '" y="' + (H - 3) + '" text-anchor="middle" fill="' + (isCurrent ? "#dcdcdc" : "#626266") + '" font-size="9.5" font-family="-apple-system, BlinkMacSystemFont, sans-serif">' + st.tag + "</text>");
+    });
+
+    svgParts.push('<line x1="' + curX.toFixed(1) + '" y1="' + curY.toFixed(1) + '" x2="' + curX.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2 2"></line>');
+    svgParts.push('<circle cx="' + curX.toFixed(1) + '" cy="' + curY.toFixed(1) + '" r="4.5" fill="#ffffff" stroke="#121212" stroke-width="2"></circle>');
+
+    curveSvgEl.innerHTML = svgParts.join("");
+    curveReadoutEl.textContent = formatUnitPrice(curRate) + " / seat · " + activeTier.name;
+  }
+
+  function calculateTotals() {
+    var tier = getTierById(state.tier);
+    var annualMult = state.billing === "annual" ? 0.8 : 1;
+    var unitRate = effectiveSeatRate(tier.price, state.seats, state.billing);
+    var seatsMonthly = unitRate * state.seats;
+    var seatsListMonthly = tier.price * state.seats;
+
+    var addonsMonthly = 0;
+    var addonsListMonthly = 0;
+    ADDONS.forEach((a) => {
+      if (!state.addons[a.id]) return;
+      var raw = a.type === "per_seat" ? a.rate * state.seats : a.rate;
+      addonsListMonthly += raw;
+      addonsMonthly += raw * annualMult;
+    });
+
+    var monthly = seatsMonthly + addonsMonthly;
+    var listMonthly = seatsListMonthly + addonsListMonthly;
+    var annualArr = monthly * 12;
+    var annualSavings = Math.max(0, (listMonthly - monthly) * 12);
+    return {
+      tier: tier,
+      unitRate: unitRate,
+      monthly: monthly,
+      annualArr: annualArr,
+      annualSavings: annualSavings
+    };
+  }
+
+  function render() {
+    billingTabsEl.querySelectorAll(".ui-sliding-tabs-trigger").forEach((btn) => {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-billing") === state.billing ? "true" : "false");
+    });
+
+    seatValueEl.textContent = String(state.seats);
+    seatRangeEl.value = String(state.seats);
+    updateRangeFill();
+
+    var bracket = getBracket(state.seats);
+    if (bracket.discount > 0) {
+      bracketBadgeEl.className = "z-badge z-badge-variant-success-light";
+      bracketBadgeEl.textContent = bracket.label + " tier · -" + Math.round(bracket.discount * 100) + "% volume";
+    } else {
+      bracketBadgeEl.className = "z-badge z-badge-variant-secondary";
+      bracketBadgeEl.textContent = bracket.label + " tier · " + (50 - state.seats) + " seats to -10%";
+    }
+
+    var activeTier = getTierById(state.tier);
+    renderCurve(activeTier);
+
+    tiersGridEl.innerHTML = "";
+    TIERS.forEach((t) => {
+      var isSelected = t.id === state.tier;
+      var eff = effectiveSeatRate(t.price, state.seats, state.billing);
+      var discounted = eff < t.price - 0.005;
+
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "tier-card";
+      card.setAttribute("aria-pressed", String(isSelected));
+
+      var featuresHtml = t.features.map((feat) => '<li class="tier-feature"><svg class="tier-check" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8"></path></svg><span>' + feat + "</span></li>").join("");
+
+      card.innerHTML =
+        '<div class="tier-top">' +
+          '<div class="tier-head">' +
+            '<span class="tier-name">' + t.name + "</span>" +
+            (t.tag ? '<span class="z-badge z-badge-variant-outline tier-tag">' + t.tag + "</span>" : "") +
+          "</div>" +
+          '<div class="tier-price-row">' +
+            '<span class="tier-price">' + formatUnitPrice(eff) + "</span>" +
+            (discounted ? '<span class="tier-list-strike">$' + t.price + "</span>" : "") +
+            '<span class="tier-unit">/ seat</span>' +
+          "</div>" +
+          '<p class="tier-blurb">' + t.blurb + "</p>" +
+        "</div>" +
+        '<ul class="tier-features">' + featuresHtml + "</ul>";
+
+      card.addEventListener("click", () => {
+        state.tier = t.id;
+        saveState();
+        render();
+      });
+      tiersGridEl.appendChild(card);
+    });
+
+    var annualMult = state.billing === "annual" ? 0.8 : 1;
+    addonsListEl.innerHTML = "";
+    ADDONS.forEach((addon) => {
+      var checked = Boolean(state.addons[addon.id]);
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "addon-row";
+      row.setAttribute("role", "checkbox");
+      row.setAttribute("aria-checked", String(checked));
+
+      var unitLabel = addon.type === "per_seat" ? "+$" + addon.rate + "/seat" : "+$" + addon.rate + "/mo";
+      var rawSub = addon.type === "per_seat" ? addon.rate * state.seats : addon.rate;
+      var effSub = rawSub * annualMult;
+
+      row.innerHTML =
+        '<div class="addon-left">' +
+          '<span class="addon-checkbox" aria-hidden="true"><svg class="addon-check-svg" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.3L4.7 8.8L9.8 3.5"></path></svg></span>' +
+          '<div class="addon-copy">' +
+            '<span class="addon-name">' + addon.name + "</span>" +
+            '<span class="addon-desc">' + addon.desc + "</span>" +
+          "</div>" +
+        "</div>" +
+        '<div class="addon-price-col">' +
+          '<span class="addon-rate">' + unitLabel + "</span>" +
+          '<span class="addon-subtotal">' + (checked ? "+" + formatMoney(effSub) + "/mo" : "Optional") + "</span>" +
+        "</div>";
+
+      row.addEventListener("click", () => {
+        state.addons[addon.id] = !state.addons[addon.id];
+        saveState();
+        render();
+      });
+      addonsListEl.appendChild(row);
+    });
+
+    var totals = calculateTotals();
+    summaryContextEl.textContent = totals.tier.name + " · " + state.seats + " seats · " + (state.billing === "annual" ? "Annual billing" : "Monthly billing");
+    monthlyTotalEl.textContent = formatMoney(totals.monthly);
+    annualTotalEl.textContent = formatMoney(totals.annualArr) + " ARR";
+
+    if (totals.annualSavings > 0) {
+      savingsBadgeEl.style.display = "inline-flex";
+      savingsBadgeEl.textContent = "Volume & term savings " + formatMoney(totals.annualSavings) + "/yr";
+    } else {
+      savingsBadgeEl.style.display = "none";
+    }
+  }
+
+  function buildQuoteText() {
+    var totals = calculateTotals();
+    var bracket = getBracket(state.seats);
+    var activeAddons = ADDONS.filter((a) => state.addons[a.id]).map((a) => a.name + " (" + (a.type === "per_seat" ? "+$" + a.rate + "/seat" : "+$" + a.rate + "/mo") + ")");
+    var lines = [
+      "Deal Desk Quote Summary",
+      "Plan: " + totals.tier.name + " (" + formatUnitPrice(totals.unitRate) + "/seat effective)",
+      "Seats: " + state.seats + " (" + bracket.label + " bracket, " + Math.round(bracket.discount * 100) + "% volume discount)",
+      "Billing: " + (state.billing === "annual" ? "Annual (-20%)" : "Monthly"),
+      "Add-ons: " + (activeAddons.length ? activeAddons.join(", ") : "None"),
+      "Monthly Total: " + formatMoney(totals.monthly) + "/mo",
+      "Annual ARR: " + formatMoney(totals.annualArr) + "/yr"
+    ];
+    if (totals.annualSavings > 0) {
+      lines.push("Total Annual Savings: " + formatMoney(totals.annualSavings) + "/yr");
+    }
+    return lines.join("\n");
+  }
+
+  var copyTimer = null;
+  function showCopied() {
+    quoteLabelEl.textContent = "Quote copied";
+    quoteIconEl.innerHTML = '<path d="M3.2 8.4L6.4 11.6L12.8 4.8"></path>';
+    if (copyTimer) window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => {
+      quoteLabelEl.textContent = "Copy quote";
+      quoteIconEl.innerHTML = '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8V9.2A1.3 1.3 0 0 0 3.8 10.5H5.5"></path>';
+    }, 1800);
+  }
+
+  function copyQuote() {
+    var text = buildQuoteText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(showCopied).catch(() => {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showCopied();
+    } catch (err) {
+    }
+  }
+
+  billingTabsEl.addEventListener("click", (e) => {
+    var btn = e.target.closest(".ui-sliding-tabs-trigger");
+    if (!btn) return;
+    var val = btn.getAttribute("data-billing");
+    if (val === "monthly" || val === "annual") {
+      state.billing = val;
+      saveState();
+      render();
+    }
+  });
+
+  seatRangeEl.addEventListener("input", () => {
+    state.seats = Math.max(5, Math.min(500, Number(seatRangeEl.value) || 45));
+    saveState();
+    render();
+  });
+
+  seatDecEl.addEventListener("click", () => {
+    state.seats = Math.max(5, state.seats - 5);
+    saveState();
+    render();
+  });
+
+  seatIncEl.addEventListener("click", () => {
+    state.seats = Math.min(500, state.seats + 5);
+    saveState();
+    render();
+  });
+
+  copyQuoteBtnEl.addEventListener("click", copyQuote);
+
+  loadState();
+  render();
+})();
+</script>
+</body>
+</html>

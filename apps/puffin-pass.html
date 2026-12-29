@@ -1,0 +1,2666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a7f92">
+<title>Puffin Pass</title>
+<style>
+  :root {
+    --px: 3px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+  }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #2a7f92;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+  }
+  #stage > canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+  #world { will-change: transform; }
+  button {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+  }
+  button[hidden] { display: none; }
+  button canvas { pointer-events: none; }
+  button .down { display: none; }
+  button:active .up, button.held .up { display: none; }
+  button:active .down, button.held .down { display: block; }
+  button:focus-visible {
+    outline: var(--px) solid #fffaf0;
+    outline-offset: var(--px);
+    box-shadow: 0 0 0 calc(var(--px) * 3) #0e1a38;
+  }
+  #safe {
+    position: fixed;
+    visibility: hidden;
+    pointer-events: none;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+  #live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <canvas id="world" aria-hidden="true"></canvas>
+  <canvas id="front" aria-hidden="true"></canvas>
+  <button id="main" type="button" aria-label="Play"></button>
+  <button id="pause" type="button" aria-label="Pause" hidden></button>
+  <button id="sound" type="button" aria-label="Sound" aria-pressed="true"></button>
+  <p id="live" aria-live="polite"></p>
+</main>
+<div id="safe"></div>
+<script>
+(() => {
+  "use strict";
+
+  const STEP = 1 / 120;
+  const MAX_FRAME = 0.1;
+
+  const GRAVITY = 640;
+  const APEX_GRAVITY = 0.72;
+  const APEX_SPEED = 45;
+  const FLAP_SPEED = -178;
+  const MAX_FALL = 205;
+  const HIT_RADIUS = 6.6;
+  const TAKEOFF_GLIDE = 2.4;
+  const GLIDE_FALL = 10;
+
+  const SPEED = [76, 106];
+  const GAP = [94, 67];
+  const SPACING = [152, 134];
+  const GAP_SHIFT = [34, 80];
+  const FULL_DIFFICULTY_AT = 45;
+  const FIRST_STACK = 275;
+  const FIRST_GAP = 110;
+  const FIRST_SHIFT = 14;
+  const CEILING = 17;
+  const TAKEOFF_BOOST = 70;
+  const FLIGHT_BAND = 230;
+
+  const FISH_CHANCE = 0.42;
+  const FISH_REACH = 15;
+  const PERFECT_WINDOW = 7;
+
+  const SPLASH_DROPS = 58;
+  const SPLASH_HEIGHT = 46;
+  const HIT_STOP = 0.08;
+  const RESULT_DELAY = 0.35;
+  const RETRY_LOCK = 0.5;
+  const PANIC_TAP_LOCK = 0.3;
+  const MAX_RETRY_LOCK = 0.9;
+  const READY_TIME = 0.8;
+  const RISE_TIME = 0.55;
+  const SINK_TIME = 0.3;
+
+  const TITLE_HERO_SIZE = 1.8;
+  const TITLE_HERO_HEIGHT = 38;
+  const LIGHTHOUSE_TAKEOFF_PAN = 0.16;
+
+  const TARGET_HEIGHT = 250;
+  const MIN_WIDTH = 160;
+  const STACK_WIDTH = 76;
+  const BEST_KEY = "puffin-pass-best";
+  const MUTE_KEY = "puffin-pass-muted";
+
+  const PALETTE = {
+    ink: "#0e1a38",
+    navy: "#1f3059",
+    steel: "#35548a",
+    denim: "#6f9cc4",
+    abyss: "#0f3f5f",
+    deep: "#145872",
+    teal: "#1c7787",
+    lagoon: "#2f9c9b",
+    surf: "#74cbb9",
+    mist: "#bfe6d2",
+    white: "#fffaf0",
+    cream: "#fee9bd",
+    peach: "#fdca93",
+    apricot: "#fba878",
+    coral: "#f28065",
+    brick: "#cf4a40",
+    wine: "#8c2d42",
+    orange: "#ff8420",
+    amber: "#ffb22e",
+    gold: "#ffdd62",
+    rock0: "#17264a",
+    rock1: "#28405f",
+    rock2: "#41617a",
+    rock3: "#6b8a91",
+    rock4: "#a5b3a4",
+    rock5: "#f1cd9f",
+    grass0: "#114c50",
+    grass1: "#1c755b",
+    grass2: "#4cab58",
+    grass3: "#abd95c",
+    silver: "#cfe0e2",
+    slate: "#8ba9b9",
+    twig: "#8d5a3c",
+    straw: "#cf9654",
+    haze0: "#83adae",
+    haze1: "#b4cbb7",
+    fjord0: "#2c6980",
+    fjord1: "#4a9097",
+    skyHigh: "#2a7f92",
+    skyMid: "#57a9a7",
+    skyPale: "#9fcfb8",
+    veil: "#0e1a3859"
+  };
+
+  const COLOR_NAMES = Object.keys(PALETTE);
+  const INDEX = Object.fromEntries(COLOR_NAMES.map((name, i) => [name, i + 1]));
+  const SOLID = 64;
+  const COLOR_MASK = 63;
+  const RGBA = new Uint32Array(64);
+  COLOR_NAMES.forEach((name, i) => {
+    const hex = PALETTE[name];
+    const channel = (at) => parseInt(hex.slice(at, at + 2), 16);
+    const alpha = hex.length > 7 ? channel(7) : 255;
+    RGBA[i + 1] = ((alpha << 24) | (channel(5) << 16) | (channel(3) << 8) | channel(1)) >>> 0;
+  });
+
+  const ROCK = [INDEX.rock0, INDEX.rock1, INDEX.rock2, INDEX.rock3, INDEX.rock4, INDEX.rock5];
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mod = (v, n) => ((v % n) + n) % n;
+  const easeOut = (t) => 1 - (1 - t) ** 3;
+  const easeBack = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const hash = (a, b = 0) => {
+    let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const seeded = (seed) => {
+    let n = 0;
+    return () => hash(seed, ++n * 7919);
+  };
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  const ditherAt = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+
+  class PixelGrid {
+    constructor(w, h) {
+      this.w = w;
+      this.h = h;
+      this.data = new Uint8Array(w * h);
+      this.canvas = document.createElement("canvas");
+      this.canvas.width = w;
+      this.canvas.height = h;
+      this.ctx = this.canvas.getContext("2d");
+      this.image = null;
+    }
+    clear() {
+      this.data.fill(0);
+    }
+    set(x, y, c) {
+      if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.data[y * this.w + x] = c;
+    }
+    get(x, y) {
+      return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.data[y * this.w + x] : 0;
+    }
+    rect(x, y, w, h, c) {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.set(i, j, c);
+    }
+    outline(c) {
+      const { w, h, data } = this;
+      const edge = 255;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (data[i]) continue;
+          const near = (x > 0 && data[i - 1] && data[i - 1] !== edge)
+            || (x < w - 1 && data[i + 1] && data[i + 1] !== edge)
+            || (y > 0 && data[i - w] && data[i - w] !== edge)
+            || (y < h - 1 && data[i + w] && data[i + w] !== edge);
+          if (near) data[i] = edge;
+        }
+      }
+      for (let i = 0; i < data.length; i++) if (data[i] === edge) data[i] = c;
+    }
+    paint() {
+      if (!this.image) {
+        this.image = this.ctx.createImageData(this.w, this.h);
+        this.pixels = new Uint32Array(this.image.data.buffer);
+      }
+      const { data, pixels } = this;
+      for (let i = 0; i < data.length; i++) pixels[i] = RGBA[data[i] & COLOR_MASK];
+      this.ctx.putImageData(this.image, 0, 0);
+      return this;
+    }
+    finish() {
+      this.paint();
+      this.image = null;
+      this.pixels = null;
+      return this.canvas;
+    }
+  }
+
+  const SPRITE_KEYS = {
+    k: "ink", n: "navy", t: "steel", w: "white", c: "cream", s: "silver", d: "slate", o: "orange",
+    a: "amber", g: "gold", r: "coral", b: "brick", v: "wine", p: "peach", y: "straw", u: "twig",
+    e: "surf", l: "lagoon", m: "mist"
+  };
+
+  function sprite(rows, flip = false) {
+    const w = Math.max(...rows.map((row) => row.length));
+    const grid = new PixelGrid(w, rows.length);
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const name = SPRITE_KEYS[row[x]];
+        if (name) grid.set(flip ? w - 1 - x : x, y, INDEX[name]);
+      }
+    });
+    return grid.finish();
+  }
+
+  const FISH_ROWS = [
+    [
+      "....kkkkk....",
+      "kk.kwwwsskk..",
+      "kskwwssssswk.",
+      "kddkssssskwsk",
+      "kskdssssssssk",
+      "kk.kdddddkkk.",
+      "....kkkkk...."
+    ],
+    [
+      "....kkkkk....",
+      ".kkkwwwsskk..",
+      ".kswwssssswk.",
+      "..kdssssskwsk",
+      ".kddssssssssk",
+      ".kkkdddddkkk.",
+      "....kkkkk...."
+    ]
+  ];
+
+  const GULL_ROWS = [
+    "...kkk......",
+    "..kwwwk.....",
+    ".kwkwwk.....",
+    "aakwwwwkkk..",
+    ".kkwwwsddddk",
+    "..kwwssdddkk",
+    "..kwwwwsssk.",
+    "...kkwwwkk..",
+    ".....a.a...."
+  ];
+
+  const MATE_ROWS = [
+    "....kkkk..",
+    "...knttnk.",
+    "..kwwwwnnk",
+    ".kwwkwwnnk",
+    "kogwkwwnnk",
+    "kbogwwwnnk",
+    ".kkkwwnnnk",
+    "...kwwwnnk",
+    "...kwwwwnk",
+    "...kswwwnk",
+    "....ksssk.",
+    "....oo.oo."
+  ];
+
+  const MATE_BLINK_ROWS = MATE_ROWS.map((row, y) => y === 3 ? ".kwwwwwnnk" : row);
+
+  const NEST_ROWS = [
+    "...kk...kk....",
+    "..kssk.kssk...",
+    ".kakskkakssk..",
+    "..ksskkssssk..",
+    "kuysysuyssyuyk",
+    ".kyuuyuyuyyuk.",
+    "..kuyuuuyuuk..",
+    "...kkkkkkkk..."
+  ];
+
+  const FLYING_GULL_ROWS = [
+    ["ww.......ww", ".sww...wws.", "...swwws...", ".....w....."],
+    ["...........", "wwww...wwww", "...swwws...", ".....w....."],
+    ["...........", "....www....", "..wwwwwww..", "ws...w...sw"]
+  ];
+
+  const BOAT_ROWS = [
+    "........k...........",
+    "........kcc.........",
+    "......w.kccc........",
+    ".....ww.kcccc.......",
+    ".....ww.kccccc......",
+    "....www.kcccccp.....",
+    "....www.kccccccp....",
+    "...wwww.krrrrrrb....",
+    "...wwww.krrrrrrrb...",
+    "..wwwww.kccccccccp..",
+    "..wwwww.kcccccccccp.",
+    ".sssswws.kkkkkkkkk..",
+    ".........k..........",
+    "kkkkkkkkkkkkkkkkkkk.",
+    ".kwwwwwwwwwwwwwwwk..",
+    ".kbbbbbbbbbbbbbrk...",
+    "..kvvvvvvvvvvbbk....",
+    "...kkkkkkkkkkkk....."
+  ];
+
+  const SMALL_BOAT_ROWS = [
+    ".....k....",
+    "...r.kc...",
+    "..rr.kcc..",
+    "..rr.kccc.",
+    ".rrr.kccc.",
+    ".bbb.kcccp",
+    ".....k....",
+    "kkkkkkkkkk",
+    ".knnnnntk.",
+    "..kkkkkk.."
+  ];
+
+  const CABIN_ROWS = [
+    "...............kk......",
+    "...............ku......",
+    "......kkkkkkkkkkkk.....",
+    ".....kddddddddddsdk....",
+    "....kdnddddddddsddsk...",
+    "...kdnddddddddsddsssk..",
+    "..kddddddddddsddsssssk.",
+    "..kkkkkkkkkkkkkkkkkkkk.",
+    "...kvbbbbbbbbbbbbrrk...",
+    "...kvbkkkkbbkkkbbrrk...",
+    "...kvbkgckbbkuukbrrk...",
+    "...kvbkagkbbkuukbrrk...",
+    "...kvbkkkkbbkuukbrrk...",
+    "...kwwwwwwwwkuukwwwk..."
+  ];
+
+  const CUP_ROWS = [
+    ".kkkkkkk.",
+    "kkgggaakk",
+    "akgggaaka",
+    "akggaaoka",
+    "kkkgaokkk",
+    "..kkakk..",
+    "...kak...",
+    "..kaook..",
+    "..kkkkk.."
+  ];
+
+  const PAUSE_ROWS = ["kkk.kkk", "kkk.kkk", "kkk.kkk", "kkk.kkk", "kkk.kkk", "kkk.kkk", "kkk.kkk", "kkk.kkk"];
+  const SOUND_ON_ROWS = [
+    "....k......",
+    "...kk...k..",
+    "kkkkk.k..k.",
+    "kkkkk..k.k.",
+    "kkkkk..k.k.",
+    "kkkkk.k..k.",
+    "...kk...k..",
+    "....k......"
+  ];
+  const SOUND_OFF_ROWS = [
+    "....k......",
+    "...kk......",
+    "kkkkk.b...b",
+    "kkkkk..b.b.",
+    "kkkkk...b..",
+    "kkkkk..b.b.",
+    "...kk.b...b",
+    "....k......"
+  ];
+
+  const art = {
+    fish: FISH_ROWS.map((rows) => sprite(rows)),
+    gull: sprite(GULL_ROWS),
+    gullRight: sprite(GULL_ROWS, true),
+    mate: sprite(MATE_ROWS),
+    mateRight: sprite(MATE_ROWS, true),
+    mateBlink: sprite(MATE_BLINK_ROWS),
+    mateRightBlink: sprite(MATE_BLINK_ROWS, true),
+    nest: sprite(NEST_ROWS),
+    flyingGull: FLYING_GULL_ROWS.map((rows) => sprite(rows)),
+    boat: sprite(BOAT_ROWS),
+    smallBoat: sprite(SMALL_BOAT_ROWS),
+    cabin: sprite(CABIN_ROWS),
+    cup: sprite(CUP_ROWS)
+  };
+
+  const CHUNKY_FONT = {
+    A: [".####.", "######", "##..##", "##..##", "######", "######", "##..##"],
+    B: ["#####.", "######", "##..##", "#####.", "##..##", "######", "#####."],
+    C: [".#####", "######", "##....", "##....", "##....", "######", ".#####"],
+    D: ["#####.", "######", "##..##", "##..##", "##..##", "######", "#####."],
+    E: ["######", "######", "##....", "#####.", "##....", "######", "######"],
+    F: ["######", "######", "##....", "#####.", "#####.", "##....", "##...."],
+    G: [".#####", "######", "##....", "##.###", "##..##", "######", ".#####"],
+    H: ["##..##", "##..##", "######", "######", "##..##", "##..##", "##..##"],
+    I: ["####", "####", ".##.", ".##.", ".##.", "####", "####"],
+    J: ["..####", "..####", "....##", "....##", "##..##", "######", ".####."],
+    K: ["##..##", "##.###", "#####.", "####..", "#####.", "##.###", "##..##"],
+    L: ["##....", "##....", "##....", "##....", "##....", "######", "######"],
+    M: ["##...##", "###.###", "#######", "#######", "##.#.##", "##...##", "##...##"],
+    N: ["##..##", "###.##", "######", "######", "##.###", "##..##", "##..##"],
+    O: [".####.", "######", "##..##", "##..##", "##..##", "######", ".####."],
+    P: ["#####.", "######", "##..##", "######", "#####.", "##....", "##...."],
+    Q: [".####.", "######", "##..##", "##..##", "##.###", "######", ".###.#"],
+    R: ["#####.", "######", "##..##", "######", "#####.", "##.##.", "##..##"],
+    S: [".#####", "######", "##....", "######", "....##", "######", "#####."],
+    T: ["######", "######", "..##..", "..##..", "..##..", "..##..", "..##.."],
+    U: ["##..##", "##..##", "##..##", "##..##", "##..##", "######", ".####."],
+    V: ["##..##", "##..##", "##..##", "##..##", "######", ".####.", "..##.."],
+    W: ["##...##", "##...##", "##.#.##", "#######", "#######", "###.###", "##...##"],
+    X: ["##..##", "##..##", ".####.", "..##..", ".####.", "##..##", "##..##"],
+    Y: ["##..##", "##..##", "######", ".####.", "..##..", "..##..", "..##.."],
+    Z: ["######", "######", "...###", "..###.", ".###..", "######", "######"],
+    0: [".####.", "######", "##..##", "##..##", "##..##", "######", ".####."],
+    1: [".###", "####", "####", "..##", "..##", "..##", "..##"],
+    2: ["#####.", "######", "....##", ".#####", "##....", "######", "######"],
+    3: ["#####.", "######", "....##", ".####.", "....##", "######", "#####."],
+    4: ["##..##", "##..##", "##..##", "######", "######", "....##", "....##"],
+    5: ["######", "######", "##....", "#####.", "....##", "######", "#####."],
+    6: [".####.", "#####.", "##....", "#####.", "##..##", "######", ".####."],
+    7: ["######", "######", "....##", "...##.", "..##..", "..##..", "..##.."],
+    8: [".####.", "######", "##..##", ".####.", "##..##", "######", ".####."],
+    9: [".####.", "######", "##..##", ".#####", "....##", ".#####", ".####."],
+    "+": ["......", "..##..", "..##..", "######", "..##..", "..##..", "......"],
+    "!": ["##", "##", "##", "##", "..", "##", "##"],
+    "?": ["#####.", "######", "....##", "..###.", "..##..", "......", "..##.."]
+  };
+
+  const textCache = new Map();
+
+  function textWidth(text) {
+    let w = 0;
+    for (const ch of text) w += ch === " " ? 4 : CHUNKY_FONT[ch][0].length + 1;
+    return w - 1;
+  }
+
+  function textCanvas(text, color, outline) {
+    const key = `${text}|${color}|${outline}`;
+    const cached = textCache.get(key);
+    if (cached) return cached;
+    const grid = new PixelGrid(textWidth(text) + 4, 12);
+    let x = 2;
+    for (const ch of text) {
+      if (ch === " ") {
+        x += 4;
+        continue;
+      }
+      const rows = CHUNKY_FONT[ch];
+      rows.forEach((row, y) => {
+        for (let i = 0; i < row.length; i++) if (row[i] === "#") grid.set(x + i, y + 2, INDEX[color]);
+      });
+      x += rows[0].length + 1;
+    }
+    if (outline) {
+      const ink = INDEX[outline];
+      grid.outline(ink);
+      for (let y = grid.h - 1; y > 0; y--) {
+        for (let i = 0; i < grid.w; i++) if (!grid.get(i, y) && grid.get(i, y - 1) === ink) grid.set(i, y, ink);
+      }
+    }
+    if (textCache.size > 160) textCache.clear();
+    const canvas = grid.finish();
+    textCache.set(key, canvas);
+    return canvas;
+  }
+
+  function drawText(ctx, text, x, y, color = "white", outline = "ink") {
+    ctx.drawImage(textCanvas(text, color, outline), Math.round(x) - 2, Math.round(y) - 2);
+  }
+
+  function drawTextCentered(ctx, text, x, y, color, outline) {
+    drawText(ctx, text, Math.round(x - textWidth(text) / 2), y, color, outline);
+  }
+
+  function glyphMask(rows, cell) {
+    const cols = rows[0].length;
+    const w = cols * cell;
+    const h = rows.length * cell;
+    const mask = new Uint8Array(w * h);
+    const lit = (cx, cy) => rows[cy]?.[cx] === "#";
+    const cut = cell >= 4 ? 2 : cell === 3 ? 1 : 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const cx = Math.floor(x / cell);
+        const cy = Math.floor(y / cell);
+        const ix = x % cell;
+        const iy = y % cell;
+        const sx = ix < cell / 2 ? -1 : 1;
+        const sy = iy < cell / 2 ? -1 : 1;
+        const fromCorner = (sx < 0 ? ix : cell - 1 - ix) + (sy < 0 ? iy : cell - 1 - iy);
+        const sideX = lit(cx + sx, cy);
+        const sideY = lit(cx, cy + sy);
+        let on = lit(cx, cy);
+        if (on && !sideX && !sideY && fromCorner < cut) on = false;
+        else if (!on && sideX && sideY && lit(cx + sx, cy + sy) && fromCorner < cut) on = true;
+        mask[y * w + x] = on ? 1 : 0;
+      }
+    }
+    return { w, h, mask };
+  }
+
+  const CHUNKY_STYLES = {
+    snow: { light: "white", top: "white", low: "surf", shade: "lagoon", side: "teal" },
+    sun: { light: "cream", top: "gold", low: "orange", shade: "brick", side: "wine" },
+    button: { flat: "ink" }
+  };
+
+  function chunkyWidth(text, cell, gap) {
+    let w = 0;
+    for (const ch of text) w += (ch === " " ? 3 * cell : CHUNKY_FONT[ch][0].length * cell) + gap;
+    return w - gap;
+  }
+
+  function chunkyCanvas(runs, cell, options = {}) {
+    const gap = options.gap ?? Math.max(1, cell);
+    const border = options.border ?? Math.max(1, cell - 1);
+    const depth = options.depth ?? cell;
+    const bounce = options.bounce ?? 0;
+    const pad = border + 2;
+    const text = runs.map((run) => run.text).join("");
+    const w = chunkyWidth(text, cell, gap) + pad * 2;
+    const h = 7 * cell + pad * 2 + depth + 3 + bounce * 2;
+    const grid = new PixelGrid(w, h);
+    const fill = new Uint8Array(w * h);
+    const letterTop = new Int16Array(w * h);
+    let x = pad;
+    let n = 0;
+    runs.forEach((run, runIndex) => {
+      for (const ch of run.text) {
+        if (ch === " ") {
+          x += 3 * cell + gap;
+          continue;
+        }
+        const glyph = glyphMask(CHUNKY_FONT[ch], cell);
+        const top = pad + bounce + Math.round(Math.sin(n * 2.2 + 0.6) * bounce);
+        for (let gy = 0; gy < glyph.h; gy++) {
+          for (let gx = 0; gx < glyph.w; gx++) {
+            if (!glyph.mask[gy * glyph.w + gx]) continue;
+            const i = (top + gy) * w + x + gx;
+            fill[i] = runIndex + 1;
+            letterTop[i] = top;
+          }
+        }
+        x += glyph.w + gap;
+        n++;
+      }
+    });
+    const reach = border * border + border * 0.9;
+    const dilated = new Uint8Array(w * h);
+    for (let i = 0; i < fill.length; i++) {
+      if (!fill[i]) continue;
+      const fx = i % w;
+      const fy = (i - fx) / w;
+      for (let dy = -border; dy <= border; dy++) {
+        for (let dx = -border; dx <= border; dx++) if (dx * dx + dy * dy <= reach) dilated[(fy + dy) * w + fx + dx] = fill[i];
+      }
+    }
+    const at = (map, px, py) => (px >= 0 && py >= 0 && px < w && py < h ? map[py * w + px] : 0);
+    for (let y = 0; y < h; y++) {
+      for (let px = 0; px < w; px++) {
+        const run = at(fill, px, y);
+        if (run) {
+          grid.set(px, y, chunkyFill(CHUNKY_STYLES[runs[run - 1].style], px, y - letterTop[y * w + px], cell, {
+            above: at(fill, px, y - 1), above2: at(fill, px, y - 2), below: at(fill, px, y + 1), below2: at(fill, px, y + 2)
+          }));
+          continue;
+        }
+        if (at(dilated, px, y)) {
+          grid.set(px, y, INDEX.ink);
+          continue;
+        }
+        let owner = 0;
+        for (let k = 1; k <= depth && !owner; k++) owner = at(dilated, px, y - k);
+        if (owner) {
+          const last = !at(dilated, px, y - depth + 1) && at(dilated, px, y - depth);
+          grid.set(px, y, last ? INDEX.ink : INDEX[CHUNKY_STYLES[runs[owner - 1].style].side ?? "ink"]);
+        }
+      }
+    }
+    if (options.shadow) {
+      for (let y = h - 1; y >= options.shadow; y--) {
+        for (let px = 0; px < w; px++) {
+          const over = grid.get(px, y - options.shadow);
+          if (!grid.get(px, y) && over && over !== INDEX.veil) grid.set(px, y, INDEX.veil);
+        }
+      }
+    }
+    return grid.finish();
+  }
+
+  function chunkyFill(style, x, y, cell, near) {
+    if (style.flat) return INDEX[style.flat];
+    const thick = cell >= 4;
+    if (!near.below || (thick && !near.below2)) return INDEX[style.shade];
+    if (!near.above) return INDEX[style.light];
+    const waterline = 4 * cell + Math.round(Math.sin(x * (cell >= 4 ? 0.42 : 0.6)) * (cell >= 3 ? 1.2 : 0.6));
+    if (y === waterline && thick) return INDEX.white;
+    if (y > waterline) return INDEX[style.low];
+    if (style.top === "gold" && y > waterline - cell * 1.1) return INDEX.amber;
+    if (style.top === "white" && y > waterline - cell * 1.1) return INDEX.cream;
+    return INDEX[style.top];
+  }
+
+  const WING_TIPS = [[-8.5, -14.5], [-13.5, -9], [-14.5, 0], [-8.5, 11.5], [-12.5, 4]];
+  const BEAK = [[10.4, -8.6], [14.2, -9], [18, -6.6], [20.6, -1.9], [19, -0.2], [11, 1.6]];
+  const HERO_BOX = 58;
+
+  function insidePolygon(points, x, y) {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [xi, yi] = points[i];
+      const [xj, yj] = points[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  function ellipseAt(x, y, cx, cy, rx, ry, turn = 0) {
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    const dx = x - cx;
+    const dy = y - cy;
+    return Math.hypot((dx * c + dy * s) / rx, (dy * c - dx * s) / ry);
+  }
+
+  function wingAt(x, y, tip, shift, pixel) {
+    const sx = -2.4 + shift;
+    const sy = -0.6;
+    const tx = tip[0] + shift - sx;
+    const ty = tip[1] - sy;
+    const h = clamp(((x - sx) * tx + (y - sy) * ty) / (tx * tx + ty * ty), 0, 1);
+    const radius = lerp(4.3, 2.5, h);
+    const dist = Math.hypot(x - sx - tx * h, y - sy - ty * h) - radius;
+    if (dist > pixel) return 0;
+    if (dist > 0) return INDEX.ink;
+    const side = ((x - sx) * ty - (y - sy) * tx) / Math.hypot(tx, ty);
+    const lead = tx <= 0 ? side : -side;
+    if (h > 0.05 && lead > radius - 1.7) return INDEX.denim;
+    if (h > 0.3 && lead < -radius + 1.5) return INDEX.navy;
+    return INDEX.steel;
+  }
+
+  function heroColor(x, y, pose, pixel) {
+    const nearWing = wingAt(x, y, WING_TIPS[pose.wing], 0, pixel);
+    if (nearWing) return nearWing;
+    if (insidePolygon(BEAK, x, y)) {
+      if (x < 11.8) return INDEX.slate;
+      if (x < 13.2) return INDEX.gold;
+      if (Math.abs(y + 2.2 - (x - 13) * 0.08) < pixel * 0.5 && x > 14.4) return INDEX.wine;
+      if (x > 15.2 && x < 16.4) return y > -2.2 ? INDEX.orange : INDEX.gold;
+      if (y > -2.2) return INDEX.brick;
+      return y < -6.6 ? INDEX.amber : INDEX.orange;
+    }
+    if (pose.fish) {
+      const sway = pose.fish === 2 ? 1.3 : -0.4;
+      const body = ellipseAt(x, y, 17.4, 3.1, 5.6, 2.7, 0.06);
+      const tail = [[21.4, 3.2], [26.4, -0.6 + sway], [25, 3 + sway * 0.6], [26.8, 6 + sway]];
+      if (body < 1 || insidePolygon(tail, x, y)) {
+        if (ellipseAt(x, y, 14.2, 2.8, 0.8, 0.8) < 1) return INDEX.ink;
+        if (body >= 1) return INDEX.slate;
+        return y < 2.2 ? INDEX.denim : y > 4.3 ? INDEX.white : INDEX.silver;
+      }
+      if (body < 1 + pixel / 3) return INDEX.ink;
+    }
+    const head = ellipseAt(x, y, 5.6, -4.8, 8.4, 8.2);
+    const body = ellipseAt(x, y, -0.4, 1.7, 11.3, 10);
+    if (head < 1 || body < 1) {
+      const face = ellipseAt(x, y, 7.4, -3.8, 6.3, 5.7, 0.1);
+      if (face < 1) {
+        if (ellipseAt(x, y, 7.9, -0.4, 1.9, 1.2) < 1) return INDEX.apricot;
+        if (x < 2.8 && y > -4) return INDEX.silver;
+        return INDEX.white;
+      }
+      const belly = ellipseAt(x, y, 2.6, 5.4, 9.6, 6.2, -0.15);
+      if (belly < 1 && y > 1.4 - (x > 8 ? 2 : 0)) {
+        if (body > 0.86 && y > 5) return INDEX.slate;
+        if (y > 7 || x < -3.6) return INDEX.silver;
+        return INDEX.white;
+      }
+      const shine = head < 1 && ellipseAt(x, y, 4.6, -3.6, 8.4, 8.2) > 0.9 && y < -8;
+      if (shine) return INDEX.denim;
+      if (y < -6.8 || (x > -7 && x < 0 && y < -5.4)) return INDEX.steel;
+      return INDEX.navy;
+    }
+    if (insidePolygon([[-9, -3.2], [-15.6, -4], [-14.2, -0.6], [-15.2, 1.8], [-9, 4]], x, y)) return y < -1.6 ? INDEX.steel : INDEX.navy;
+    const kick = pose.dangle ? 2.2 : 0;
+    const legs = [[-8.6 + kick * 2, 9.8 + kick], [-3.4 + kick, 11.2 + kick]];
+    for (const [fx, fy] of legs) {
+      const foot = ellipseAt(x, y, fx - 1.6, fy, 3.9, 1.7, pose.dangle ? -0.9 : 0.25);
+      if (foot < 1) return y > fy + 0.5 ? INDEX.coral : INDEX.orange;
+    }
+    return wingAt(x, y, [WING_TIPS[pose.wing][0] + 3, WING_TIPS[pose.wing][1] + 0.5], 5.5, 0) ? INDEX.navy : 0;
+  }
+
+  const heroCache = new Map();
+
+  function heroSprite(pose) {
+    const key = `${pose.size}|${pose.angle}|${pose.wing}|${pose.eye}|${pose.fish}|${pose.dangle ? 1 : 0}|${pose.squash}`;
+    const cached = heroCache.get(key);
+    if (cached) return cached;
+    const box = Math.ceil(HERO_BOX * pose.size) + 4;
+    const grid = new PixelGrid(box, box);
+    const turn = (pose.angle * Math.PI) / 180;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    const stretchX = pose.size * (1 + pose.squash * 0.09);
+    const stretchY = pose.size * (1 - pose.squash * 0.09);
+    const mid = box / 2;
+    const pixel = 1.05 / pose.size;
+    for (let py = 0; py < box; py++) {
+      for (let px = 0; px < box; px++) {
+        const dx = px + 0.5 - mid;
+        const dy = py + 0.5 - mid;
+        const c = heroColor((dx * cos + dy * sin) / stretchX, (dy * cos - dx * sin) / stretchY, pose, pixel);
+        if (c) grid.set(px, py, c);
+      }
+    }
+    grid.outline(INDEX.ink);
+    if (pose.size > 1.5) grid.outline(INDEX.ink);
+    const ex = 8 * stretchX;
+    const ey = -5 * stretchY;
+    stampEye(grid, Math.floor(mid + ex * cos - ey * sin), Math.floor(mid + ex * sin + ey * cos), pose);
+    const canvas = grid.finish();
+    if (heroCache.size > 700) heroCache.clear();
+    heroCache.set(key, canvas);
+    return canvas;
+  }
+
+  function stampEye(grid, x, y, pose) {
+    const big = pose.size > 1.5;
+    const { ink, white, steel } = INDEX;
+    if (pose.eye === "blink") {
+      grid.rect(x - (big ? 2 : 1), y, big ? 5 : 3, big ? 2 : 1, ink);
+      return;
+    }
+    if (pose.eye === "hurt") {
+      const r = big ? 2 : 1;
+      for (let i = -r; i <= r; i++) {
+        grid.set(x + i, y + i, ink);
+        grid.set(x + i, y - i, ink);
+      }
+      return;
+    }
+    if (big) {
+      grid.rect(x - 1, y - 3, 3, 7, ink);
+      grid.rect(x - 2, y - 2, 5, 5, ink);
+      grid.rect(x - 1, y - 2, 2, 2, white);
+      grid.set(x + 1, y + 1, steel);
+      return;
+    }
+    grid.rect(x - 1, y - 1, 3, 3, ink);
+    grid.rect(x - 1, y - 1, 1, 1, white);
+  }
+
+  function rockShade(level) {
+    return ROCK[clamp(Math.round(level), 0, 4)];
+  }
+
+  function paintRockColumn(grid, column, seed) {
+    const { x, w, top, bottom, level, hanging, wetFrom, rim } = column;
+    let crack = top + 5 + Math.floor(hash(seed, x) * 16);
+    let inset = 0;
+    let tone = level;
+    for (let y = Math.max(0, top); y < bottom; y++) {
+      if (y >= crack + 2) {
+        crack = y + 9 + Math.floor(hash(seed + x, y) * 20);
+        inset = hash(y, seed + x) > 0.6 ? 1 : 0;
+        tone = level + (hash(seed, y + x) - 0.5) * 0.9;
+      }
+      const wet = wetFrom !== undefined && y > wetFrom + Math.floor(hash(x, seed) * 5);
+      const fromEnd = hanging ? bottom - 1 - y : 99;
+      for (let i = 0; i < w; i++) {
+        if (rim === 1 && i >= w - inset) continue;
+        if (rim === -1 && i < inset) continue;
+        if (fromEnd === 0 && (i === 0 || i === w - 1)) continue;
+        let shade = tone;
+        if (i === 0) shade = tone - 1.3;
+        else if (i === w - 1) shade = tone + 0.9;
+        else if (i === 1 && w > 5) shade = tone - 0.5;
+        if (y === crack) shade = tone - 1.8;
+        else if (y === crack + 1) shade = tone + 1;
+        else {
+          const grain = hash((x + i) * 3 + seed, y >> 1);
+          if (grain < 0.07) shade -= 1;
+          else if (grain > 0.95) shade += 1;
+        }
+        if (fromEnd < 3) shade -= fromEnd === 0 ? 1.6 : 0.8;
+        if (wet) shade -= 1;
+        let c = rockShade(shade);
+        if (rim === 1 && i >= w - inset - 1 && y !== crack && !wet) c = ROCK[5];
+        grid.set(x + i, y, c | SOLID);
+      }
+    }
+  }
+
+  function paintGrass(grid, x0, x1, topY, seed, lively = true) {
+    for (let x = x0 - 2; x <= x1 + 2; x++) {
+      const edge = Math.min(x - x0 + 2, x1 + 2 - x);
+      const bump = hash(x >> 2, seed) > 0.55 ? 1 : 0;
+      const y0 = topY - 1 + (edge < 1 ? 2 : edge < 3 ? 1 : 0) - (edge > 2 ? bump : 0);
+      const dripNoise = hash(x >> 1, seed + 5);
+      const drip = edge < 1 ? 2 : 3 + Math.floor(dripNoise * 4) + (dripNoise > 0.82 ? 5 : 0);
+      const sunny = (x - x0) / Math.max(1, x1 - x0);
+      for (let k = 0; k <= drip; k++) {
+        let c = INDEX.grass1;
+        if (k === 0) c = INDEX.grass3;
+        else if (k === 1) c = hash(x, seed) < 0.35 + sunny * 0.5 ? INDEX.grass3 : INDEX.grass2;
+        else if (k < 2 + sunny * 2) c = INDEX.grass2;
+        if (k === drip) c = INDEX.grass0;
+        const solid = k > 0 && x >= x0 && x <= x1 ? SOLID : 0;
+        grid.set(x, y0 + k, c | solid);
+      }
+      if (!lively || edge < 3) continue;
+      const tuft = hash(x, seed + 9);
+      if (tuft > 0.86) grid.set(x, y0 - 1, INDEX.grass3);
+      else if (tuft < 0.07) {
+        grid.set(x, y0 - 1, INDEX.grass1);
+        grid.set(x, y0 - 2, tuft < 0.035 ? INDEX.coral : INDEX.white);
+      }
+    }
+  }
+
+  function paintVine(grid, x, y, length, seed) {
+    for (let k = 0; k < length; k++) {
+      grid.set(x, y + k, k === length - 1 ? INDEX.grass3 : k % 3 === 2 ? INDEX.grass2 : INDEX.grass1);
+      if (k % 3 === 1 && k < length - 1) grid.set(x + (hash(seed, k) > 0.5 ? 1 : -1), y + k, INDEX.grass2);
+    }
+  }
+
+  function splitColumns(x, w, random) {
+    const parts = [];
+    let left = w;
+    while (left > 0) {
+      let size = 5 + Math.floor(random() * 4);
+      if (left - size < 5) size = left;
+      if (size > 9) size = Math.floor(size / 2);
+      parts.push({ x: x + w - left, w: size });
+      left -= size;
+    }
+    return parts;
+  }
+
+  function buildStack(stack, view) {
+    const { grid } = stack;
+    const random = seeded(stack.seed);
+    const middle = STACK_WIDTH >> 1;
+    const bodyW = 32 + Math.floor(random() * 6);
+    const x0 = middle - (bodyW >> 1);
+    const gapTop = Math.round(stack.gapY - stack.gap / 2);
+    const gapBottom = Math.round(stack.gapY + stack.gap / 2);
+    grid.clear();
+    stack.perches.length = 0;
+    const levelAt = (x) => 0.7 + ((x - 8) / (STACK_WIDTH - 16)) * 3 + (random() - 0.5) * 0.9;
+    const wetFrom = view.water - 13;
+    const floor = view.h;
+
+    const steps = [];
+    let lx = x0;
+    let rx = x0 + bodyW;
+    let lt = gapBottom + 16 + Math.floor(random() * 26);
+    let rt = gapBottom + 16 + Math.floor(random() * 26);
+    for (let i = 0; i < 2; i++) {
+      const lw = 6 + Math.floor(random() * 4);
+      const rw = 6 + Math.floor(random() * 4);
+      lx -= lw;
+      steps.push({ x: lx, w: lw, top: lt, rim: -1 });
+      steps.push({ x: rx, w: rw, top: rt, rim: 1 });
+      rx += rw;
+      lt += 24 + Math.floor(random() * 34);
+      rt += 24 + Math.floor(random() * 34);
+    }
+    for (const step of steps) {
+      if (step.top > view.water - 4) continue;
+      paintRockColumn(grid, { ...step, bottom: floor, level: levelAt(step.x), wetFrom }, stack.seed);
+    }
+    for (const part of splitColumns(x0, bodyW, random)) {
+      const rim = part.x === x0 ? -1 : part.x + part.w === x0 + bodyW ? 1 : 0;
+      paintRockColumn(grid, { ...part, top: gapBottom, bottom: floor, level: levelAt(part.x), wetFrom, rim }, stack.seed);
+    }
+    for (const step of steps) if (step.top <= view.water - 8) paintGrass(grid, step.x, step.x + step.w - 1, step.top, stack.seed + step.x, false);
+    paintGrass(grid, x0, x0 + bodyW - 1, gapBottom, stack.seed);
+
+    const hung = [];
+    lx = x0;
+    rx = x0 + bodyW;
+    lt = gapTop - 18 - Math.floor(random() * 20);
+    rt = gapTop - 18 - Math.floor(random() * 20);
+    for (let i = 0; i < 2; i++) {
+      const lw = 6 + Math.floor(random() * 4);
+      const rw = 6 + Math.floor(random() * 4);
+      lx -= lw;
+      hung.push({ x: lx, w: lw, bottom: lt, rim: -1 });
+      hung.push({ x: rx, w: rw, bottom: rt, rim: 1 });
+      rx += rw;
+      lt -= 14 + Math.floor(random() * 26);
+      rt -= 14 + Math.floor(random() * 26);
+    }
+    const parts = splitColumns(x0, bodyW, random);
+    const longest = Math.floor(parts.length / 2);
+    parts.forEach((part, i) => {
+      const lift = i === longest ? 0 : 2 + Math.abs(i - longest) * 3 + Math.floor(random() * 5);
+      hung.push({ ...part, bottom: gapTop - lift, rim: i === 0 ? -1 : i === parts.length - 1 ? 1 : 0 });
+    });
+    for (const piece of hung) if (piece.bottom > 0) paintRockColumn(grid, { ...piece, top: 0, level: levelAt(piece.x), hanging: true }, stack.seed + 3);
+    for (const piece of hung) {
+      if (piece.bottom < 8) continue;
+      const mossy = random();
+      if (mossy > 0.45) {
+        const reach = 3 + Math.floor(random() * 5);
+        for (let i = 0; i < piece.w; i++) {
+          const up = reach - Math.floor(hash(piece.x + i, stack.seed) * 3);
+          for (let k = 1; k <= up; k++) {
+            const spot = grid.get(piece.x + i, piece.bottom - k);
+            if (spot) grid.set(piece.x + i, piece.bottom - k, (k === up ? INDEX.grass2 : k < 3 ? INDEX.grass0 : INDEX.grass1) | SOLID);
+          }
+        }
+      }
+      if (mossy > 0.62) paintVine(grid, piece.x + 1 + Math.floor(random() * (piece.w - 2)), piece.bottom, 3 + Math.floor(random() * 6), stack.seed);
+    }
+    grid.outline(INDEX.ink);
+    grid.paint();
+
+    const guest = random();
+    const spot = x0 + 4 + Math.floor(random() * (bodyW - 20));
+    if (guest < 0.26) stack.perches.push({ kind: "gull", x: spot, y: gapBottom - 9, right: random() > 0.5, gone: false });
+    else if (guest < 0.5) stack.perches.push({ kind: "mate", x: spot, y: gapBottom - 13, right: random() > 0.6, gone: false });
+    else if (guest < 0.7) stack.perches.push({ kind: "nest", x: spot, y: gapBottom - 8, right: false, gone: false });
+  }
+
+  function buildTitleCliff(width, view, side, seed) {
+    const h = view.h;
+    const grid = new PixelGrid(width + 4, h);
+    const random = seeded(seed);
+    const outerTop = Math.round(view.water - Math.min(92, view.h * 0.36) - (side < 0 ? 6 : 0));
+    const terraces = [];
+    const shares = [0.5, 0.22, 0.16, 0.12];
+    const drops = [0, 26, 48, 72];
+    let used = 0;
+    shares.forEach((share, i) => {
+      const w = Math.max(6, Math.round(width * share));
+      const x = side < 0 ? used : width + 4 - used - w;
+      terraces.push({ x, w, top: outerTop + drops[i] });
+      used += w;
+    });
+    for (let i = terraces.length - 1; i >= 0; i--) {
+      const terrace = terraces[i];
+      if (terrace.top > view.water - 5) continue;
+      for (const part of splitColumns(terrace.x, terrace.w, random)) {
+        const share = part.x / width;
+        const atInner = side < 0 ? part.x + part.w === terrace.x + terrace.w : part.x === terrace.x;
+        paintRockColumn(grid, {
+          ...part, top: terrace.top, bottom: h, level: 0.8 + share * (side < 0 ? 2.6 : 2) + (random() - 0.5) * 1.2,
+          wetFrom: view.water - 13, rim: atInner ? -side : 0
+        }, seed + i);
+      }
+    }
+    for (const terrace of terraces) {
+      if (terrace.top > view.water - 8) continue;
+      paintGrass(grid, terrace.x, terrace.x + terrace.w - 1, terrace.top, seed + terrace.x);
+    }
+    grid.outline(INDEX.ink);
+    return { canvas: grid.finish(), terraces, width: width + 4 };
+  }
+
+  function buildSky(view) {
+    const { w, horizon } = view;
+    const grid = new PixelGrid(w, horizon + 2);
+    const bands = [INDEX.skyHigh, INDEX.skyMid, INDEX.skyPale, INDEX.cream, INDEX.peach, INDEX.apricot, INDEX.coral];
+    const stops = [0, 0.2, 0.36, 0.5, 0.66, 0.82, 1];
+    const { x: sunX, y: sunY, r } = view.sun;
+    for (let y = 0; y < grid.h; y++) {
+      const t = y / horizon;
+      let i = 0;
+      while (i < stops.length - 2 && t > stops[i + 1]) i++;
+      const level = i + clamp((t - stops[i]) / (stops[i + 1] - stops[i]), 0, 1);
+      for (let x = 0; x < w; x++) {
+        const d = Math.hypot(x + 0.5 - sunX, y + 0.5 - sunY);
+        const halo = 3 + Math.max(0, d / r - 1.25) * 1.5;
+        const v = level > 3 ? Math.min(level, halo) : level;
+        const base = Math.floor(v);
+        const f = clamp((v - base - 0.36) / 0.28, 0, 1);
+        let c = bands[Math.min(bands.length - 1, base + (f > ditherAt(x, y) ? 1 : 0))];
+        if (d < r) {
+          const low = (y - sunY) / r + (ditherAt(x, y) - 0.5) * 0.36;
+          c = low > 0.5 ? INDEX.amber : low > -0.12 ? INDEX.gold : INDEX.white;
+        }
+        grid.set(x, y, c);
+      }
+    }
+    return grid.finish();
+  }
+
+  function paintCloud(grid, cx, cy, width, height, seed) {
+    const puffs = [];
+    const count = 3 + Math.floor(width / 22);
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count;
+      const lift = Math.sin(u * Math.PI);
+      puffs.push({ x: cx + (u - 0.5) * width * 0.86, r: height * (0.35 + lift * 0.65) * (0.75 + hash(seed, i) * 0.5) });
+    }
+    for (let y = -Math.ceil(height * 1.4); y <= 2; y++) {
+      const taper = y > 0 ? width * (0.62 - y * 0.14) : width / 2;
+      for (let x = -Math.ceil(width * 0.62); x <= width * 0.62; x++) {
+        const px = cx + x;
+        let inside = y >= -1 && Math.abs(x) < taper;
+        let rim = 0;
+        for (const puff of puffs) {
+          const d = Math.hypot((px - puff.x) * 0.62, y) - puff.r;
+          if (d < 0) {
+            inside = true;
+            rim = Math.max(rim, -d);
+          }
+        }
+        if (!inside) continue;
+        const under = y > -height * 0.28 + Math.sin(px * 0.35 + seed) * 1.2;
+        const shade = y > -height * 0.62 + Math.sin(px * 0.5 + seed) && rim > 2.2;
+        const c = y > 0 ? INDEX.apricot : under ? INDEX.peach : shade ? INDEX.cream : INDEX.white;
+        grid.set(mod(px, grid.w), cy + y, c);
+      }
+    }
+  }
+
+  function buildClouds(view) {
+    const grid = new PixelGrid(560, Math.max(60, view.horizon));
+    const rows = [[50, 0.4, 74, 9], [170, 0.66, 52, 6], [262, 0.24, 60, 8], [352, 0.52, 96, 11], [470, 0.3, 48, 6], [520, 0.7, 64, 7]];
+    rows.forEach(([x, y, w, h], i) => { paintCloud(grid, x, Math.round(view.horizon * y), w, h, i + 3); });
+    const streaks = [[110, 0.18, 46], [215, 0.44, 70], [300, 0.36, 34], [420, 0.14, 60], [408, 0.62, 44], [10, 0.57, 56], [500, 0.5, 38]];
+    for (const [x, y, w] of streaks) {
+      const row = Math.round(view.horizon * y);
+      const c = y < 0.3 ? INDEX.skyPale : INDEX.cream;
+      for (let i = 0; i < w; i++) grid.set(mod(x + i, grid.w), row, c);
+      for (let i = 0; i < w * 0.5; i++) grid.set(mod(x + 10 + i, grid.w), row + 2, c);
+    }
+    return grid.finish();
+  }
+
+  function buildMountains(width, height, peaks, colors, seed) {
+    const grid = new PixelGrid(width, height);
+    peaks.forEach((peak, n) => {
+      const top = height - peak.h;
+      const half = Math.ceil(peak.h * peak.spread);
+      for (let dx = -half; dx <= half; dx++) {
+        const jag = (hash((dx + 900) >> 2, seed + n) - 0.5) * 5 + (hash(dx + 900, seed + n) - 0.5) * 1.6;
+        const y0 = Math.round(top + Math.abs(dx) / peak.spread + (Math.abs(dx) > 1 ? jag * Math.min(1, Math.abs(dx) / 8) : 0));
+        const x = mod(peak.x + dx, width);
+        for (let y = Math.max(0, y0); y < height; y++) {
+          const depth = y - top;
+          const ridge = Math.sin(depth * 0.33 + n) * 2.2 + Math.sin(depth * 0.13 + n * 2) * 3;
+          const across = dx > 0 ? dx / peak.spread : -dx / peak.spread;
+          const gully = Math.sin(across * 0.52 - depth * 0.1 + n * 1.7 + Math.sin(depth * 0.21 + n) * 0.7);
+          const lit = dx > ridge ? gully > -0.62 : gully > 0.93 && depth > peak.h * 0.3;
+          const snowLine = peak.h * peak.snow + (hash((dx + 500) >> 1, seed) - 0.5) * 7 + Math.abs(mod(dx, 9) - 4);
+          const snow = depth < snowLine - Math.abs(dx) * 0.12;
+          grid.set(x, y, snow ? (lit ? colors.snowLit : colors.snowShade) : lit ? colors.lit : colors.shade);
+        }
+      }
+    });
+    return grid;
+  }
+
+  function buildFarMountains() {
+    const peaks = [
+      { x: 36, h: 38, spread: 1.5 }, { x: 98, h: 54, spread: 1.2 }, { x: 150, h: 36, spread: 1.6 }, { x: 226, h: 47, spread: 1.3 },
+      { x: 288, h: 27, spread: 2 }, { x: 352, h: 30, spread: 1.9 }, { x: 424, h: 58, spread: 1.15 }, { x: 474, h: 38, spread: 1.6 }
+    ].map((peak) => ({ ...peak, snow: 0.42 }));
+    return buildMountains(512, 78, peaks, { lit: INDEX.haze1, shade: INDEX.haze0, snowLit: INDEX.white, snowShade: INDEX.mist }, 11).finish();
+  }
+
+  function buildNearMountains() {
+    const peaks = [
+      { x: 20, h: 34, spread: 1.7 }, { x: 74, h: 25, spread: 2.2 }, { x: 128, h: 17, spread: 2.8 }, { x: 246, h: 13, spread: 3.4 },
+      { x: 330, h: 24, spread: 2.2 }, { x: 392, h: 38, spread: 1.6 }, { x: 452, h: 28, spread: 2 }, { x: 512, h: 14, spread: 3 }, { x: 590, h: 22, spread: 2.4 }
+    ].map((peak) => ({ ...peak, snow: peak.h > 30 ? 0.3 : 0 }));
+    const grid = buildMountains(640, 56, peaks, { lit: INDEX.fjord1, shade: INDEX.fjord0, snowLit: INDEX.white, snowShade: INDEX.skyPale }, 29);
+    for (let x = 0; x < 640; x++) {
+      const shore = 2 + Math.floor(hash(x >> 2, 77) * 3);
+      for (let k = 0; k < shore; k++) if (grid.get(x, 55 - k)) grid.set(x, 55 - k, k === shore - 1 ? INDEX.grass1 : INDEX.grass0);
+    }
+    for (const x of [98, 107, 121, 262, 424, 433, 448, 541, 560]) {
+      grid.rect(x, 50, 6, 4, hash(x, 3) > 0.4 ? INDEX.brick : INDEX.cream);
+      grid.rect(x + 4, 50, 2, 4, hash(x, 3) > 0.4 ? INDEX.coral : INDEX.white);
+      grid.rect(x - 1, 49, 8, 1, INDEX.navy);
+      grid.rect(x + 1, 48, 4, 1, INDEX.navy);
+      grid.set(x + 2, 52, INDEX.gold);
+    }
+    return grid.finish();
+  }
+
+  const NEAR_FALLS = [{ x: 34, top: 30, h: 24 }, { x: 405, top: 28, h: 26 }];
+
+  function buildSea(view) {
+    const { w, h, horizon } = view;
+    const depth = h - horizon;
+    const grid = new PixelGrid(w, depth);
+    const bands = [INDEX.surf, INDEX.lagoon, INDEX.teal, INDEX.deep, INDEX.abyss];
+    for (let y = 0; y < depth; y++) {
+      const t = y / depth;
+      const v = clamp(0.45 + t * 4.6, 0, 4);
+      const base = Math.floor(v);
+      const f = clamp((v - base - 0.36) / 0.28, 0, 1);
+      for (let x = 0; x < w; x++) grid.set(x, y, bands[Math.min(4, base + (f > ditherAt(x, y) ? 1 : 0))]);
+    }
+    return grid.finish();
+  }
+
+  function buildSeaBands(view) {
+    const depth = view.h - view.horizon;
+    const bands = [];
+    let y = 2;
+    let n = 0;
+    while (y < depth - 8) {
+      const near = y / depth;
+      const h = 3 + Math.round(near * 9);
+      const grid = new PixelGrid(320, h);
+      const random = seeded(101 + n);
+      const marks = Math.round(26 - near * 12);
+      const light = near < 0.25 ? INDEX.mist : near < 0.55 ? INDEX.surf : INDEX.lagoon;
+      const dark = near < 0.25 ? INDEX.teal : near < 0.55 ? INDEX.deep : INDEX.abyss;
+      for (let i = 0; i < marks; i++) {
+        const length = Math.round((3 + random() * 7) * (0.7 + near * 2.4));
+        const mx = Math.floor(random() * 320);
+        const my = Math.floor(random() * Math.max(1, h - 1));
+        const isLight = random() > 0.42;
+        for (let k = 0; k < length; k++) {
+          const curl = near > 0.3 && (k < length * 0.2 || k > length * 0.8) ? 1 : 0;
+          grid.set(mod(mx + k, 320), my + curl, isLight ? light : dark);
+        }
+        if (isLight && near > 0.35) for (let k = 2; k < length - 2; k++) grid.set(mod(mx + k + 1, 320), my + 1, dark);
+      }
+      bands.push({ canvas: grid.finish(), y, h, speed: 0.12 + near * 0.72, drift: 1.5 + near * 5 });
+      y += h;
+      n++;
+    }
+    return bands;
+  }
+
+  const WAVE_TILE = 192;
+
+  function buildWave(height, spacing, lift, colors) {
+    const grid = new PixelGrid(WAVE_TILE, height);
+    for (let x = 0; x < WAVE_TILE; x++) {
+      const phase = mod(x, spacing) / spacing;
+      const trough = Math.sin(phase * Math.PI);
+      const swell = Math.sin((x / WAVE_TILE) * Math.PI * 4) * 1.2;
+      const y0 = Math.round(1.5 + trough * lift + swell + 0.8);
+      const crest = 1 - trough;
+      for (let y = y0; y < height; y++) {
+        const k = y - y0;
+        let c = colors[Math.min(colors.length - 1, 1 + Math.floor((k + (ditherAt(x, y) > 0.5 ? 1 : 0)) / 5))];
+        if (k === 0) c = colors[0];
+        else if (k === 1 && crest > 0.35) c = colors[0];
+        else if (k === 2 && crest > 0.68) c = colors[0];
+        else if (k === 4 && crest > 0.3 && crest < 0.8) c = colors[1];
+        grid.set(x, y, c);
+      }
+    }
+    return grid.finish();
+  }
+
+  function buildLighthouse() {
+    const grid = new PixelGrid(64, 82);
+    const { ink, white, silver, cream, brick, coral, wine, gold, navy, steel } = INDEX;
+    const cx = 34;
+    for (let y = 20; y < 66; y++) {
+      const half = 4 + (y - 20) * 0.075;
+      const band = Math.floor((y - 20) / 9) % 2 === 0;
+      for (let x = Math.ceil(cx - half); x < cx + half; x++) {
+        const u = (x - cx) / half;
+        const c = band ? (u < -0.45 ? wine : u > 0.4 ? coral : brick) : u < -0.45 ? silver : u > 0.4 ? cream : white;
+        grid.set(x, y, c);
+      }
+    }
+    for (const y of [32, 50]) {
+      grid.rect(cx - 1, y, 2, 3, navy);
+      grid.set(cx, y + 1, gold);
+    }
+    grid.rect(cx - 7, 18, 14, 2, navy);
+    grid.rect(cx + 2, 18, 5, 1, steel);
+    for (let x = cx - 7; x < cx + 7; x += 3) grid.rect(x, 15, 1, 3, navy);
+    grid.rect(cx - 7, 15, 14, 1, navy);
+    grid.rect(cx - 4, 10, 8, 8, gold);
+    grid.rect(cx - 4, 10, 1, 8, navy);
+    grid.rect(cx + 3, 10, 1, 8, navy);
+    grid.rect(cx - 1, 11, 2, 5, white);
+    grid.rect(cx - 5, 9, 10, 1, wine);
+    grid.rect(cx - 4, 7, 8, 2, brick);
+    grid.rect(cx - 2, 5, 5, 2, brick);
+    grid.rect(cx + 1, 6, 2, 3, coral);
+    grid.rect(cx, 2, 1, 3, navy);
+    grid.rect(cx + 9, 56, 13, 9, brick);
+    grid.rect(cx + 18, 56, 4, 9, coral);
+    grid.rect(cx + 11, 59, 3, 3, gold);
+    for (let k = 0; k < 5; k++) grid.rect(cx + 8 + k, 55 - k, 15 - k * 2, 1, k === 0 ? navy : steel);
+    for (let x = 4; x < 62; x++) {
+      const u = (x - 33) / 29;
+      const top = 65 + Math.round(Math.abs(u) ** 2.4 * 10 + hash(x >> 2, 4) * 2);
+      for (let y = top; y < 80; y++) {
+        const k = y - top;
+        const facet = mod(x + (y >> 2), 11);
+        grid.set(x, y, k < 1 ? INDEX.grass3 : k < 3 ? INDEX.grass2 : k === 3 ? INDEX.grass0 : facet < 3 ? INDEX.rock0 : facet > 8 ? INDEX.rock3 : u > 0.2 ? INDEX.rock2 : INDEX.rock1);
+      }
+    }
+    grid.outline(ink);
+    return grid.finish();
+  }
+
+  const LIGHTHOUSE = { canvas: buildLighthouse(), lampX: 34, lampY: 14, base: 77 };
+  const FAR_MOUNTAINS = buildFarMountains();
+  const NEAR_MOUNTAINS = buildNearMountains();
+
+  function buildTile(width, height, pressed, icon) {
+    const grid = new PixelGrid(width, height + 2);
+    const drop = pressed ? 2 : 0;
+    const bottom = height - 1;
+    grid.rect(1, drop, width - 2, bottom - drop + 1, INDEX.ink);
+    grid.rect(0, drop + 1, width, bottom - drop - 1, INDEX.ink);
+    grid.rect(2, drop + 1, width - 4, bottom - drop - 1, INDEX.cream);
+    grid.rect(1, drop + 2, width - 2, bottom - drop - 3, INDEX.cream);
+    grid.rect(2, drop + 1, width - 4, 1, INDEX.white);
+    if (!pressed) grid.rect(2, bottom - 2, width - 4, 2, INDEX.apricot);
+    if (!pressed) grid.rect(1, bottom - 2, width - 2, 1, INDEX.apricot);
+    for (let x = 1; x < width - 1; x++) grid.set(x, height, INDEX.veil);
+    const canvas = grid.finish();
+    if (icon) canvas.getContext("2d").drawImage(icon, (width - icon.width) >> 1, ((height - 2 - icon.height) >> 1) + (pressed ? 2 : 0));
+    return canvas;
+  }
+
+  function buildMainButton(label, pressed, withArrow) {
+    const width = 92;
+    const height = 31;
+    const grid = new PixelGrid(width, height + 3);
+    const drop = pressed ? 3 : 0;
+    const bottom = height - 1;
+    const row = (y, inset, c) => grid.rect(inset, y, width - inset * 2, 1, c);
+    for (let y = drop; y <= bottom; y++) row(y, y === drop || y === bottom ? 2 : y === drop + 1 || y === bottom - 1 ? 1 : 0, INDEX.ink);
+    const faceTop = drop + 2;
+    const faceEnd = pressed ? bottom - 2 : bottom - 5;
+    for (let y = faceTop; y <= faceEnd; y++) {
+      const t = (y - faceTop) / (faceEnd - faceTop);
+      row(y, y === faceTop ? 3 : 2, y === faceTop ? INDEX.cream : y === faceTop + 1 ? INDEX.gold : t > 0.72 ? INDEX.orange : INDEX.amber);
+    }
+    if (!pressed) for (let y = faceEnd + 1; y < bottom - 1; y++) row(y, y === bottom - 2 ? 3 : 2, INDEX.brick);
+    for (let y = 1; y <= 3; y++) for (let x = 2; x < width - 2; x++) if (!grid.get(x, height - 1 + y)) grid.set(x, height - 1 + y, INDEX.veil);
+    const canvas = grid.finish();
+    const ctx = canvas.getContext("2d");
+    const text = chunkyCanvas([{ text: label, style: "button" }], 2, { gap: 2, border: 0, depth: 0 });
+    const arrow = withArrow ? 16 : 0;
+    const left = Math.round((width - (text.width - 4) - arrow) / 2);
+    const top = drop + (pressed ? 6 : 7);
+    if (withArrow) {
+      ctx.fillStyle = PALETTE.ink;
+      for (let i = 0; i < 6; i++) ctx.fillRect(left + i * 2, top + i + 1, 2, 13 - i * 2);
+    }
+    ctx.drawImage(text, left + arrow - 2, top - 2);
+    return canvas;
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage");
+  const backdrop = $("backdrop").getContext("2d", { alpha: false });
+  const world = $("world").getContext("2d");
+  const front = $("front").getContext("2d");
+  const mainButton = $("main");
+  const pauseButton = $("pause");
+  const soundButton = $("sound");
+  const live = $("live");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function readStore(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStore(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      return;
+    }
+  }
+
+  const sound = (() => {
+    let audio = null;
+    let master = null;
+    let noise = null;
+    let muted = readStore(MUTE_KEY) === "1";
+    let blockedSince = 0;
+
+    function wake() {
+      if (!audio) {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return false;
+        audio = new Audio();
+        master = audio.createGain();
+        master.gain.value = 0.34;
+        master.connect(audio.destination);
+        noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+        const samples = noise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      }
+      if (audio.state === "running") {
+        blockedSince = 0;
+        return true;
+      }
+      audio.resume().catch(() => {});
+      blockedSince ||= performance.now();
+      return performance.now() - blockedSince < 250;
+    }
+
+    function tone(type, from, to, delay, length, volume) {
+      const start = audio.currentTime + delay;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(to, start + length);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      osc.connect(gain).connect(master);
+      osc.start(start);
+      osc.stop(start + length + 0.02);
+    }
+
+    function hiss(filterType, from, to, delay, length, volume) {
+      const start = audio.currentTime + delay;
+      const source = audio.createBufferSource();
+      const filter = audio.createBiquadFilter();
+      const gain = audio.createGain();
+      source.buffer = noise;
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(from, start);
+      filter.frequency.exponentialRampToValueAtTime(to, start + length);
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      source.connect(filter).connect(gain).connect(master);
+      source.start(start, Math.random() * 0.4, length + 0.02);
+    }
+
+    const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+    const note = (base, step) => base * 2 ** (SCALE[Math.min(step, SCALE.length - 1)] / 12);
+
+    const effects = {
+      flap() {
+        const wobble = 0.95 + Math.random() * 0.1;
+        hiss("bandpass", 900 * wobble, 420, 0, 0.09, 0.32);
+        tone("sine", 300 * wobble, 520 * wobble, 0, 0.09, 0.2);
+      },
+      score() {
+        tone("triangle", 660, 662, 0, 0.09, 0.26);
+        tone("triangle", 988, 990, 0.06, 0.16, 0.24);
+      },
+      perfect(streak) {
+        const base = note(784, streak - 1);
+        tone("sine", base, base, 0, 0.12, 0.24);
+        tone("sine", base * 1.5, base * 1.5, 0.05, 0.14, 0.2);
+        tone("sine", base * 2, base * 2, 0.1, 0.24, 0.15);
+      },
+      fish(combo) {
+        const base = note(523, combo - 1);
+        tone("square", base, base * 1.01, 0, 0.06, 0.07);
+        tone("triangle", base * 1.5, base * 1.52, 0.05, 0.14, 0.26);
+      },
+      bonk() {
+        tone("triangle", 210, 60, 0, 0.2, 0.55);
+        hiss("lowpass", 1300, 200, 0, 0.12, 0.4);
+        tone("square", 420, 170, 0.04, 0.16, 0.06);
+      },
+      splash() {
+        hiss("lowpass", 2600, 240, 0, 0.55, 0.62);
+        hiss("highpass", 2400, 5200, 0.08, 0.34, 0.13);
+        tone("sine", 260, 70, 0, 0.22, 0.34);
+      },
+      best() {
+        [523, 659, 784, 1047].forEach((pitch, i) => { tone("triangle", pitch, pitch, i * 0.085, i === 3 ? 0.4 : 0.14, 0.26); });
+      },
+      button() {
+        tone("triangle", 440, 660, 0, 0.07, 0.24);
+      }
+    };
+
+    return {
+      play(name, value) {
+        if (!muted && wake()) effects[name](value);
+      },
+      unlock() {
+        if (!muted) wake();
+      },
+      get muted() {
+        return muted;
+      },
+      toggle() {
+        muted = !muted;
+        writeStore(MUTE_KEY, muted ? "1" : "0");
+        if (!muted && wake()) effects.button();
+      }
+    };
+  })();
+
+  const view = {
+    w: 0, h: 0, px: 3, dpr: 1, water: 0, horizon: 0, puffinX: 0, sun: { x: 0, y: 0, r: 0 },
+    safe: { top: 0, right: 0, bottom: 0, left: 0 }, sky: null, clouds: null, sea: null, bands: [], waves: [], cliffs: [], logo: null, layout: null
+  };
+
+  const game = {
+    phase: "title", time: 0, clock: 0, score: 0, best: Number(readStore(BEST_KEY)) || 0, passed: 0, scroll: 0, speed: 0,
+    retryAt: 0, flaps: 0, nextStack: 0, lastGap: 0, fishCombo: 0, perfectStreak: 0, freeze: 0, shake: 0, flash: 0, overAt: 0, startedAt: -9,
+    newBest: false, bestShown: false, cause: "", ready: 0, scorePop: 0, scoreGold: 0, cliffSlide: 0, overLines: null, splashed: false
+  };
+
+  const puffin = { y: 0, vy: 0, angle: 0, flapAge: 9, spin: 0, blinkAt: 2, mode: "hover", size: 1.8, x: 0 };
+  const stacks = [];
+  const fishes = [];
+  const particles = Array.from({ length: 190 }, () => ({ life: 0 }));
+  const floats = Array.from({ length: 6 }, () => ({ life: 0 }));
+  const gulls = Array.from({ length: 7 }, (_, i) => ({ x: hash(i, 3), y: hash(i, 5), speed: 5 + hash(i, 8) * 9, phase: hash(i, 2) * 6, escape: 0 }));
+  let particleCursor = 0;
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const deviceW = innerWidth * dpr;
+    const deviceH = innerHeight * dpr;
+    const scale = Math.max(1, Math.min(Math.round(deviceH / TARGET_HEIGHT), Math.floor(deviceW / MIN_WIDTH)));
+    const { water: oldWater, w: oldW, h: oldH } = view;
+    view.innerW = innerWidth;
+    view.innerH = innerHeight;
+    view.dpr = dpr;
+    view.scale = scale;
+    view.px = scale / dpr;
+    view.w = Math.max(80, Math.ceil(deviceW / scale));
+    view.h = Math.max(120, Math.ceil(deviceH / scale));
+    const inset = getComputedStyle($("safe"));
+    for (const side of ["top", "right", "bottom", "left"]) view.safe[side] = Math.ceil(parseFloat(inset[`padding-${side}`]) / view.px) || 0;
+    view.water = view.h - 24 - view.safe.bottom;
+    view.horizon = view.water - Math.round(clamp(view.h * 0.21, 38, 74));
+    view.puffinX = Math.round(clamp(view.w * 0.28, 42, 132));
+    view.sun = { x: Math.round(view.w * 0.69), y: view.horizon - Math.round(clamp(view.h * 0.15, 32, 48)), r: Math.round(clamp(view.h * 0.08, 15, 24)) };
+    document.documentElement.style.setProperty("--px", `${view.px}px`);
+    for (const ctx of [backdrop, world, front]) {
+      const width = ctx === world ? view.w + 2 : view.w;
+      ctx.canvas.width = width;
+      ctx.canvas.height = view.h;
+      ctx.canvas.style.width = `${width * view.px}px`;
+      ctx.canvas.style.height = `${view.h * view.px}px`;
+      ctx.imageSmoothingEnabled = false;
+    }
+    view.sky = buildSky(view);
+    view.clouds = buildClouds(view);
+    view.sea = buildSea(view);
+    view.bands = buildSeaBands(view);
+    const waveHeight = view.h - view.water + 12;
+    view.waves = [
+      buildWave(waveHeight, 32, 4, [INDEX.white, INDEX.surf, INDEX.lagoon, INDEX.teal, INDEX.deep]),
+      buildWave(waveHeight, 48, 5, [INDEX.mist, INDEX.teal, INDEX.deep, INDEX.abyss, INDEX.abyss])
+    ];
+    const cliffWidth = Math.round(clamp(view.w * 0.24, 30, 118));
+    view.cliffs = [buildTitleCliff(cliffWidth, view, -1, 41), buildTitleCliff(cliffWidth, view, 1, 58)];
+    if (oldWater) moveWorldToWater(view.water - oldWater);
+    layoutScreen();
+    if (view.w !== oldW || view.h !== oldH) pauseGame();
+    if (game.overLines) buildResultLines();
+  }
+
+  function nextStack() {
+    let next = null;
+    for (const stack of stacks) {
+      if (stack.active && !stack.leaving && stack.x + STACK_WIDTH / 2 > game.scroll && (!next || stack.x < next.x)) next = stack;
+    }
+    return next;
+  }
+
+  function moveWorldToWater(shift) {
+    const next = nextStack();
+    const inFlight = next && (game.phase === "playing" || game.phase === "paused");
+    const puffinShift = inFlight ? clampGap(next.gapY + shift, next.gap) - next.gapY : shift;
+    puffin.y = clamp(puffin.y + puffinShift, CEILING, view.water - 8);
+    if (game.phase === "title") puffin.y = view.layout?.heroY ?? puffin.y;
+    for (const stack of stacks) {
+      if (!stack.active) continue;
+      const moved = clampGap(stack.gapY + shift, stack.gap);
+      const change = moved - stack.gapY;
+      stack.gapY = moved;
+      stack.grid = new PixelGrid(STACK_WIDTH, view.h);
+      buildStack(stack, view);
+      for (const fish of fishes) if (fish.stack === stack) fish.y += change;
+    }
+    game.lastGap = clampGap(game.lastGap + shift, GAP[0]);
+  }
+
+  function makeLogo() {
+    const oneLine = view.w >= 300;
+    const cell = oneLine ? (view.w >= 330 && view.h >= 225 ? 4 : 3) : view.w >= 186 && view.h >= 250 ? 4 : 3;
+    const options = { gap: cell - 1, border: 3, depth: cell + 1, bounce: 1, shadow: 3 };
+    const lines = oneLine
+      ? [chunkyCanvas([{ text: "PUFFIN ", style: "snow" }, { text: "PASS", style: "sun" }], cell, options)]
+      : [chunkyCanvas([{ text: "PUFFIN", style: "snow" }], cell, options), chunkyCanvas([{ text: "PASS", style: "sun" }], cell, options)];
+    return { lines, height: lines.reduce((sum, line) => sum + line.height - 7, 7) };
+  }
+
+  function layoutScreen() {
+    view.logo = makeLogo();
+    const top = view.safe.top + 27;
+    const buttonH = 34;
+    const hintH = 14;
+    const room = view.h - view.safe.bottom - top - view.logo.height - buttonH - hintH;
+    const heroSize = clamp(Math.floor(((room - 4) / TITLE_HERO_HEIGHT) * 5) / 5, 1, TITLE_HERO_SIZE);
+    const heroH = Math.round(heroSize * TITLE_HERO_HEIGHT) + 4;
+    const spare = room - heroH;
+    const gap = clamp(spare / 5, 1, 30);
+    const logoY = Math.round(top + Math.max(0, (spare - gap * 3) * (view.h > 300 ? 0.34 : 0.22)));
+    const heroY = Math.round(logoY + view.logo.height + gap + heroH / 2);
+    const buttonY = Math.round(heroY + heroH / 2 + gap);
+    const hintY = Math.round(buttonY + buttonH + Math.min(gap, 9) + 2);
+    view.layout = {
+      logoY, heroY, buttonY, hintY, ...layoutResult(top, buttonH, hintH),
+      hudY: view.safe.top + 6, hudLeft: view.safe.left + 6, hudRight: view.w - view.safe.right - 6
+    };
+    if (game.phase === "title") {
+      puffin.y = heroY;
+      puffin.size = heroSize;
+    }
+    placeMainButton();
+    placeButton(soundButton, view.layout.hudRight - 22, view.layout.hudY, 22, 24);
+    placeButton(pauseButton, view.layout.hudRight - 47, view.layout.hudY, 22, 24);
+  }
+
+  function layoutResult(top, buttonH, hintH) {
+    const titleCell = view.w >= 210 && view.h >= 225 ? 4 : 3;
+    const scoreCell = view.w >= 210 ? 3 : 2;
+    const titleH = titleCell * 8 + 16;
+    const scoreH = scoreCell * 7 + 13;
+    const bestH = 13;
+    const spare = view.water - 16 - top - titleH - scoreH - bestH - buttonH - hintH;
+    const gap = clamp(spare / 4, 0, 14);
+    const resultY = Math.round(top + Math.max(0, spare - gap * 3) * 0.4);
+    const scoreY = Math.round(resultY + titleH + gap);
+    const retryY = Math.round(scoreY + scoreH + bestH + gap);
+    return { titleCell, scoreCell, resultY, scoreY, retryY, retryHintY: Math.round(retryY + buttonH + Math.min(gap, 9) + 2) };
+  }
+
+  function placeMainButton() {
+    placeButton(mainButton, (view.w - 92) / 2, game.phase === "title" ? view.layout.buttonY : view.layout.retryY, 92, 34);
+  }
+
+  function placeButton(button, x, y, w, h) {
+    button.style.transform = `translate(${Math.round(x) * view.px}px, ${Math.round(y) * view.px}px)`;
+    button.style.width = `${w * view.px}px`;
+    button.style.height = `${h * view.px}px`;
+    for (const canvas of button.children) {
+      canvas.style.width = `${canvas.width * view.px}px`;
+      canvas.style.height = `${canvas.height * view.px}px`;
+    }
+  }
+
+  function setButtonFace(button, up, down) {
+    up.className = "up";
+    down.className = "down";
+    for (const canvas of [up, down]) {
+      canvas.setAttribute("aria-hidden", "true");
+      canvas.style.width = `${canvas.width * view.px}px`;
+      canvas.style.height = `${canvas.height * view.px}px`;
+    }
+    button.replaceChildren(up, down);
+  }
+
+  const buttonFaces = {
+    play: [buildMainButton("PLAY", false, true), buildMainButton("PLAY", true, true)],
+    retry: [buildMainButton("RETRY", false, false), buildMainButton("RETRY", true, false)]
+  };
+  const icons = { pause: sprite(PAUSE_ROWS), on: sprite(SOUND_ON_ROWS), off: sprite(SOUND_OFF_ROWS) };
+
+  function showMainButton(kind, label) {
+    clearTimeout(hideTimer);
+    mainButton.classList.remove("held");
+    mainButton.setAttribute("aria-label", label);
+    setButtonFace(mainButton, ...buttonFaces[kind]);
+    if (view.layout) placeMainButton();
+    mainButton.hidden = false;
+  }
+
+  let hideTimer = 0;
+  function hideMainButton() {
+    mainButton.classList.add("held");
+    if (document.activeElement === mainButton) mainButton.blur();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      mainButton.hidden = true;
+    }, 90);
+  }
+
+  function refreshSoundButton() {
+    const icon = sound.muted ? icons.off : icons.on;
+    setButtonFace(soundButton, buildTile(22, 22, false, icon), buildTile(22, 22, true, icon));
+    soundButton.setAttribute("aria-pressed", String(!sound.muted));
+  }
+
+  const difficulty = () => smooth(Math.min(1, game.passed / FULL_DIFFICULTY_AT)) * 0.6 + Math.min(1, game.passed / FULL_DIFFICULTY_AT) * 0.4;
+
+  function clampGap(y, gap) {
+    const low = view.water - gap / 2 - 20;
+    const high = Math.max(gap / 2 + 24, view.water - FLIGHT_BAND + gap / 2 - 20);
+    return clamp(y, Math.min(high, low), low);
+  }
+
+  function spawnStack() {
+    const hard = difficulty();
+    const first = game.nextStack === FIRST_STACK;
+    const gap = first ? FIRST_GAP : Math.round(lerp(GAP[0], GAP[1], hard));
+    const shift = first ? FIRST_SHIFT : lerp(GAP_SHIFT[0], GAP_SHIFT[1], hard);
+    let gapY = clampGap(game.lastGap + (Math.random() * 2 - 1) * shift, gap);
+    if (Math.abs(gapY - game.lastGap) < 10) gapY = clampGap(game.lastGap + (Math.random() < 0.5 ? -1 : 1) * shift * 0.7, gap);
+    let stack = stacks.find((item) => !item.active);
+    if (!stack) {
+      stack = { perches: [], grid: null };
+      stacks.push(stack);
+    }
+    if (!stack.grid || stack.grid.h !== view.h) stack.grid = new PixelGrid(STACK_WIDTH, view.h);
+    const onScreen = game.nextStack - game.scroll + view.puffinX < view.w + STACK_WIDTH / 2;
+    Object.assign(stack, {
+      active: true, leaving: false, rise: onScreen ? 0 : 1, x: game.nextStack, gapY, gap, passed: false, seed: Math.floor(Math.random() * 100000)
+    });
+    buildStack(stack, view);
+    game.lastGap = gapY;
+    game.nextStack += Math.round(lerp(SPACING[0], SPACING[1], hard));
+    if (stack.x > FIRST_STACK + 10 && Math.random() < FISH_CHANCE) {
+      let fish = fishes.find((item) => !item.active);
+      if (!fish) {
+        fish = {};
+        fishes.push(fish);
+      }
+      Object.assign(fish, { active: true, stack, x: stack.x, y: gapY + (Math.random() * 2 - 1) * Math.min(12, gap * 0.16), phase: Math.random() * 6 });
+    }
+  }
+
+  function startRun() {
+    for (const stack of stacks) if (stack.active) stack.leaving = true;
+    for (const fish of fishes) fish.active = false;
+    const fromTitle = game.phase === "title";
+    Object.assign(game, {
+      phase: "playing", score: 0, passed: 0, speed: SPEED[0], flaps: 0, nextStack: 0, fishCombo: 0, perfectStreak: 0, freeze: 0,
+      shake: 0, flash: 0, startedAt: game.time, newBest: false, bestShown: false, ready: 0, scorePop: 0, scoreGold: 0, splashed: false
+    });
+    for (const stack of stacks) stack.x -= game.scroll;
+    game.scroll = 0;
+    game.nextStack = FIRST_STACK;
+    game.lastGap = clampGap(view.water * 0.52, GAP[0]);
+    Object.assign(puffin, { y: fromTitle ? puffin.y : game.lastGap, vy: 0, angle: 0, mode: "fly", spin: 0 });
+    if (!fromTitle) puffin.size = 1;
+    live.textContent = "";
+    hideMainButton();
+    pauseButton.hidden = false;
+    sound.play("button");
+    flap(true);
+  }
+
+  function flap(first = false) {
+    puffin.vy = FLAP_SPEED * (first ? 0.7 : 1);
+    puffin.flapAge = 0;
+    if (!first) game.flaps++;
+    sound.play("flap");
+    for (let i = 0; i < 3; i++) spawnParticle("puff", view.puffinX - 8 - i * 3, puffin.y + 8, -30 - Math.random() * 30, 20 + Math.random() * 26, 0.28 + Math.random() * 0.12, "white");
+  }
+
+  function spawnParticle(kind, x, y, vx, vy, life, color, gravity = 0) {
+    const p = particles[particleCursor];
+    particleCursor = (particleCursor + 1) % particles.length;
+    p.kind = kind;
+    p.x = x;
+    p.y = y;
+    p.vx = vx;
+    p.vy = vy;
+    p.life = life;
+    p.span = life;
+    p.color = PALETTE[color];
+    p.gravity = gravity;
+    p.turn = Math.random() * 6;
+  }
+
+  function sparkleBurst(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const s = 34 + Math.random() * 34;
+      spawnParticle("spark", x + Math.cos(a) * 21, y + Math.sin(a) * 19, Math.cos(a) * s - 14, Math.sin(a) * s, 0.4 + Math.random() * 0.25, i % 2 ? "gold" : "white");
+    }
+  }
+
+  function confetti(x, y, count) {
+    const colors = ["coral", "gold", "white", "surf", "orange"];
+    for (let i = 0; i < count; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const s = 70 + Math.random() * 110;
+      spawnParticle("flake", x, y, Math.cos(a) * s, Math.sin(a) * s, 0.9 + Math.random() * 0.7, colors[i % colors.length], 190);
+    }
+  }
+
+  function splash(x, power) {
+    const y = view.water;
+    const count = Math.round(SPLASH_DROPS * power);
+    for (let i = 0; i < count; i++) {
+      const u = Math.random() * 2 - 1;
+      const up = (1 - Math.abs(u) * 0.5) * (110 + Math.random() * 170) * power;
+      const side = Math.sign(u) * 9 + u * 6;
+      spawnParticle("drop", x + side, y - 2, u * 105, -up, 1.4, i % 4 === 0 ? "surf" : i % 4 === 1 ? "mist" : "white", 420);
+    }
+    spawnParticle("crown", x, y + 5, 0, SPLASH_HEIGHT * power, 0.6, "white");
+    for (let i = 0; i < 3; i++) spawnParticle("ring", x, y + 3, 0, 0, 0.5 + i * 0.22, i ? "mist" : "white");
+    sound.play("splash");
+  }
+
+  function addScore(points) {
+    game.score += points;
+    game.scorePop = 0.13;
+    if (game.score > game.best) {
+      if (game.best > 0 && !game.bestShown) {
+        game.scoreGold = 2.4;
+        floatText("NEW BEST!", view.puffinX, puffin.y - 30, "gold", 1.3);
+        confetti(view.puffinX, puffin.y - 6, 22);
+        sound.play("best");
+      }
+      game.bestShown = true;
+      game.newBest = true;
+    }
+  }
+
+  function floatText(text, x, y, color, life = 0.8) {
+    const slot = floats.reduce((low, item) => (item.life < low.life ? item : low), floats[0]);
+    Object.assign(slot, { text, x, y: Math.max(view.safe.top + 40, y), lift: puffin.y - y, color, life, span: life });
+  }
+
+  function passStack(stack) {
+    stack.passed = true;
+    game.passed++;
+    const perfect = Math.abs(puffin.y - stack.gapY) <= PERFECT_WINDOW;
+    addScore(1);
+    if (perfect) {
+      game.perfectStreak++;
+      sparkleBurst(view.puffinX, puffin.y, 12);
+      floatText(game.perfectStreak > 1 ? `PERFECT X${game.perfectStreak}` : "PERFECT", view.puffinX, puffin.y - 28, "gold");
+      sound.play("perfect", game.perfectStreak);
+    } else {
+      game.perfectStreak = 0;
+      sound.play("score");
+    }
+  }
+
+  function eatFish(fish) {
+    fish.active = false;
+    game.fishCombo++;
+    addScore(1);
+    sound.play("fish", game.fishCombo);
+    floatText("+1", view.puffinX + 40, puffin.y - 14, "mist", 0.7);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      spawnParticle("spark", view.puffinX + 12 + Math.cos(a) * 5, puffin.y + Math.sin(a) * 5, Math.cos(a) * 46, Math.sin(a) * 46, 0.35, i % 2 ? "mist" : "white");
+    }
+  }
+
+  function die(cause) {
+    if (game.phase !== "playing") return;
+    game.phase = "over";
+    game.cause = cause;
+    game.overAt = game.clock;
+    game.retryAt = game.clock + RETRY_LOCK;
+    game.newBest = game.score > game.best;
+    if (game.newBest) {
+      game.best = game.score;
+      writeStore(BEST_KEY, String(game.best));
+    }
+    pauseButton.hidden = true;
+    game.overLines = null;
+    spawnParticle("fish", view.puffinX + 14, puffin.y, 46, -150, 2, "silver", 420);
+    if (cause === "rock") {
+      game.freeze = HIT_STOP;
+      game.shake = calm.matches ? 0 : 0.28;
+      game.flash = calm.matches ? 0 : 0.07;
+      puffin.mode = "tumble";
+      puffin.vy = -120;
+      sound.play("bonk");
+      for (let i = 0; i < 12; i++) {
+        const a = Math.random() * Math.PI * 2;
+        spawnParticle("feather", view.puffinX, puffin.y, Math.cos(a) * 60 - 20, Math.sin(a) * 50 - 30, 0.9 + Math.random() * 0.7, i % 3 ? "white" : "steel", 40);
+      }
+      for (let i = 0; i < 6; i++) spawnParticle("chip", view.puffinX + 9, puffin.y, -20 - Math.random() * 70, -60 + Math.random() * 90, 0.7, i % 2 ? "rock3" : "rock2", 380);
+    } else {
+      game.freeze = 0.04;
+      game.shake = calm.matches ? 0 : 0.2;
+      enterWater(1.15);
+    }
+  }
+
+  function enterWater(power) {
+    puffin.mode = "float";
+    puffin.vy = 60;
+    puffin.spin = 0;
+    game.splashed = true;
+    splash(view.puffinX, power);
+  }
+
+  function buildResultLines() {
+    const { titleCell: cell, scoreCell } = view.layout;
+    const word = game.cause === "rock" ? "BONK!" : "SPLASH!";
+    game.overLines.title = chunkyCanvas([{ text: word, style: game.cause === "rock" ? "sun" : "snow" }], cell, { gap: cell - 1, border: 3, depth: cell + 1, bounce: 1, shadow: 3 });
+    game.overLines.score = chunkyCanvas([{ text: "SCORE ", style: "snow" }, { text: String(game.score), style: "sun" }], scoreCell, { border: 2, depth: 2, shadow: 2 });
+  }
+
+  function showResult() {
+    game.overLines = { title: null, score: null, shownAt: game.clock };
+    buildResultLines();
+    showMainButton("retry", "Retry");
+    live.textContent = `${game.newBest ? "New best! " : ""}Score ${game.score}. Best ${game.best}.`;
+    if (game.newBest) {
+      sound.play("best");
+      confetti(view.w / 2, view.layout.resultY + 40, 40);
+    }
+  }
+
+  function hitsRock() {
+    for (const stack of stacks) {
+      if (!stack.active || stack.leaving || stack.rise < 1) continue;
+      const dx = game.scroll - stack.x + STACK_WIDTH / 2;
+      if (dx < -HIT_RADIUS || dx > STACK_WIDTH + HIT_RADIUS) continue;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const x = Math.floor(dx + 1 + Math.cos(a) * HIT_RADIUS);
+        const y = Math.floor(puffin.y + Math.sin(a) * HIT_RADIUS);
+        if (stack.grid.get(x, Math.max(0, y)) & SOLID) return true;
+      }
+    }
+    return false;
+  }
+
+  function stepFlight(dt) {
+    const age = game.time - game.startedAt;
+    const gliding = game.flaps === 0 && age < TAKEOFF_GLIDE;
+    const pull = Math.abs(puffin.vy) < APEX_SPEED ? APEX_GRAVITY : 1;
+    puffin.vy = Math.min(gliding ? GLIDE_FALL : MAX_FALL, puffin.vy + GRAVITY * pull * dt);
+    puffin.y += puffin.vy * dt;
+    if (puffin.y < CEILING + view.safe.top) {
+      puffin.y = CEILING + view.safe.top;
+      puffin.vy = Math.max(0, puffin.vy);
+    }
+    const aim = puffin.vy < 0 ? lerp(0, -24, Math.min(1, -puffin.vy / 130)) : lerp(0, 52, clamp((puffin.vy - 40) / 165, 0, 1));
+    const rate = aim < puffin.angle ? 20 : 7.5;
+    puffin.angle += (aim - puffin.angle) * Math.min(1, rate * dt);
+    const goal = lerp(SPEED[0], SPEED[1], difficulty());
+    game.speed = goal + TAKEOFF_BOOST * Math.max(0, 1 - age / 0.9);
+    game.scroll += game.speed * dt;
+    if (puffin.size > 1) puffin.size = Math.max(1, puffin.size - dt * 3.4);
+    while (game.nextStack - game.scroll + view.puffinX < view.w + STACK_WIDTH) spawnStack();
+    for (const stack of stacks) {
+      if (!stack.active || stack.leaving) continue;
+      if (!stack.passed && game.scroll >= stack.x) passStack(stack);
+    }
+    for (const fish of fishes) {
+      if (!fish.active) continue;
+      const dx = fish.x - game.scroll - 4;
+      const dy = fish.y - puffin.y;
+      if (dx * dx + dy * dy < FISH_REACH * FISH_REACH) eatFish(fish);
+      else if (dx < -26) {
+        game.fishCombo = 0;
+        if (dx < -view.puffinX - 20) fish.active = false;
+      }
+    }
+    if (puffin.y + HIT_RADIUS > view.water) die("sea");
+    else if (hitsRock()) die("rock");
+  }
+
+  function stepFallen(dt) {
+    game.speed *= Math.exp(-7 * dt);
+    game.scroll += (game.cause === "sea" ? game.speed * 0.35 : 0) * dt;
+    if (puffin.mode === "tumble") {
+      puffin.vy = Math.min(260, puffin.vy + GRAVITY * dt);
+      puffin.y += puffin.vy * dt;
+      puffin.spin += 560 * dt;
+      if (puffin.y > view.water - 2) enterWater(0.85);
+    } else {
+      const rest = view.water + 0.5 + Math.sin(game.time * 2.6) * 1.6;
+      puffin.vy += ((rest - puffin.y) * 90 - puffin.vy * 7) * dt;
+      puffin.y += puffin.vy * dt;
+      puffin.angle += (Math.sin(game.time * 2.1) * 7 - puffin.angle) * Math.min(1, 6 * dt);
+    }
+  }
+
+  function stepScene(dt) {
+    puffin.flapAge += dt;
+    game.scorePop = Math.max(0, game.scorePop - dt);
+    game.scoreGold = Math.max(0, game.scoreGold - dt);
+    game.shake = Math.max(0, game.shake - dt);
+    game.cliffSlide = clamp(game.cliffSlide + (game.phase === "title" ? -dt : dt) / 0.7, 0, 1);
+    for (const stack of stacks) {
+      if (!stack.active) continue;
+      if (stack.leaving) stack.rise -= dt / SINK_TIME;
+      else if (stack.rise < 1) stack.rise = Math.min(1, stack.rise + dt / RISE_TIME);
+      if (stack.rise <= 0 && stack.leaving) stack.active = false;
+      if (stack.x - game.scroll < -view.puffinX - STACK_WIDTH) stack.active = false;
+      for (const perch of stack.perches) {
+        if (perch.kind !== "gull" || perch.gone || stack.leaving || game.phase !== "playing") continue;
+        if (Math.abs(stack.x - game.scroll) < 34 && Math.abs(puffin.y - perch.y) < 46) {
+          perch.gone = true;
+          const gull = gulls.reduce((oldest, item) => (item.escape < oldest.escape ? item : oldest), gulls[0]);
+          Object.assign(gull, { escape: 2.6, ex: stack.x - game.scroll + view.puffinX - STACK_WIDTH / 2 + perch.x + 5, ey: perch.y });
+        }
+      }
+    }
+    for (const gull of gulls) {
+      if (gull.escape <= 0) continue;
+      gull.escape -= dt;
+      gull.ex -= (34 + game.speed * 0.7) * dt;
+      gull.ey -= 46 * dt;
+    }
+    for (const p of particles) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      p.vy += p.gravity * dt;
+      if (p.kind === "feather") {
+        p.vx *= 1 - 2.4 * dt;
+        p.vy = Math.min(p.vy, 26);
+        p.x += Math.sin(game.time * 6 + p.turn) * 16 * dt;
+      }
+      if (p.kind === "spark" || p.kind === "puff") {
+        p.vx *= 1 - 4 * dt;
+        p.vy *= 1 - 4 * dt;
+      }
+      p.x += p.vx * dt;
+      if (p.kind !== "crown") p.y += p.vy * dt;
+      if ((p.kind === "drop" || p.kind === "chip" || p.kind === "fish") && p.vy > 0 && p.y > view.water + 4) {
+        if (p.kind === "fish") spawnParticle("ring", p.x, view.water + 3, 0, 0, 0.5, "mist");
+        p.life = 0;
+      }
+    }
+    for (const item of floats) {
+      if (item.life <= 0) continue;
+      item.life -= dt;
+      item.y -= 20 * dt * (item.life / item.span);
+      if (game.phase === "playing") item.y = Math.min(item.y, puffin.y - item.lift);
+    }
+  }
+
+  function step(dt) {
+    game.clock += dt;
+    if (game.phase === "paused") {
+      if (game.ready > 0) {
+        game.time += dt;
+        game.ready -= dt;
+        puffin.flapAge = mod(puffin.flapAge + dt, 0.36);
+        if (game.ready <= 0) {
+          game.phase = "playing";
+          pauseButton.hidden = false;
+          puffin.vy = -90;
+          puffin.flapAge = 0;
+        }
+      }
+      return;
+    }
+    game.flash = Math.max(0, game.flash - dt);
+    if (game.freeze > 0) {
+      game.freeze -= dt;
+      return;
+    }
+    game.time += dt;
+    if (game.phase === "playing") stepFlight(dt);
+    else if (game.phase === "over") {
+      stepFallen(dt);
+      if (!game.overLines && game.clock - game.overAt > RESULT_DELAY) showResult();
+    }
+    stepScene(dt);
+  }
+
+  function tileAcross(ctx, canvas, offset, y) {
+    const w = canvas.width;
+    let x = -Math.floor(mod(offset, w));
+    for (; x < view.w; x += w) ctx.drawImage(canvas, x, y);
+  }
+
+  function propX(share, factor, margin) {
+    const span = view.w + margin * 2;
+    return Math.round(mod(share * view.w + margin - game.travel * factor, span) - margin);
+  }
+
+  function drawBeam(ctx, x, y, t) {
+    const turn = t * 0.85;
+    const reach = Math.cos(turn);
+    const length = Math.round(Math.abs(reach) * 104);
+    const dir = reach < 0 ? -1 : 1;
+    ctx.fillStyle = PALETTE.cream;
+    ctx.globalAlpha = 0.2;
+    for (let i = 4; i < length; i += 2) {
+      const half = 1 + Math.floor(i * 0.11);
+      ctx.fillRect(dir > 0 ? x + i : x - i - 1, y - half, 2, half * 2);
+    }
+    ctx.globalAlpha = 0.34;
+    for (let i = 4; i < length * 0.7; i += 2) {
+      const half = 1 + Math.floor(i * 0.05);
+      ctx.fillRect(dir > 0 ? x + i : x - i - 1, y - half, 2, half * 2);
+    }
+    ctx.globalAlpha = 1;
+    if (Math.abs(reach) < 0.42 && Math.sin(turn) > 0) {
+      const r = Math.round((0.42 - Math.abs(reach)) * 22);
+      ctx.fillStyle = PALETTE.white;
+      ctx.fillRect(x - r, y, r * 2 + 1, 1);
+      ctx.fillRect(x, y - r, 1, r * 2 + 1);
+      ctx.fillRect(x - 2, y - 2, 5, 5);
+    }
+  }
+
+  function drawSunPath(ctx, t) {
+    const { x: sunX, r } = view.sun;
+    const depth = view.water - view.horizon + 8;
+    for (let y = 1; y < depth; y += 2) {
+      const near = y / depth;
+      const wave = Math.sin(y * 1.7 + t * 2.1) * 0.5 + Math.sin(y * 0.6 - t * 1.4) * 0.5;
+      const half = Math.max(1, Math.round((r * 0.85 + near * 7) * (0.62 + wave * 0.38) * (1 - near * 0.42)));
+      const shift = Math.round(Math.sin(y * 0.9 + t * 1.6) * (1 + near * 4));
+      ctx.fillStyle = near < 0.3 ? PALETTE.cream : near < 0.62 ? PALETTE.peach : PALETTE.apricot;
+      ctx.fillRect(sunX - half + shift, view.horizon + y, half * 2, 1);
+      if (y % 6 === 1) {
+        ctx.fillStyle = near < 0.5 ? PALETTE.white : PALETTE.cream;
+        ctx.fillRect(sunX - (half >> 1) + shift, view.horizon + y, half, 1);
+      }
+      if (y % 4 === 3) {
+        ctx.fillStyle = near < 0.5 ? PALETTE.peach : PALETTE.coral;
+        ctx.fillRect(sunX + half + shift + 3, view.horizon + y, 3 + Math.round(near * 3), 1);
+        ctx.fillRect(sunX - half + shift - 7, view.horizon + y, 3 + Math.round(near * 2), 1);
+      }
+    }
+  }
+
+  function drawBackdrop() {
+    const ctx = backdrop;
+    const t = calm.matches ? game.time * 0.35 : game.time;
+    const travel = game.travel;
+    const { horizon } = view;
+    ctx.drawImage(view.sky, 0, 0);
+    tileAcross(ctx, view.clouds, travel * 0.03 + t * 1.6 + 30, 0);
+    for (const gull of gulls) {
+      if (gull.escape > 0) continue;
+      const x = Math.round(mod(gull.x * (view.w + 40) + t * gull.speed - travel * 0.1, view.w + 40) - 20);
+      const y = Math.round(horizon * (0.34 + gull.y * 0.5) + Math.sin(t * 0.8 + gull.phase) * 4);
+      const beat = mod(t * 0.7 + gull.phase, 3) < 1.3 ? [0, 1, 2, 1][Math.floor(mod(t * 9, 4))] : 1;
+      ctx.drawImage(art.flyingGull[beat], x, y);
+    }
+    tileAcross(ctx, FAR_MOUNTAINS, travel * 0.05 + 4, horizon - 76);
+    const nearOffset = Math.floor(travel * 0.11 + 470);
+    tileAcross(ctx, NEAR_MOUNTAINS, nearOffset, horizon - 54);
+    for (const fall of NEAR_FALLS) {
+      const x = mod(fall.x - nearOffset, 640);
+      for (const px of [x, x - 640]) {
+        if (px < -4 || px > view.w) continue;
+        ctx.fillStyle = PALETTE.mist;
+        ctx.fillRect(px, horizon - 54 + fall.top, 2, fall.h);
+        ctx.fillStyle = PALETTE.white;
+        for (let k = 0; k < fall.h; k += 7) ctx.fillRect(px + (k % 2), horizon - 54 + fall.top + mod(k + Math.floor(t * 22), fall.h), 1, 3);
+        ctx.fillRect(px - 2, horizon - 1, 6, 1);
+      }
+    }
+    ctx.drawImage(view.sea, 0, horizon);
+    drawSunPath(ctx, t);
+    for (const band of view.bands) {
+      if (horizon + band.y < view.water + 4) tileAcross(ctx, band.canvas, travel * band.speed + t * band.drift, horizon + band.y);
+    }
+    const smallX = propX(0.41, 0.15, 60);
+    drawBoat(ctx, art.smallBoat, smallX, horizon + 5 + Math.round(Math.sin(t * 1.3) * 0.7), t);
+    drawBoat(ctx, art.smallBoat, propX(0.94, 0.16, 60), horizon + 7 + Math.round(Math.sin(t * 1.1 + 2) * 0.7), t);
+    const houseX = propX((view.w > 300 ? 0.3 : 0.2) - smooth(game.cliffSlide) * LIGHTHOUSE_TAKEOFF_PAN, 0.2, 110);
+    const houseY = horizon + 14 - LIGHTHOUSE.base;
+    ctx.drawImage(LIGHTHOUSE.canvas, houseX - LIGHTHOUSE.lampX, houseY);
+    drawFoam(ctx, houseX, horizon + 15, 56, t, "mist");
+    drawBeam(ctx, houseX, houseY + LIGHTHOUSE.lampY, t);
+    const boatY = horizon + Math.round((view.water - horizon) * 0.55) + Math.round(Math.sin(t * 1.5) * 1.2);
+    drawBoat(ctx, art.boat, propX(0.735, 0.34, 70), boatY, t);
+  }
+
+  function drawBoat(ctx, canvas, x, y, t) {
+    ctx.drawImage(canvas, x, y - canvas.height + 2);
+    ctx.fillStyle = PALETTE.mist;
+    const wide = canvas.width;
+    const sway = Math.round(Math.sin(t * 2 + x) * 1.4);
+    ctx.fillRect(x - 3 + sway, y + 1, wide - 2, 1);
+    ctx.fillStyle = PALETTE.deep;
+    ctx.fillRect(x + 2 - sway, y + 3, wide - 6, 1);
+  }
+
+  function drawFoam(ctx, x, y, width, t, color) {
+    ctx.fillStyle = PALETTE[color];
+    const half = width >> 1;
+    for (let i = -half; i < half; i += 6) {
+      const lap = Math.sin(t * 2.4 + i * 0.7);
+      ctx.fillRect(x + i, y + (lap > 0.2 ? 0 : 1), 4 + Math.round(lap), 1);
+    }
+    ctx.fillRect(x - half - 3 - Math.round(Math.sin(t * 1.8) * 2), y + 3, 7, 1);
+    ctx.fillRect(x + half - 5 + Math.round(Math.sin(t * 1.8) * 2), y + 3, 7, 1);
+  }
+
+  function drawPerch(ctx, perch, x, y) {
+    if (perch.gone) return;
+    const blink = mod(game.time + perch.x, 3.1) < 0.14;
+    const hop = perch.kind === "mate" && mod(game.time * 1.1 + perch.x, 2.6) < 0.16 ? -1 : 0;
+    const canvas = perch.kind === "gull" ? (perch.right ? art.gullRight : art.gull)
+      : perch.kind === "nest" ? art.nest
+        : perch.right ? (blink ? art.mateRightBlink : art.mateRight) : blink ? art.mateBlink : art.mate;
+    ctx.drawImage(canvas, x + perch.x, y + perch.y + hop);
+  }
+
+  function drawWorld(scroll) {
+    const ctx = world;
+    ctx.clearRect(0, 0, view.w + 2, view.h);
+    const base = Math.floor(scroll);
+    const shakeX = shakeOffset(0);
+    const shakeY = shakeOffset(1);
+    const fraction = Math.round((scroll - base) * view.scale) / view.dpr;
+    ctx.canvas.style.transform = `translate3d(${-fraction + shakeX * view.px}px, ${shakeY * view.px}px, 0)`;
+    for (const stack of stacks) {
+      if (!stack.active) continue;
+      const x = Math.round(stack.x) - base + view.puffinX - STACK_WIDTH / 2;
+      if (x > view.w + 1 || x < -STACK_WIDTH) continue;
+      const split = Math.round(stack.gapY);
+      const eased = stack.rise >= 1 ? 1 : easeOut(clamp(stack.rise, 0, 1));
+      const sunk = Math.round((1 - eased) * (view.h - split));
+      const lifted = Math.round((1 - eased) * split);
+      const { canvas } = stack.grid;
+      ctx.drawImage(canvas, 0, 0, STACK_WIDTH, split, x, -lifted, STACK_WIDTH, split);
+      ctx.drawImage(canvas, 0, split, STACK_WIDTH, view.h - split, x, split + sunk, STACK_WIDTH, view.h - split);
+      for (const perch of stack.perches) drawPerch(ctx, perch, x, sunk);
+    }
+    for (const fish of fishes) {
+      if (!fish.active || fish.stack.rise < 1) continue;
+      const x = Math.round(fish.x) - base + view.puffinX - 6;
+      const y = Math.round(fish.y - 3 + Math.sin(game.time * 3.4 + fish.phase) * 2);
+      ctx.drawImage(art.fish[Math.floor(mod(game.time * 7 + fish.phase, 2))], x, y);
+      const twinkle = mod(game.time * 1.4 + fish.phase, 1.6);
+      if (twinkle < 0.36) drawSpark(ctx, x + 3 + Math.floor(fish.phase) , y - 1, twinkle < 0.12 || twinkle > 0.24 ? 1 : 2, PALETTE.white);
+    }
+  }
+
+  function shakeOffset(axis) {
+    if (game.shake <= 0 || game.freeze > 0) return 0;
+    const power = Math.min(3, game.shake * 12);
+    return Math.round(Math.sin(game.time * (axis ? 83 : 71) + axis * 2) * power);
+  }
+
+  function drawSpark(ctx, x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x - r, y, r * 2 + 1, 1);
+    ctx.fillRect(x, y - r, 1, r * 2 + 1);
+    if (r > 2) ctx.fillRect(x - 1, y - 1, 3, 3);
+  }
+
+  function drawCrown(ctx, x, y, height, age, seed) {
+    const rise = Math.sin(Math.sqrt(age) * Math.PI) * height;
+    const spread = 7 + age * 20;
+    const reach = Math.round(spread + 16);
+    for (let i = -reach; i <= reach; i++) {
+      const wall = (Math.abs(i) - spread) / (Math.abs(i) > spread ? 9 : 7);
+      const plume = Math.max(Math.exp(-wall * wall), 0.52 * Math.exp(-(i * i) / 90));
+      const ragged = 0.62 + hash(Math.floor((i + reach) / 3), Math.floor(seed * 9)) * 0.5;
+      const tall = Math.round(rise * plume * ragged);
+      if (tall < 2) continue;
+      ctx.fillStyle = PALETTE.surf;
+      ctx.fillRect(x + i, y - tall, 1, tall);
+      ctx.fillStyle = PALETTE.mist;
+      ctx.fillRect(x + i, y - tall, 1, Math.round(tall * 0.72));
+      ctx.fillStyle = PALETTE.white;
+      ctx.fillRect(x + i, y - tall, 1, Math.min(tall, 3 + Math.round(tall * 0.3 * ragged)));
+    }
+  }
+
+  function drawParticles(ctx) {
+    for (const p of particles) {
+      if (p.life <= 0) continue;
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+      const left = p.life / p.span;
+      ctx.fillStyle = p.color;
+      if (p.kind === "spark") drawSpark(ctx, x, y, left > 0.66 ? 3 : left > 0.33 ? 2 : 1, p.color);
+      else if (p.kind === "ring") {
+        const r = Math.round((1 - left) * 24 + 5);
+        ctx.fillRect(x - r, y, Math.ceil(r * 0.6), 1);
+        ctx.fillRect(x + r - Math.ceil(r * 0.6), y, Math.ceil(r * 0.6), 1);
+        ctx.fillRect(x - (r >> 1), y + 2, r, 1);
+      } else if (p.kind === "crown") drawCrown(ctx, x, y, p.vy, 1 - left, p.turn);
+      else if (p.kind === "feather") {
+        const flat = Math.sin(game.time * 6 + p.turn) > 0;
+        if (left > 0.2 || Math.floor(p.life * 30) % 2) ctx.fillRect(x, y, flat ? 4 : 2, flat ? 1 : 3);
+      } else if (p.kind === "fish") ctx.drawImage(art.fish[Math.floor(mod(game.time * 16, 2))], x - 6, y - 3);
+      else if (p.kind === "flake") {
+        const flat = Math.floor(game.time * 10 + p.turn) % 2;
+        ctx.fillRect(x, y, flat ? 3 : 2, flat ? 2 : 3);
+      } else {
+        const size = p.kind === "drop" ? (left > 0.6 ? 3 : 2) : p.kind === "puff" ? (left > 0.5 ? 3 : 1) : 2;
+        ctx.fillRect(x, y, size, size);
+      }
+    }
+  }
+
+  function wingFrame() {
+    const age = puffin.flapAge;
+    if (puffin.mode === "hover") return [0, 1, 3, 2][Math.floor(mod(game.time * 9, 4))];
+    if (puffin.mode === "tumble") return Math.floor(mod(game.time * 14, 2)) ? 0 : 3;
+    if (puffin.mode === "float") return 4;
+    if (age < 0.035) return 0;
+    if (age < 0.06) return 2;
+    if (age < 0.15) return 3;
+    if (age < 0.2) return 2;
+    if (age < 0.27) return 1;
+    if (puffin.vy > 120) return Math.floor(mod(game.time * 16, 2)) ? 0 : 1;
+    return puffin.vy > 30 ? 1 : 2;
+  }
+
+  function heroPose() {
+    const tumbling = puffin.mode === "tumble";
+    const afloat = puffin.mode === "float";
+    const age = puffin.flapAge;
+    const hurt = tumbling || (afloat && game.clock - game.overAt < 1.3);
+    const blink = mod(game.time, 2.7) < 0.12 || (afloat && mod(game.time, 1.9) < 0.5);
+    let squash = 0;
+    if (puffin.mode === "fly") squash = age < 0.05 ? 1 : age < 0.14 ? -1 : puffin.vy > 170 ? -1 : 0;
+    const step = tumbling ? 22.5 : 6;
+    const angle = tumbling ? mod(puffin.spin, 360) : puffin.angle;
+    const size = Math.round(puffin.size * 5) / 5;
+    return {
+      size, angle: Math.round(angle / step) * step, wing: wingFrame(), eye: hurt ? "hurt" : blink ? "blink" : "open",
+      fish: tumbling || afloat ? 0 : 1 + Math.floor(mod(game.time * 5, 2)), dangle: puffin.mode === "hover" || (puffin.mode === "fly" && puffin.vy > 120), squash
+    };
+  }
+
+  function drawHero(ctx, ahead) {
+    const sprite = heroSprite(heroPose());
+    let y = puffin.y + (game.phase === "playing" && game.freeze <= 0 ? puffin.vy * ahead : 0);
+    let x = view.puffinX;
+    if (game.phase === "title") {
+      x = view.w / 2;
+      y = view.layout.heroY + Math.sin(game.time * 2.6) * 3;
+    } else if (game.time - game.startedAt < 0.35 && game.fromCenter) {
+      x = lerp(view.w / 2, view.puffinX, easeOut((game.time - game.startedAt) / 0.35));
+    }
+    if (game.phase === "paused" && game.ready > 0) y += Math.sin(game.ready * 8) * 1.5;
+    ctx.drawImage(sprite, Math.round(x - sprite.width / 2), Math.round(y - sprite.height / 2));
+  }
+
+  function drawTitleCliffs(ctx) {
+    if (game.cliffSlide >= 1) return;
+    const [left, right] = view.cliffs;
+    const slide = Math.round(game.cliffSlide ** 2 * (left.width + 30));
+    const lx = -slide;
+    const rx = view.w - right.width + slide;
+    const t = game.time;
+    const yard = left.terraces[0];
+    if (left.width > 60) {
+      const roofX = lx + Math.max(1, yard.x + 6);
+      ctx.drawImage(art.cabin, roofX, yard.top - 15);
+      for (let i = 0; i < 4; i++) {
+        const age = mod(t * 0.5 + i * 0.25, 1);
+        const size = 2 + Math.floor(age * 3);
+        ctx.fillStyle = age < 0.5 ? PALETTE.white : PALETTE.cream;
+        ctx.fillRect(roofX + 15 + Math.round(age * 9 + Math.sin(age * 7 + i) * 2), yard.top - 18 - Math.round(age * 20), size, size - (age > 0.7 ? 2 : 0));
+      }
+    }
+    ctx.drawImage(left.canvas, lx, 0);
+    ctx.drawImage(right.canvas, rx, 0);
+    if (left.width > 60) {
+      const step = left.terraces[1];
+      drawWaterfall(ctx, lx + yard.x + yard.w - 13, yard.top + 1, view.water - yard.top + 4, t);
+      ctx.drawImage(art.gullRight, lx + step.x + 4, step.top - 9);
+      const [home, ledge, low] = right.terraces;
+      const blink = mod(t, 3.3) < 0.14;
+      ctx.drawImage(blink ? art.mateBlink : art.mate, rx + home.x + 8, home.top - 13 + (mod(t, 2.2) < 0.15 ? -2 : 0));
+      ctx.drawImage(mod(t + 1, 2.9) < 0.14 ? art.mateBlink : art.mate, rx + home.x + 21, home.top - 13 + (mod(t + 0.9, 2.8) < 0.15 ? -1 : 0));
+      if (home.w > 48) ctx.drawImage(art.nest, rx + home.x + 36, home.top - 8);
+      ctx.drawImage(art.gull, rx + ledge.x + Math.max(2, (ledge.w - 12) >> 1), ledge.top - 9);
+      if (low.w > 12) ctx.drawImage(blink ? art.mate : art.mateBlink, rx + low.x + 3, low.top - 13);
+    }
+  }
+
+  function drawWaterfall(ctx, x, y, h, t) {
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillRect(x - 1, y + 2, 11, h);
+    ctx.fillStyle = PALETTE.surf;
+    ctx.fillRect(x, y, 9, h);
+    ctx.fillStyle = PALETTE.mist;
+    ctx.fillRect(x + 2, y, 4, h);
+    ctx.fillStyle = PALETTE.lagoon;
+    ctx.fillRect(x, y + 2, 1, h);
+    ctx.fillStyle = PALETTE.white;
+    for (let i = 0; i < 4; i++) {
+      const speed = 44 + i * 9;
+      const column = [1, 3, 5, 7][i];
+      for (let k = 0; k < h; k += 26) ctx.fillRect(x + column, y + mod(k + i * 11 + Math.floor(t * speed), h - 8), 1, 8);
+    }
+    for (let i = 0; i < 6; i++) ctx.fillRect(x - 5 + i * 3 + Math.round(Math.sin(t * 7 + i * 2)), view.water - 1 - Math.round(Math.abs(Math.sin(t * 5 + i * 1.7)) * 4), 3, 2);
+  }
+
+  const digitFaces = {};
+  function digitFace(digit, cell, style) {
+    const key = `${digit}${cell}${style}`;
+    digitFaces[key] ??= chunkyCanvas([{ text: digit, style }], cell, { border: 2, depth: 2, shadow: 2 });
+    return digitFaces[key];
+  }
+
+  function drawScore(ctx) {
+    const cell = game.scorePop > 0.05 ? 4 : 3;
+    const style = game.scoreGold > 0 ? "sun" : "snow";
+    const digits = String(game.score);
+    let width = 0;
+    for (const digit of digits) width += digitFace(digit, cell, style).width - 5;
+    const narrow = view.w < 230;
+    const centered = Math.round((view.w - width - 5) / 2);
+    let x = narrow ? Math.max(centered, view.puffinX + 22) : centered;
+    const y = view.safe.top + (narrow ? 32 : 8) - (cell === 4 ? 4 : 0);
+    for (const digit of digits) {
+      const face = digitFace(digit, cell, style);
+      ctx.drawImage(face, x, y);
+      x += face.width - 5;
+    }
+  }
+
+  let bestTile = null;
+  let bestTileValue = -1;
+  function drawBest(ctx) {
+    const value = Math.max(game.best, game.phase === "playing" || game.phase === "paused" ? game.score : 0);
+    if (value !== bestTileValue) {
+      const label = String(value);
+      const wide = 51 + textWidth(label) + 6;
+      bestTile = buildTile(wide, 22, false, null);
+      const tile = bestTile.getContext("2d");
+      tile.drawImage(art.cup, 6, 5);
+      drawText(tile, "BEST", 19, 7, "ink", null);
+      drawText(tile, label, 51, 7, "brick", null);
+      bestTileValue = value;
+    }
+    ctx.drawImage(bestTile, view.layout.hudLeft, view.layout.hudY);
+  }
+
+  let keycap = null;
+  function drawHint(ctx, before, after, shortText, y) {
+    if (view.w < 230) {
+      drawTextCentered(ctx, shortText, view.w / 2, y, "white", "ink");
+      return;
+    }
+    keycap ??= (() => {
+      const canvas = buildTile(44, 14, false, null);
+      drawText(canvas.getContext("2d"), "SPACE", 5, 2, "ink", null);
+      return canvas;
+    })();
+    const width = textWidth(before) + 5 + keycap.width + 5 + textWidth(after);
+    let x = Math.round((view.w - width) / 2);
+    drawText(ctx, before, x, y, "white", "ink");
+    x += textWidth(before) + 5;
+    ctx.drawImage(keycap, x, y - 3);
+    drawText(ctx, after, x + keycap.width + 5, y, "white", "ink");
+  }
+
+  function drawTitle(ctx) {
+    let y = view.layout.logoY;
+    view.logo.lines.forEach((line, i) => {
+      const enter = clamp((game.clock - i * 0.06) / 0.42, 0, 1);
+      const bob = calm.matches ? 0 : Math.round(Math.sin(game.time * 1.6 + i) * 1);
+      ctx.drawImage(line, Math.round((view.w - line.width) / 2), Math.round(lerp(-line.height, y, easeBack(enter))) + bob);
+      y += line.height - 7;
+    });
+    const glint = mod(game.time + 2.2, 3);
+    if (glint < 0.4) {
+      const line = view.logo.lines[0];
+      drawSpark(ctx, Math.round((view.w - line.width) / 2) + 12, view.layout.logoY + 9, glint < 0.12 || glint > 0.28 ? 2 : 4, PALETTE.white);
+    }
+    for (let i = 0; i < 4; i++) {
+      const age = mod(game.time * 0.7 + i * 0.27, 1.1);
+      if (age > 0.42) continue;
+      const side = i % 2 ? 1 : -1;
+      drawSpark(ctx, Math.round(view.w / 2 + side * (44 + i * 5)), view.layout.heroY - 12 + i * 8, age < 0.12 || age > 0.3 ? 1 : 3, i % 2 ? PALETTE.gold : PALETTE.white);
+    }
+    drawHint(ctx, "TAP OR PRESS", "TO FLAP", "TAP TO FLAP", view.layout.hintY);
+  }
+
+  function drawResult(ctx) {
+    if (!game.overLines) return;
+    const { title, score, shownAt } = game.overLines;
+    const age = game.clock - shownAt;
+    const enter = easeBack(clamp(age / 0.26, 0, 1));
+    const { resultY, scoreY, retryHintY } = view.layout;
+    ctx.drawImage(title, Math.round((view.w - title.width) / 2), Math.round(lerp(-title.height, resultY, enter)));
+    ctx.drawImage(score, Math.round((view.w - score.width) / 2), scoreY);
+    const line = scoreY + score.height + 2;
+    if (game.newBest) {
+      const hop = calm.matches ? 0 : Math.round(Math.abs(Math.sin(game.time * 6)) * -2);
+      drawTextCentered(ctx, "NEW BEST!", view.w / 2, line + hop, "gold", "ink");
+      const wing = 34 + Math.round(Math.sin(game.time * 5) * 2);
+      drawSpark(ctx, Math.round(view.w / 2) - wing, line + 3, 2, PALETTE.white);
+      drawSpark(ctx, Math.round(view.w / 2) + wing, line + 3, 2, PALETTE.white);
+    } else drawTextCentered(ctx, `BEST ${game.best}`, view.w / 2, line, "white", "ink");
+    drawHint(ctx, "TAP OR PRESS", "TO RETRY", "TAP TO RETRY", retryHintY);
+  }
+
+  const banners = {};
+  function bannerY(height) {
+    const { resultY, retryY } = view.layout;
+    const usual = resultY + 12;
+    const above = puffin.y - 18 - height;
+    const below = puffin.y + 18;
+    if (below <= usual || above >= usual) return usual;
+    if (below + height <= retryY - 2) return Math.round(below);
+    return above >= view.safe.top + 32 ? Math.round(above) : retryY + 38;
+  }
+
+  function drawBanner(ctx, text) {
+    const cell = view.w >= 210 ? 4 : 3;
+    const key = `${text}${cell}`;
+    banners[key] ??= chunkyCanvas([{ text, style: "snow" }], cell, { gap: cell - 1, border: 3, depth: cell + 1, bounce: 1, shadow: 3 });
+    ctx.drawImage(banners[key], Math.round((view.w - banners[key].width) / 2), bannerY(banners[key].height));
+  }
+
+  function drawFloat(ctx, item) {
+    const margin = textWidth(item.text) / 2 + 4;
+    drawTextCentered(ctx, item.text, clamp(item.x, margin, view.w - margin), Math.round(item.y), item.color, "ink");
+  }
+
+  function drawFront(ahead, scroll) {
+    const ctx = front;
+    const t = game.time;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, view.w, view.h);
+    ctx.setTransform(1, 0, 0, 1, shakeOffset(0), shakeOffset(1));
+    drawTitleCliffs(ctx);
+    const swell = calm.matches ? 0 : Math.round(Math.sin(t * 1.3) * 1.2);
+    tileAcross(ctx, view.waves[0], game.travel * 1 + t * 7, view.water - 3 + swell);
+    for (const stack of stacks) {
+      if (!stack.active || stack.rise < 0.5) continue;
+      const x = Math.round(stack.x - scroll + view.puffinX);
+      if (x > -40 && x < view.w + 40) drawFoam(ctx, x, view.water + 1 + swell, 52, t + stack.seed, "white");
+    }
+    for (const gull of gulls) {
+      if (gull.escape > 0) ctx.drawImage(art.flyingGull[[0, 1, 2, 1][Math.floor(mod(t * 12, 4))]], Math.round(gull.ex), Math.round(gull.ey));
+    }
+    drawHero(ctx, ahead);
+    tileAcross(ctx, view.waves[1], game.travel * 1.3 + t * 12 + 20, view.water + 7 - swell);
+    drawParticles(ctx);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (game.flash > 0) {
+      ctx.fillStyle = "rgba(255, 250, 240, 0.5)";
+      ctx.fillRect(0, 0, view.w, view.h);
+    }
+    for (const item of floats) if (item.life > 0) drawFloat(ctx, item);
+    drawBest(ctx);
+    if (game.phase === "title") drawTitle(ctx);
+    else if (game.phase === "over") drawResult(ctx);
+    else {
+      if (game.phase === "playing" || game.ready > 0) drawScore(ctx);
+      if (game.phase === "playing" && game.flaps === 0) drawHint(ctx, "TAP OR PRESS", "TO FLAP", "TAP TO FLAP", Math.round(view.h * 0.3));
+      if (game.phase === "paused") drawBanner(ctx, game.ready > 0 ? "READY?" : "PAUSED");
+    }
+  }
+
+  let lastTime = 0;
+  let pending = 0;
+  let lastScroll = 0;
+  let frame = 0;
+  game.travel = 0;
+
+  function loop(now) {
+    frame = requestAnimationFrame(loop);
+    if (view.innerW !== innerWidth || view.innerH !== innerHeight || view.dpr !== (window.devicePixelRatio || 1)) resize();
+    const elapsed = clamp((now - lastTime) / 1000, 0, MAX_FRAME);
+    lastTime = now;
+    pending += elapsed;
+    while (pending >= STEP) {
+      lastScroll = game.scroll;
+      step(STEP);
+      const moved = game.scroll - lastScroll;
+      if (moved > 0) game.travel += moved;
+      if (game.phase === "title") game.travel += 7 * STEP;
+      pending -= STEP;
+    }
+    const moving = game.phase === "playing" && game.freeze <= 0;
+    const scroll = game.scroll + (moving ? game.speed * pending : 0);
+    drawBackdrop();
+    drawWorld(scroll);
+    drawFront(pending, scroll);
+  }
+
+  function wakeLoop() {
+    cancelAnimationFrame(frame);
+    if (document.hidden) return;
+    lastTime = performance.now();
+    pending = 0;
+    frame = requestAnimationFrame(loop);
+  }
+
+  function pauseGame() {
+    if (game.phase !== "playing" && !(game.phase === "paused" && game.ready > 0)) return;
+    game.phase = "paused";
+    game.ready = 0;
+    pauseButton.hidden = true;
+    showMainButton("play", "Resume");
+  }
+
+  function resumeGame() {
+    if (game.ready > 0) return;
+    game.ready = READY_TIME;
+    puffin.flapAge = 0;
+    sound.play("button");
+    hideMainButton();
+  }
+
+  function act() {
+    if (game.phase === "title") {
+      game.fromCenter = true;
+      startRun();
+    } else if (game.phase === "playing") flap();
+    else if (game.phase === "paused") resumeGame();
+    else if (game.clock >= game.retryAt) {
+      game.fromCenter = false;
+      startRun();
+    } else game.retryAt = Math.min(game.overAt + MAX_RETRY_LOCK, Math.max(game.retryAt, game.clock + PANIC_TAP_LOCK));
+  }
+
+  const ACTION_KEYS = new Set(["Space", "ArrowUp", "Enter", "KeyW"]);
+  const isSideButton = (target) => target instanceof Element && target.closest("#pause, #sound");
+
+  addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === "KeyP" || event.code === "Escape") {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (game.phase === "playing") pauseGame();
+      else if (game.phase === "paused") resumeGame();
+      return;
+    }
+    if (event.code === "KeyM" && !event.repeat) {
+      sound.toggle();
+      refreshSoundButton();
+      return;
+    }
+    if (!ACTION_KEYS.has(event.code)) return;
+    if (isSideButton(event.target) && event.code !== "ArrowUp") return;
+    event.preventDefault();
+    if (!event.repeat) act();
+  });
+
+  stage.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || isSideButton(event.target)) return;
+    window.focus();
+    act();
+  });
+  for (const type of ["pointerup", "touchend", "click"]) addEventListener(type, () => sound.unlock());
+  mainButton.addEventListener("click", (event) => {
+    if (event.detail === 0 && game.phase !== "playing") act();
+  });
+  pauseButton.addEventListener("click", (event) => {
+    if (event.detail > 0) pauseButton.blur();
+    sound.play("button");
+    pauseGame();
+  });
+  soundButton.addEventListener("click", (event) => {
+    if (event.detail > 0) soundButton.blur();
+    sound.toggle();
+    refreshSoundButton();
+  });
+  addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
+  addEventListener("contextmenu", (event) => event.preventDefault());
+  addEventListener("dblclick", (event) => event.preventDefault());
+  addEventListener("blur", pauseGame);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseGame();
+    wakeLoop();
+  });
+
+  Object.defineProperty(window, "gameState", {
+    value: () => {
+      const next = nextStack();
+      return {
+        phase: game.phase, score: game.score, best: game.best, passed: game.passed, y: puffin.y, vy: puffin.vy, speed: game.speed,
+        water: view.water, width: view.w, height: view.h, gapY: next ? next.gapY : null, gap: next ? next.gap : null, gapDistance: next ? next.x - game.scroll : null
+      };
+    }
+  });
+
+  refreshSoundButton();
+  setButtonFace(pauseButton, buildTile(22, 22, false, icons.pause), buildTile(22, 22, true, icons.pause));
+  showMainButton("play", "Play");
+  resize();
+  wakeLoop();
+})();
+</script>
+</body>
+</html>

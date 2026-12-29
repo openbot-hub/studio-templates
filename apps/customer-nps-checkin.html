@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Northstar — Customer NPS Check-In</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --openbot-bg-canvas: #141414;
+    --openbot-bg-surface: #1b1b1d;
+    --openbot-bg-surface-raised: #212124;
+    --openbot-bg-control: #232325;
+    --openbot-bg-control-hover: #2b2b2e;
+    --openbot-bg-control-active: #323236;
+    --openbot-border: rgba(255, 255, 255, 0.07);
+    --openbot-border-strong: rgba(255, 255, 255, 0.13);
+    --openbot-border-focus: #979797;
+    --openbot-text-primary: #ffffff;
+    --openbot-text-secondary: #dcdcdc;
+    --openbot-text-muted: #979797;
+    --openbot-text-dim: #6a6a6e;
+    --openbot-surface-light: #f0f0f0;
+    --openbot-text-on-light: #141414;
+    --promoter: #31cf76;
+    --promoter-soft: rgba(49, 207, 118, 0.14);
+    --passive: #979797;
+    --passive-soft: rgba(151, 151, 151, 0.16);
+    --detractor: #ff6069;
+    --detractor-soft: rgba(255, 96, 105, 0.15);
+    --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --openbot-radius-sm: 6px;
+    --openbot-radius-md: 8px;
+    --openbot-radius-lg: 12px;
+    --openbot-radius-card: 14px;
+    --openbot-radius-pill: 999px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--openbot-bg-canvas);
+    color: var(--openbot-text-primary);
+    font-family: var(--openbot-font-sans);
+    font-size: 13.5px;
+    line-height: 1.48;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .ui-button {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: var(--openbot-radius-md);
+    font-family: var(--openbot-font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+
+  .ui-button:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+  }
+
+  .ui-button-size-sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  .ui-button-variant-default {
+    background: var(--openbot-surface-light);
+    color: var(--openbot-text-on-light);
+    font-weight: 600;
+  }
+
+  .ui-button-variant-default:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  .ui-button-variant-outline {
+    border-color: var(--openbot-border-strong);
+    background: var(--openbot-bg-control);
+    color: var(--openbot-text-secondary);
+  }
+
+  .ui-button-variant-outline:hover:not(:disabled) {
+    background: var(--openbot-bg-control-hover);
+    color: var(--openbot-text-primary);
+  }
+
+  .ui-textarea {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--openbot-border-strong);
+    border-radius: var(--openbot-radius-md);
+    background: var(--openbot-bg-control);
+    color: var(--openbot-text-primary);
+    font-family: var(--openbot-font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 76px;
+    padding: 9px 12px;
+    resize: vertical;
+    outline: 0;
+    transition: border-color 120ms ease;
+  }
+
+  .ui-textarea::placeholder {
+    color: var(--openbot-text-dim);
+  }
+
+  .ui-textarea:focus-visible {
+    border-color: var(--openbot-border-focus);
+  }
+
+  .kiosk-stage {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px 20px;
+  }
+
+  .kiosk-shell {
+    width: 100%;
+    max-width: 924px;
+    background: var(--openbot-bg-surface);
+    border: 1px solid var(--openbot-border-strong);
+    border-radius: var(--openbot-radius-card);
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.94fr);
+    overflow: hidden;
+  }
+
+  .panel-checkin {
+    padding: 24px 28px 24px;
+    border-right: 1px solid var(--openbot-border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .panel-telemetry {
+    padding: 24px 24px 24px;
+    background: #171719;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .panel-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--openbot-text-primary);
+  }
+
+  .brand-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid var(--openbot-border-strong);
+    background: var(--openbot-bg-control);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--openbot-text-primary);
+    flex-shrink: 0;
+  }
+
+  .kicker {
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--openbot-text-muted);
+  }
+
+  .question-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .question-title {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.24;
+    letter-spacing: -0.025em;
+    color: var(--openbot-text-primary);
+  }
+
+  .question-sub {
+    font-size: 13px;
+    color: var(--openbot-text-muted);
+  }
+
+  .checkin-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+  }
+
+  .checkin-form.is-hidden {
+    display: none;
+  }
+
+  .scale-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .scale-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 22px;
+  }
+
+  .section-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--openbot-text-secondary);
+  }
+
+  .sentiment-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 21px;
+    padding: 0 8px;
+    border-radius: var(--openbot-radius-pill);
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    background: var(--openbot-bg-control);
+    color: var(--openbot-text-muted);
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .sentiment-pill.is-promoter {
+    background: var(--promoter-soft);
+    color: var(--promoter);
+  }
+
+  .sentiment-pill.is-passive {
+    background: var(--passive-soft);
+    color: var(--openbot-text-secondary);
+  }
+
+  .sentiment-pill.is-detractor {
+    background: var(--detractor-soft);
+    color: var(--detractor);
+  }
+
+  .scale-row {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .score-tile {
+    position: relative;
+    height: 42px;
+    border: 1px solid var(--openbot-border-strong);
+    border-radius: var(--openbot-radius-md);
+    background: var(--openbot-bg-control);
+    color: var(--openbot-text-secondary);
+    font-family: var(--openbot-font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    overflow: hidden;
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+  }
+
+  .score-tile::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 2px;
+    background: transparent;
+    transition: background-color 110ms ease;
+  }
+
+  .score-tile[data-band="detractor"]:hover::before {
+    background: var(--detractor);
+  }
+
+  .score-tile[data-band="passive"]:hover::before {
+    background: var(--passive);
+  }
+
+  .score-tile[data-band="promoter"]:hover::before {
+    background: var(--promoter);
+  }
+
+  .score-tile:hover {
+    background: var(--openbot-bg-control-hover);
+    color: var(--openbot-text-primary);
+  }
+
+  .score-tile.is-selected {
+    background: var(--openbot-surface-light);
+    border-color: var(--openbot-surface-light);
+    color: var(--openbot-text-on-light);
+  }
+
+  .score-tile.is-selected::before {
+    background: transparent;
+  }
+
+  .scale-captions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--openbot-text-dim);
+  }
+
+  .topics-section {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .topic-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .topic-pill {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--openbot-radius-pill);
+    border: 1px solid var(--openbot-border-strong);
+    background: var(--openbot-bg-control);
+    color: var(--openbot-text-secondary);
+    font-family: var(--openbot-font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+  }
+
+  .topic-pill:hover {
+    background: var(--openbot-bg-control-hover);
+    color: var(--openbot-text-primary);
+  }
+
+  .topic-pill.is-selected {
+    background: var(--openbot-surface-light);
+    border-color: var(--openbot-surface-light);
+    color: var(--openbot-text-on-light);
+    font-weight: 600;
+  }
+
+  .note-section {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .note-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .char-count {
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    color: var(--openbot-text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 4px;
+    margin-top: auto;
+    flex-wrap: wrap;
+  }
+
+  .selection-status {
+    font-family: var(--openbot-font-mono);
+    font-size: 11px;
+    color: var(--openbot-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .confirmation-view {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    flex: 1;
+    padding: 12px 0;
+  }
+
+  .confirmation-view.is-visible {
+    display: flex;
+  }
+
+  .confirm-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: var(--promoter-soft);
+    color: var(--promoter);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .confirm-title {
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--openbot-text-primary);
+  }
+
+  .confirm-sub {
+    font-size: 13px;
+    color: var(--openbot-text-muted);
+    max-width: 40ch;
+  }
+
+  .confirm-receipt {
+    padding: 14px 16px;
+    border-radius: var(--openbot-radius-md);
+    background: var(--openbot-bg-control);
+    border: 1px solid var(--openbot-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--openbot-text-secondary);
+  }
+
+  .confirm-receipt-meta {
+    font-family: var(--openbot-font-mono);
+    font-size: 11px;
+    color: var(--openbot-text-muted);
+  }
+
+  .confirm-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .telemetry-head-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .replies-pill {
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    color: var(--openbot-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .reset-btn {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: var(--openbot-text-dim);
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    padding: 3px 5px;
+    border-radius: 4px;
+    transition: color 120ms ease, background-color 120ms ease;
+  }
+
+  .reset-btn:hover {
+    color: var(--openbot-text-primary);
+    background: var(--openbot-bg-control);
+  }
+
+  .gauge-card {
+    background: var(--openbot-bg-surface);
+    border: 1px solid var(--openbot-border);
+    border-radius: var(--openbot-radius-lg);
+    padding: 14px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .gauge-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 248px;
+    aspect-ratio: 248 / 138;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .gauge-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  .gauge-needle {
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: 124px 116px;
+  }
+
+  .gauge-value-arc {
+    transition: stroke-dashoffset 420ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms ease;
+  }
+
+  .gauge-readout {
+    position: absolute;
+    bottom: 2px;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .nps-score {
+    font-family: var(--openbot-font-mono);
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--openbot-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nps-label {
+    font-family: var(--openbot-font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--openbot-text-muted);
+    margin-top: 4px;
+  }
+
+  .dist-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .stacked-bar {
+    display: flex;
+    height: 8px;
+    width: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--openbot-bg-control);
+    gap: 2px;
+  }
+
+  .bar-seg {
+    height: 100%;
+    transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .bar-promoters {
+    background: var(--promoter);
+  }
+
+  .bar-passives {
+    background: var(--passive);
+  }
+
+  .bar-detractors {
+    background: var(--detractor);
+  }
+
+  .breakdown-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .breakdown-tile {
+    background: var(--openbot-bg-surface);
+    border: 1px solid var(--openbot-border);
+    border-radius: var(--openbot-radius-md);
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .breakdown-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--openbot-text-muted);
+    white-space: nowrap;
+  }
+
+  .swatch-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .breakdown-val {
+    font-family: var(--openbot-font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--openbot-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stream-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+
+  .stream-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .quote-card {
+    background: var(--openbot-bg-surface);
+    border: 1px solid var(--openbot-border);
+    border-radius: var(--openbot-radius-md);
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .quote-card.is-fresh {
+    animation: quoteSlideIn 260ms ease;
+    border-color: var(--openbot-border-strong);
+  }
+
+  @keyframes quoteSlideIn {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .quote-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .quote-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .quote-score {
+    font-family: var(--openbot-font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .quote-score.promoter {
+    background: var(--promoter-soft);
+    color: var(--promoter);
+  }
+
+  .quote-score.passive {
+    background: var(--passive-soft);
+    color: var(--openbot-text-secondary);
+  }
+
+  .quote-score.detractor {
+    background: var(--detractor-soft);
+    color: var(--detractor);
+  }
+
+  .quote-tags {
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    color: var(--openbot-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .quote-time {
+    font-family: var(--openbot-font-mono);
+    font-size: 10px;
+    color: var(--openbot-text-dim);
+    flex-shrink: 0;
+  }
+
+  .quote-text {
+    font-size: 12px;
+    line-height: 1.44;
+    color: var(--openbot-text-secondary);
+  }
+
+  @media (max-width: 780px) {
+    .kiosk-stage {
+      padding: 14px 12px;
+      align-items: flex-start;
+    }
+
+    .kiosk-shell {
+      grid-template-columns: 1fr;
+    }
+
+    .panel-checkin {
+      border-right: 0;
+      border-bottom: 1px solid var(--openbot-border);
+      padding: 20px 18px;
+    }
+
+    .panel-telemetry {
+      padding: 20px 18px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .kiosk-stage {
+      padding: 8px;
+    }
+
+    .panel-checkin,
+    .panel-telemetry {
+      padding: 16px 14px;
+    }
+
+    .question-title {
+      font-size: 19px;
+    }
+
+    .scale-row {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .score-tile {
+      height: 38px;
+    }
+
+    .form-footer .ui-button {
+      width: 100%;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="kiosk-stage">
+  <section class="kiosk-shell" aria-label="Northstar Customer NPS Check-In">
+    <div class="panel-checkin">
+      <header class="panel-top">
+        <div class="brand-mark">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 1.5L9.7 6.3L14.5 8L9.7 9.7L8 14.5L6.3 9.7L1.5 8L6.3 6.3L8 1.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span>Northstar</span>
+        </div>
+        <span class="kicker">Customer Check-In</span>
+      </header>
+
+      <form class="checkin-form" id="surveyForm">
+        <div class="question-block">
+          <h1 class="question-title">How likely are you to recommend us to a colleague?</h1>
+          <p class="question-sub">One quick score helps our product and support teams prioritize what matters next.</p>
+        </div>
+
+        <div class="scale-section">
+          <div class="scale-header">
+            <span class="section-label">Select rating</span>
+            <span class="sentiment-pill" id="sentimentPill">0–10 scale</span>
+          </div>
+          <div class="scale-row" id="scaleRow" role="radiogroup" aria-label="Recommendation score from 0 to 10"></div>
+          <div class="scale-captions">
+            <span>Not at all likely</span>
+            <span>Extremely likely</span>
+          </div>
+        </div>
+
+        <div class="topics-section">
+          <span class="section-label" id="topicPrompt">What stood out most?</span>
+          <div class="topic-pills" id="topicPills"></div>
+        </div>
+
+        <div class="note-section">
+          <div class="note-head">
+            <label class="section-label" for="noteInput">Verbatim note (optional)</label>
+            <span class="char-count" id="charCount">0 / 280</span>
+          </div>
+          <textarea class="ui-textarea" id="noteInput" rows="3" maxlength="280" placeholder="Share a brief detail for the team..."></textarea>
+        </div>
+
+        <div class="form-footer">
+          <span class="selection-status" id="selectionStatus">Choose a score from 0 to 10</span>
+          <button type="submit" class="ui-button ui-button-variant-default" id="submitBtn" disabled>
+            <span>Send feedback</span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 8H13M9 4L13 8L9 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <div class="confirmation-view" id="confirmationView" aria-live="polite">
+        <span class="confirm-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.2 8.4L6.4 11.6L12.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div>
+          <h2 class="confirm-title">Feedback recorded</h2>
+          <p class="confirm-sub">Your response is reflected in the live pulse and customer stream.</p>
+        </div>
+        <div class="confirm-receipt">
+          <span class="confirm-receipt-meta" id="receiptMeta"></span>
+          <span id="receiptQuote"></span>
+        </div>
+        <div class="confirm-actions">
+          <button type="button" class="ui-button ui-button-size-sm ui-button-variant-default" id="newResponseBtn">Submit another response</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel-telemetry" aria-label="Live NPS telemetry">
+      <header class="panel-top">
+        <span class="kicker">Live NPS Pulse</span>
+        <div class="telemetry-head-right">
+          <span class="replies-pill" id="repliesCount">124 replies</span>
+          <button type="button" class="reset-btn" id="resetBtn">Reset</button>
+        </div>
+      </header>
+
+      <div class="gauge-card">
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 248 138" aria-hidden="true">
+            <path
+              d="M 28 116 A 96 96 0 0 1 220 116"
+              fill="none"
+              stroke="#262629"
+              stroke-width="10"
+              stroke-linecap="round"
+            />
+            <path
+              id="gaugeValueArc"
+              class="gauge-value-arc"
+              d="M 28 116 A 96 96 0 0 1 220 116"
+              fill="none"
+              stroke="#31cf76"
+              stroke-width="10"
+              stroke-linecap="round"
+            />
+            <g id="gaugeTicks"></g>
+            <g id="gaugeNeedle" class="gauge-needle">
+              <line x1="124" y1="31" x2="124" y2="15" stroke="#f0f0f0" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="124" cy="20" r="3.5" fill="#f0f0f0" stroke="#171719" stroke-width="1.5" />
+            </g>
+            <text x="20" y="133" fill="#6a6a6e" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">-100</text>
+            <text x="124" y="13" text-anchor="middle" fill="#6a6a6e" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">0</text>
+            <text x="228" y="133" text-anchor="end" fill="#6a6a6e" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">+100</text>
+          </svg>
+          <div class="gauge-readout">
+            <span class="nps-score" id="npsScore">+68</span>
+            <span class="nps-label">Net Promoter Score</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dist-section">
+        <div class="stacked-bar" role="img" aria-label="Promoter, Passive, and Detractor distribution">
+          <div class="bar-seg bar-promoters" id="barPromoters"></div>
+          <div class="bar-seg bar-passives" id="barPassives"></div>
+          <div class="bar-seg bar-detractors" id="barDetractors"></div>
+        </div>
+        <div class="breakdown-grid">
+          <div class="breakdown-tile">
+            <span class="breakdown-name"><span class="swatch-dot" style="background:var(--promoter)"></span>Promoter</span>
+            <span class="breakdown-val" id="valPromoters">76% · 94</span>
+          </div>
+          <div class="breakdown-tile">
+            <span class="breakdown-name"><span class="swatch-dot" style="background:var(--passive)"></span>Passive</span>
+            <span class="breakdown-val" id="valPassives">16% · 20</span>
+          </div>
+          <div class="breakdown-tile">
+            <span class="breakdown-name"><span class="swatch-dot" style="background:var(--detractor)"></span>Detractor</span>
+            <span class="breakdown-val" id="valDetractors">8% · 10</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stream-section">
+        <span class="kicker">Recent Verbatims</span>
+        <div class="stream-list" id="streamList"></div>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<script>
+(() => {
+  const STORAGE_KEY = "openbot_nps_kiosk_dark_v2";
+  const TOPICS = ["Speed", "Reliability", "Support", "Ease of use", "Pricing", "Docs"];
+
+  const DEFAULT_DATA = {
+    promoters: 94,
+    passives: 20,
+    detractors: 10,
+    quotes: [
+      {
+        score: 10,
+        topics: ["Speed", "Support"],
+        text: "SSO migration ticket resolved in twelve minutes with zero follow-up needed.",
+        time: "4m ago",
+        fresh: false
+      },
+      {
+        score: 9,
+        topics: ["Reliability", "Docs"],
+        text: "Webhook reference is clear and our cutover ran without a single dropped event.",
+        time: "22m ago",
+        fresh: false
+      },
+      {
+        score: 7,
+        topics: ["Ease of use", "Pricing"],
+        text: "Core workflow feels fast; role permissions took a few tries to locate.",
+        time: "1h ago",
+        fresh: false
+      }
+    ]
+  };
+
+  let store = cloneDefaults();
+  let selectedScore = null;
+  let hoveredScore = null;
+  const selectedTopics = new Set();
+
+  const scaleRowEl = document.getElementById("scaleRow");
+  const sentimentPillEl = document.getElementById("sentimentPill");
+  const topicPromptEl = document.getElementById("topicPrompt");
+  const topicPillsEl = document.getElementById("topicPills");
+  const noteInputEl = document.getElementById("noteInput");
+  const charCountEl = document.getElementById("charCount");
+  const selectionStatusEl = document.getElementById("selectionStatus");
+  const submitBtnEl = document.getElementById("submitBtn");
+  const surveyFormEl = document.getElementById("surveyForm");
+  const confirmationViewEl = document.getElementById("confirmationView");
+  const receiptMetaEl = document.getElementById("receiptMeta");
+  const receiptQuoteEl = document.getElementById("receiptQuote");
+  const newResponseBtnEl = document.getElementById("newResponseBtn");
+  const resetBtnEl = document.getElementById("resetBtn");
+  const repliesCountEl = document.getElementById("repliesCount");
+  const npsScoreEl = document.getElementById("npsScore");
+  const gaugeValueArcEl = document.getElementById("gaugeValueArc");
+  const gaugeTicksEl = document.getElementById("gaugeTicks");
+  const gaugeNeedleEl = document.getElementById("gaugeNeedle");
+  const barPromotersEl = document.getElementById("barPromoters");
+  const barPassivesEl = document.getElementById("barPassives");
+  const barDetractorsEl = document.getElementById("barDetractors");
+  const valPromotersEl = document.getElementById("valPromoters");
+  const valPassivesEl = document.getElementById("valPassives");
+  const valDetractorsEl = document.getElementById("valDetractors");
+  const streamListEl = document.getElementById("streamList");
+
+  const GAUGE_ARC_LENGTH = Math.PI * 96;
+  gaugeValueArcEl.style.strokeDasharray = GAUGE_ARC_LENGTH.toFixed(2);
+
+  function cloneDefaults() {
+    return {
+      promoters: DEFAULT_DATA.promoters,
+      passives: DEFAULT_DATA.passives,
+      detractors: DEFAULT_DATA.detractors,
+      quotes: DEFAULT_DATA.quotes.map((q) => ({
+        score: q.score,
+        topics: q.topics.slice(),
+        text: q.text,
+        time: q.time,
+        fresh: false
+      }))
+    };
+  }
+
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed.promoters === "number" &&
+        typeof parsed.passives === "number" &&
+        typeof parsed.detractors === "number" &&
+        Array.isArray(parsed.quotes)
+      ) {
+        store = {
+          promoters: Math.max(0, Math.floor(parsed.promoters)),
+          passives: Math.max(0, Math.floor(parsed.passives)),
+          detractors: Math.max(0, Math.floor(parsed.detractors)),
+          quotes: parsed.quotes.slice(0, 8).map((q) => ({
+            score: Math.min(10, Math.max(0, Math.round(Number(q.score) || 0))),
+            topics: Array.isArray(q.topics) ? q.topics.slice(0, 4) : [],
+            text: typeof q.text === "string" ? q.text : "",
+            time: typeof q.time === "string" ? q.time : "Earlier",
+            fresh: false
+          }))
+        };
+      }
+    } catch (err) {
+    }
+  }
+
+  function saveStore() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        promoters: store.promoters,
+        passives: store.passives,
+        detractors: store.detractors,
+        quotes: store.quotes.slice(0, 8).map((q) => ({
+          score: q.score,
+          topics: q.topics,
+          text: q.text,
+          time: q.time
+        }))
+      }));
+    } catch (err) {
+    }
+  }
+
+  function scoreBand(score) {
+    if (score >= 9) return "promoter";
+    if (score >= 7) return "passive";
+    return "detractor";
+  }
+
+  function bandLabel(band) {
+    if (band === "promoter") return "Promoter";
+    if (band === "passive") return "Passive";
+    return "Detractor";
+  }
+
+  function buildGaugeTicks() {
+    const ns = gaugeTicksEl.namespaceURI;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i <= 10; i += 1) {
+      const deg = -180 + i * 18;
+      const rad = deg * (Math.PI / 180);
+      const isMajor = i === 0 || i === 5 || i === 10;
+      const rOuter = 86;
+      const rInner = isMajor ? 77 : 80.5;
+      const x1 = 124 + Math.cos(rad) * rInner;
+      const y1 = 116 + Math.sin(rad) * rInner;
+      const x2 = 124 + Math.cos(rad) * rOuter;
+      const y2 = 116 + Math.sin(rad) * rOuter;
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", x1.toFixed(2));
+      line.setAttribute("y1", y1.toFixed(2));
+      line.setAttribute("x2", x2.toFixed(2));
+      line.setAttribute("y2", y2.toFixed(2));
+      line.setAttribute("stroke", isMajor ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.12)");
+      line.setAttribute("stroke-width", isMajor ? "1.5" : "1");
+      line.setAttribute("stroke-linecap", "round");
+      frag.appendChild(line);
+    }
+    gaugeTicksEl.appendChild(frag);
+  }
+
+  function buildScale() {
+    scaleRowEl.innerHTML = "";
+    for (let i = 0; i <= 10; i += 1) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "score-tile";
+      btn.dataset.score = String(i);
+      btn.dataset.band = scoreBand(i);
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", "false");
+      btn.textContent = String(i);
+
+      btn.addEventListener("mouseenter", () => {
+        hoveredScore = i;
+        renderSentimentHint();
+      });
+
+      btn.addEventListener("mouseleave", () => {
+        hoveredScore = null;
+        renderSentimentHint();
+      });
+
+      btn.addEventListener("click", () => {
+        selectedScore = i;
+        renderSelection();
+      });
+
+      scaleRowEl.appendChild(btn);
+    }
+  }
+
+  function buildTopics() {
+    topicPillsEl.innerHTML = "";
+    TOPICS.forEach((topic) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "topic-pill";
+      btn.dataset.topic = topic;
+      btn.setAttribute("aria-pressed", "false");
+      btn.textContent = topic;
+      btn.addEventListener("click", () => {
+        if (selectedTopics.has(topic)) {
+          selectedTopics.delete(topic);
+        } else {
+          selectedTopics.add(topic);
+        }
+        renderTopics();
+      });
+      topicPillsEl.appendChild(btn);
+    });
+  }
+
+  function renderSentimentHint() {
+    const active = hoveredScore !== null ? hoveredScore : selectedScore;
+    sentimentPillEl.classList.remove("is-promoter", "is-passive", "is-detractor");
+    if (active === null) {
+      sentimentPillEl.textContent = "0–10 scale";
+      return;
+    }
+    const band = scoreBand(active);
+    sentimentPillEl.classList.add("is-" + band);
+    sentimentPillEl.textContent = active + " · " + bandLabel(band);
+  }
+
+  function renderSelection() {
+    const tiles = scaleRowEl.querySelectorAll(".score-tile");
+    tiles.forEach((tile) => {
+      const isSelected = selectedScore !== null && Number(tile.dataset.score) === selectedScore;
+      tile.classList.toggle("is-selected", isSelected);
+      tile.setAttribute("aria-checked", isSelected ? "true" : "false");
+    });
+
+    renderSentimentHint();
+
+    if (selectedScore === null) {
+      topicPromptEl.textContent = "What stood out most?";
+      selectionStatusEl.textContent = "Choose a score from 0 to 10";
+      submitBtnEl.disabled = true;
+      return;
+    }
+
+    const band = scoreBand(selectedScore);
+    if (band === "promoter") {
+      topicPromptEl.textContent = "What stood out most?";
+    } else if (band === "passive") {
+      topicPromptEl.textContent = "What would move this to a 9 or 10?";
+    } else {
+      topicPromptEl.textContent = "Where did we fall short?";
+    }
+
+    selectionStatusEl.textContent = "Selected " + selectedScore + "/10 · " + bandLabel(band);
+    submitBtnEl.disabled = false;
+  }
+
+  function renderTopics() {
+    const pills = topicPillsEl.querySelectorAll(".topic-pill");
+    pills.forEach((pill) => {
+      const on = selectedTopics.has(pill.dataset.topic);
+      pill.classList.toggle("is-selected", on);
+      pill.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function computeMetrics() {
+    const total = store.promoters + store.passives + store.detractors;
+    if (total === 0) {
+      return { total: 0, pPct: 0, paPct: 0, dPct: 0, nps: 0 };
+    }
+    const pPct = Math.round((store.promoters / total) * 100);
+    const dPct = Math.round((store.detractors / total) * 100);
+    const paPct = Math.max(0, 100 - pPct - dPct);
+    const nps = Math.round(((store.promoters - store.detractors) / total) * 100);
+    return { total, pPct, paPct, dPct, nps };
+  }
+
+  function renderTelemetry() {
+    const m = computeMetrics();
+    const formattedNps = m.nps > 0 ? "+" + m.nps : String(m.nps);
+    npsScoreEl.textContent = formattedNps;
+    repliesCountEl.textContent = m.total + " replies";
+
+    const normalized = (m.nps + 100) / 200;
+    const offset = GAUGE_ARC_LENGTH * (1 - normalized);
+    gaugeValueArcEl.style.strokeDashoffset = offset.toFixed(2);
+    if (m.nps >= 30) {
+      gaugeValueArcEl.style.stroke = "#31cf76";
+    } else if (m.nps >= 0) {
+      gaugeValueArcEl.style.stroke = "#979797";
+    } else {
+      gaugeValueArcEl.style.stroke = "#ff6069";
+    }
+
+    const angleDeg = -90 + normalized * 180;
+    gaugeNeedleEl.style.transform = "rotate(" + angleDeg.toFixed(1) + "deg)";
+
+    barPromotersEl.style.width = m.pPct + "%";
+    barPassivesEl.style.width = m.paPct + "%";
+    barDetractorsEl.style.width = m.dPct + "%";
+
+    valPromotersEl.textContent = m.pPct + "% · " + store.promoters;
+    valPassivesEl.textContent = m.paPct + "% · " + store.passives;
+    valDetractorsEl.textContent = m.dPct + "% · " + store.detractors;
+
+    streamListEl.innerHTML = "";
+    store.quotes.slice(0, 3).forEach((entry) => {
+      const band = scoreBand(entry.score);
+      const card = document.createElement("article");
+      card.className = "quote-card" + (entry.fresh ? " is-fresh" : "");
+
+      const top = document.createElement("div");
+      top.className = "quote-top";
+
+      const left = document.createElement("div");
+      left.className = "quote-left";
+
+      const badge = document.createElement("span");
+      badge.className = "quote-score " + band;
+      badge.textContent = entry.score + "/10";
+
+      const tags = document.createElement("span");
+      tags.className = "quote-tags";
+      tags.textContent = entry.topics.length > 0 ? entry.topics.join(" · ") : bandLabel(band);
+
+      left.appendChild(badge);
+      left.appendChild(tags);
+
+      const time = document.createElement("span");
+      time.className = "quote-time";
+      time.textContent = entry.time;
+
+      top.appendChild(left);
+      top.appendChild(time);
+
+      const text = document.createElement("p");
+      text.className = "quote-text";
+      text.textContent = entry.text;
+
+      card.appendChild(top);
+      card.appendChild(text);
+      streamListEl.appendChild(card);
+    });
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (selectedScore === null) return;
+
+    const band = scoreBand(selectedScore);
+    if (band === "promoter") store.promoters += 1;
+    else if (band === "passive") store.passives += 1;
+    else store.detractors += 1;
+
+    const topics = Array.from(selectedTopics);
+    const trimmed = noteInputEl.value.trim();
+    const quoteText = trimmed
+      ? trimmed
+      : topics.length > 0
+        ? "Rated " + selectedScore + "/10 with focus on " + topics.join(", ").toLowerCase() + "."
+        : "Rated " + selectedScore + "/10 (" + bandLabel(band) + ").";
+
+    store.quotes.forEach((q) => { q.fresh = false; });
+    store.quotes.unshift({
+      score: selectedScore,
+      topics,
+      text: quoteText,
+      time: "Just now",
+      fresh: true
+    });
+    if (store.quotes.length > 8) store.quotes.length = 8;
+
+    saveStore();
+    renderTelemetry();
+
+    receiptMetaEl.textContent =
+      "Score " + selectedScore + "/10 · " + bandLabel(band) + (topics.length ? " · " + topics.join(", ") : "");
+    receiptQuoteEl.textContent = quoteText;
+
+    surveyFormEl.classList.add("is-hidden");
+    confirmationViewEl.classList.add("is-visible");
+  }
+
+  function resetForm() {
+    selectedScore = null;
+    hoveredScore = null;
+    selectedTopics.clear();
+    noteInputEl.value = "";
+    charCountEl.textContent = "0 / 280";
+    renderSelection();
+    renderTopics();
+    confirmationViewEl.classList.remove("is-visible");
+    surveyFormEl.classList.remove("is-hidden");
+  }
+
+  function resetDemoData() {
+    store = cloneDefaults();
+    saveStore();
+    renderTelemetry();
+    resetForm();
+  }
+
+  noteInputEl.addEventListener("input", () => {
+    charCountEl.textContent = noteInputEl.value.length + " / 280";
+  });
+
+  surveyFormEl.addEventListener("submit", handleSubmit);
+  newResponseBtnEl.addEventListener("click", resetForm);
+  resetBtnEl.addEventListener("click", resetDemoData);
+
+  loadStore();
+  buildGaugeTicks();
+  buildScale();
+  buildTopics();
+  renderSelection();
+  renderTopics();
+  renderTelemetry();
+})();
+</script>
+</body>
+</html>

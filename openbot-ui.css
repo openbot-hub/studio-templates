@@ -1,0 +1,285 @@
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #1a1a1a;
+  --openbot-bg-surface: #212121;
+  --openbot-bg-surface-raised: #242424;
+  --openbot-bg-control: #212121;
+  --openbot-bg-control-hover: #242424;
+  --openbot-bg-control-active: #2a2a2a;
+  --openbot-tabs-bar-bg: #212121;
+  --openbot-tabs-pill-bg: #2a2a2a;
+  --openbot-border: rgba(255, 255, 255, 0.06);
+  --openbot-border-strong: rgba(255, 255, 255, 0.11);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-accent: #007cf7;
+  --openbot-accent-text: #42a0ff;
+  --openbot-accent-soft: rgba(0, 124, 247, 0.16);
+  --openbot-success: #31cf76;
+  --openbot-success-text: #31cf76;
+  --openbot-success-soft: rgba(49, 207, 118, 0.12);
+  --openbot-warning: #ff9412;
+  --openbot-warning-text: #ff9412;
+  --openbot-warning-soft: rgba(255, 148, 18, 0.12);
+  --openbot-danger: #fd2f3b;
+  --openbot-danger-text: #ff6069;
+  --openbot-danger-soft: rgba(253, 47, 59, 0.16);
+  --openbot-chart-positive: #22ca94;
+  --openbot-chart-grid: rgba(165, 179, 197, 0.14);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 12px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+:root[data-openbot-color-scheme="light"] {
+  color-scheme: light;
+  --openbot-bg-canvas: #f5f5f6;
+  --openbot-bg-surface: #ffffff;
+  --openbot-bg-surface-raised: #fcfcfc;
+  --openbot-bg-control: #ffffff;
+  --openbot-bg-control-hover: #f0f0f2;
+  --openbot-bg-control-active: #e8e8eb;
+  --openbot-tabs-bar-bg: #ececee;
+  --openbot-tabs-pill-bg: #ffffff;
+  --openbot-border: rgba(20, 20, 20, 0.08);
+  --openbot-border-strong: rgba(20, 20, 20, 0.13);
+  --openbot-border-focus: #6b6b70;
+  --openbot-text-primary: #141414;
+  --openbot-text-secondary: #3a3a3c;
+  --openbot-text-muted: #6b6b70;
+  --openbot-text-dim: #8e8e93;
+  --openbot-surface-light: #1c1c1e;
+  --openbot-text-on-light: #ffffff;
+  --openbot-accent: #007cf7;
+  --openbot-accent-text: #0064c8;
+  --openbot-accent-soft: rgba(0, 124, 247, 0.12);
+  --openbot-success: #1fa85a;
+  --openbot-success-text: #187a41;
+  --openbot-success-soft: rgba(31, 168, 90, 0.12);
+  --openbot-warning: #f08a00;
+  --openbot-warning-text: #9c5200;
+  --openbot-warning-soft: rgba(240, 138, 0, 0.14);
+  --openbot-danger: #e8222d;
+  --openbot-danger-text: #c0141d;
+  --openbot-danger-soft: rgba(232, 34, 45, 0.12);
+  --openbot-chart-positive: #007a5c;
+  --openbot-chart-grid: rgba(71, 83, 106, 0.14);
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.ui-button-size-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.ui-button-size-xs {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-button-variant-secondary {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-button-variant-secondary:hover {
+  background: var(--openbot-bg-control-active);
+}
+
+.ui-button-variant-destructive {
+  background: var(--openbot-danger-soft);
+  color: var(--openbot-danger-text);
+}
+
+.ui-button-variant-destructive:hover {
+  background: rgba(232, 34, 45, 0.2);
+}
+
+.ui-sliding-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-tabs-bar-bg);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
+}
+
+.ui-sliding-tabs-trigger {
+  height: 28px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  padding: 0 11px;
+  background: transparent;
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.ui-sliding-tabs-trigger:hover {
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.z-badge-variant-secondary {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-secondary);
+}
+
+.z-badge-variant-outline {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-muted);
+}
+
+.z-badge-variant-success-light {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.z-badge-variant-warning-light {
+  background: var(--openbot-warning-soft);
+  color: var(--openbot-warning-text);
+}
+
+.z-badge-variant-destructive-light {
+  background: var(--openbot-danger-soft);
+  color: var(--openbot-danger-text);
+}
+
+.ui-input,
+.ui-textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  outline: 0;
+}
+
+.ui-input {
+  height: 34px;
+  padding: 0 11px;
+}
+
+.ui-textarea {
+  min-height: 76px;
+  padding: 8px 11px;
+  resize: vertical;
+}
+
+.ui-input:focus-visible,
+.ui-textarea:focus-visible {
+  border-color: var(--openbot-border-focus);
+}
+
+.ui-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--openbot-border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--openbot-text-primary);
+  border: 0;
+  cursor: grab;
+}
+
+.ui-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--openbot-text-primary);
+  border: 0;
+  cursor: grab;
+}

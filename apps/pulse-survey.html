@@ -1,0 +1,1648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Pulse</title>
+<style>
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #141414;
+  --openbot-bg-surface: #1c1c1d;
+  --openbot-bg-surface-raised: #242425;
+  --openbot-bg-control: #212121;
+  --openbot-bg-control-hover: #242425;
+  --openbot-bg-control-active: #2c2c2e;
+  --openbot-tabs-bar-bg: #1c1c1d;
+  --openbot-tabs-pill-bg: #2a2a2c;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-success: #22ca94;
+  --openbot-success-text: #22ca94;
+  --openbot-success-soft: rgba(34, 202, 148, 0.12);
+  --openbot-warning-text: #d99b52;
+  --openbot-warning-soft: rgba(217, 155, 82, 0.12);
+  --openbot-danger-text: #e06c75;
+  --openbot-danger-soft: rgba(224, 108, 117, 0.14);
+  --openbot-chart-positive: #22ca94;
+  --openbot-chart-grid: rgba(255, 255, 255, 0.08);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 11px;
+  --openbot-radius-card: 14px;
+  --openbot-radius-pill: 999px;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button-size-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.ui-button-size-xs {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-tabs-bar-bg);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
+}
+
+.ui-sliding-tabs-trigger {
+  height: 28px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  padding: 0 12px;
+  background: transparent;
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ui-sliding-tabs-trigger:hover {
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.z-badge-variant-success-light {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.z-badge-variant-secondary {
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 8px 11px;
+  outline: 0;
+  resize: none;
+  transition: border-color 120ms ease;
+}
+
+.ui-textarea::placeholder {
+  color: var(--openbot-text-dim);
+}
+
+.ui-textarea:focus-visible {
+  border-color: var(--openbot-border-focus);
+}
+
+.ui-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  outline: none;
+  cursor: pointer;
+}
+
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--openbot-surface-light);
+  border: 2px solid #141414;
+  cursor: grab;
+  transition: transform 100ms ease;
+}
+
+.ui-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.ui-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--openbot-surface-light);
+  border: 2px solid #141414;
+  cursor: grab;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 18px 22px 20px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--openbot-text-primary);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--openbot-text-muted);
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.response-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface);
+  font-size: 12px;
+  color: var(--openbot-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.response-pill svg {
+  width: 13px;
+  height: 13px;
+  stroke: var(--openbot-text-muted);
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.07fr) minmax(340px, 0.93fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.layout-grid[data-tab="analytics"] {
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+}
+
+.card {
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.section-block + .section-block {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--openbot-border);
+}
+
+.field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-primary);
+}
+
+.field-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--openbot-text-muted);
+}
+
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.mood-tile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 4px 10px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+  font-family: var(--openbot-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.mood-tile:hover {
+  background: var(--openbot-bg-control-active);
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-primary);
+}
+
+.mood-tile[aria-pressed="true"] {
+  background: var(--openbot-surface-light);
+  border-color: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.mood-tile svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.slider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.slider-name {
+  font-size: 12.5px;
+  color: var(--openbot-text-secondary);
+  font-weight: 500;
+}
+
+.slider-metrics {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-delta {
+  font-size: 11px;
+  color: var(--openbot-text-dim);
+}
+
+.slider-delta[data-sign="pos"] {
+  color: var(--openbot-chart-positive);
+}
+
+.slider-delta[data-sign="neg"] {
+  color: var(--openbot-warning-text);
+}
+
+.slider-value {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  min-width: 34px;
+  text-align: right;
+}
+
+.slider-denom {
+  font-weight: 400;
+  color: var(--openbot-text-dim);
+}
+
+.dept-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.dept-pill {
+  appearance: none;
+  height: 27px;
+  padding: 0 11px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.dept-pill:hover {
+  background: var(--openbot-bg-control-active);
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-primary);
+}
+
+.dept-pill[aria-pressed="true"] {
+  background: var(--openbot-surface-light);
+  border-color: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.note-input {
+  height: 56px;
+}
+
+.form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.status-text {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+}
+
+.status-text[data-tone="success"] {
+  color: var(--openbot-success-text);
+}
+
+.telemetry-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.eyebrow {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--openbot-text-muted);
+  margin-bottom: 4px;
+}
+
+.enps-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.enps-score {
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--openbot-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.spark-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.spark-svg {
+  width: 136px;
+  height: 40px;
+  display: block;
+  overflow: visible;
+}
+
+.spark-caption {
+  font-size: 10.5px;
+  color: var(--openbot-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-block {
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.radar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.radar-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+}
+
+.radar-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--openbot-text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-swatch-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--openbot-chart-positive);
+}
+
+.legend-swatch-base {
+  width: 12px;
+  height: 0;
+  border-top: 1.5px dashed rgba(255, 255, 255, 0.42);
+}
+
+.radar-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.radar-svg {
+  width: 100%;
+  max-width: 344px;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.dept-section {
+  padding-top: 11px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.dept-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.dept-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dept-row {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 36px 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  margin: 0 -6px;
+  border-radius: var(--openbot-radius-sm);
+  font-family: var(--openbot-font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.dept-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dept-row[data-active="true"] {
+  background: var(--openbot-bg-surface-raised);
+}
+
+.dept-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dept-row[data-active="true"] .dept-name {
+  color: var(--openbot-text-primary);
+}
+
+.dept-track {
+  height: 5px;
+  border-radius: var(--openbot-radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.dept-fill {
+  height: 100%;
+  border-radius: var(--openbot-radius-pill);
+  background: rgba(255, 255, 255, 0.24);
+  transition: width 220ms ease, background-color 140ms ease;
+}
+
+.dept-row[data-active="true"] .dept-fill {
+  background: var(--openbot-chart-positive);
+}
+
+.dept-count {
+  font-size: 11px;
+  color: var(--openbot-text-dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dept-score {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dept-row[data-active="true"] .dept-score {
+  color: var(--openbot-chart-positive);
+}
+
+.telemetry-footer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--openbot-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.telemetry-meta {
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.analytics-card {
+  display: none;
+}
+
+.layout-grid[data-tab="analytics"] .checkin-card {
+  display: none;
+}
+
+.layout-grid[data-tab="analytics"] .analytics-card {
+  display: flex;
+}
+
+.mood-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mood-bar-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 10px;
+}
+
+.mood-bar-label {
+  font-size: 12px;
+  color: var(--openbot-text-secondary);
+}
+
+.mood-bar-track {
+  height: 6px;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-surface-raised);
+  overflow: hidden;
+}
+
+.mood-bar-fill {
+  height: 100%;
+  border-radius: var(--openbot-radius-pill);
+  background: rgba(255, 255, 255, 0.28);
+  transition: width 220ms ease;
+}
+
+.mood-bar-fill[data-tier="top"] {
+  background: var(--openbot-chart-positive);
+}
+
+.mood-bar-pct {
+  font-size: 12px;
+  color: var(--openbot-text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--openbot-border);
+}
+
+.note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 296px;
+  overflow-y: auto;
+}
+
+.note-item {
+  padding: 10px 12px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface-raised);
+}
+
+.note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: var(--openbot-text-muted);
+}
+
+.note-body {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--openbot-text-primary);
+  line-height: 1.45;
+}
+
+.ui-button:focus-visible,
+.ui-sliding-tabs-trigger:focus-visible,
+.mood-tile:focus-visible,
+.dept-pill:focus-visible,
+.dept-row:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 14px 14px 20px;
+  }
+
+  .layout-grid,
+  .layout-grid[data-tab="analytics"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .mood-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .header {
+    align-items: flex-start;
+  }
+
+  .header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .telemetry-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .spark-box {
+    align-items: flex-start;
+  }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="header">
+    <div class="title-group">
+      <h1 class="title">Team Pulse</h1>
+      <p class="subtitle">Week 51 · Anonymous</p>
+    </div>
+    <div class="header-controls">
+      <span class="response-pill">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="6" cy="5.5" r="2.25"/>
+          <path d="M2.25 13c.5-2.1 1.9-3.25 3.75-3.25S9.25 10.9 9.75 13"/>
+          <circle cx="11.2" cy="6.2" r="1.7"/>
+          <path d="M11.2 9.9c1.3 0 2.3.8 2.7 2.4"/>
+        </svg>
+        <span id="headerCount">148 responses</span>
+      </span>
+      <div class="ui-sliding-tabs" role="tablist" aria-label="Pulse views">
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-tab-btn="checkin" aria-selected="true">Check-in</button>
+        <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-tab-btn="analytics" aria-selected="false">Analytics</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout-grid" id="layoutGrid" data-tab="checkin">
+    <section class="card checkin-card" aria-label="Weekly check-in form">
+      <div class="section-block">
+        <div class="field-label">
+          <span>How did this week feel?</span>
+          <span class="field-hint" id="moodHint">Energized · 5/5</span>
+        </div>
+        <fieldset class="mood-grid" id="moodGrid" aria-label="Weekly mood"></fieldset>
+      </div>
+
+      <div class="section-block">
+        <div class="field-label">
+          <span>Pulse dimensions</span>
+          <span class="field-hint">Live radar preview</span>
+        </div>
+        <div class="slider-list" id="sliderList"></div>
+      </div>
+
+      <div class="section-block">
+        <div class="field-label">
+          <span>Department &amp; context</span>
+          <span class="field-hint">Optional anonymous note</span>
+        </div>
+        <fieldset class="dept-pills" id="deptPills" aria-label="Department"></fieldset>
+        <textarea class="ui-textarea note-input" id="noteInput" maxlength="280" placeholder="Share a win, blocker, or shift in focus for this week..."></textarea>
+        <div class="form-footer">
+          <span class="status-text" id="submitStatus">Aggregated anonymously by team</span>
+          <button type="button" class="ui-button ui-button-variant-default ui-button-size-sm" id="submitBtn">Submit pulse</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card analytics-card" aria-label="Mood breakdown and notes">
+      <div class="field-label">
+        <span>Sentiment distribution</span>
+        <span class="field-hint" id="analyticsTotalHint">148 check-ins</span>
+      </div>
+      <div class="mood-bars" id="moodBars"></div>
+
+      <div class="notes-header">
+        <span class="radar-title">Recent anonymous notes</span>
+        <span class="field-hint" id="notesFilterLabel">All teams</span>
+      </div>
+      <div class="note-list" id="noteList"></div>
+    </section>
+
+    <section class="card telemetry-card" aria-label="Live telemetry">
+      <div class="telemetry-top">
+        <div>
+          <div class="eyebrow">Organization eNPS</div>
+          <div class="enps-row">
+            <span class="enps-score" id="enpsValue">+64</span>
+            <span class="z-badge z-badge-variant-success-light" id="enpsDelta">+8 vs Q3</span>
+          </div>
+        </div>
+        <div class="spark-box">
+          <svg class="spark-svg" id="sparkSvg" viewBox="0 0 136 40" role="img" aria-label="8-week eNPS trend"></svg>
+          <span class="spark-caption" id="sparkCaption">W44 +49 → W51 +64</span>
+        </div>
+      </div>
+
+      <div class="radar-block">
+        <div class="radar-head">
+          <span class="radar-title">5-axis pulse fingerprint</span>
+          <div class="radar-legend">
+            <span class="legend-item"><span class="legend-swatch-live"></span>Your check-in</span>
+            <span class="legend-item"><span class="legend-swatch-base"></span>Org baseline</span>
+          </div>
+        </div>
+        <div class="radar-wrap">
+          <svg class="radar-svg" id="radarSvg" viewBox="0 0 344 218" role="img" aria-label="5-axis pulse radar chart"></svg>
+        </div>
+      </div>
+
+      <div class="dept-section">
+        <div class="dept-head">
+          <span class="radar-title">Department eNPS</span>
+          <span class="field-hint">Click to align check-in</span>
+        </div>
+        <div class="dept-list" id="deptList"></div>
+      </div>
+
+      <div class="telemetry-footer">
+        <span class="telemetry-meta" id="telemetryMeta">Avg 7.7 / 10 · 85% positive</span>
+        <button type="button" class="ui-button ui-button-variant-outline ui-button-size-sm" id="exportCsvBtn">
+          <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2.5v7.5"/>
+            <path d="M5.25 7.5L8 10.25 10.75 7.5"/>
+            <path d="M2.75 11.75v1a1 1 0 0 0 1 1h8.5a1 1 0 0 0 1-1v-1"/>
+          </svg>
+          <span id="exportCsvLabel">Export CSV</span>
+        </button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot_studio_team_pulse_v3";
+  var Q3_BASELINE_ENPS = 56;
+
+  var MOODS = [
+    {
+      id: "energized",
+      label: "Energized",
+      score: 5,
+      enpsGroup: "promoter",
+      icon: '<circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/>'
+    },
+    {
+      id: "good",
+      label: "Good",
+      score: 4,
+      enpsGroup: "promoter",
+      icon: '<circle cx="10" cy="10" r="7.2"/><path d="M7.2 8.2h.01M12.8 8.2h.01"/><path d="M6.8 11.8c.8 1.3 2 2 3.2 2s2.4-.7 3.2-2"/>'
+    },
+    {
+      id: "steady",
+      label: "Steady",
+      score: 3,
+      enpsGroup: "passive",
+      icon: '<circle cx="10" cy="10" r="7.2"/><path d="M7.2 8.4h.01M12.8 8.4h.01"/><path d="M7 12.6h6"/>'
+    },
+    {
+      id: "stretched",
+      label: "Stretched",
+      score: 2,
+      enpsGroup: "detractor",
+      icon: '<circle cx="10" cy="10" r="7.2"/><path d="M6.8 8.2l1.6.9M13.2 8.2l-1.6.9"/><path d="M7 13.2c.8-1 1.9-1.5 3-1.5s2.2.5 3 1.5"/>'
+    },
+    {
+      id: "burned",
+      label: "Burned out",
+      score: 1,
+      enpsGroup: "detractor",
+      icon: '<rect x="3" y="6.2" width="12.5" height="7.6" rx="1.6"/><path d="M17.2 8.6v2.8"/><path d="M5.6 10h2.2"/>'
+    }
+  ];
+
+  var AXES = [
+    { key: "clarity", label: "Clarity" },
+    { key: "pace", label: "Pace" },
+    { key: "autonomy", label: "Autonomy" },
+    { key: "support", label: "Support" },
+    { key: "energy", label: "Energy" }
+  ];
+
+  var DEPTS = ["Engineering", "Product", "Design", "Sales", "Ops"];
+
+  function createSeedState() {
+    return {
+      tab: "checkin",
+      draft: {
+        mood: "energized",
+        dept: "Engineering",
+        scores: { clarity: 8, pace: 7, autonomy: 9, support: 8, energy: 8 },
+        note: ""
+      },
+      totalResponses: 148,
+      moodCounts: { energized: 54, good: 58, steady: 19, stretched: 12, burned: 5 },
+      axisSums: { clarity: 1154.4, pace: 1036.0, autonomy: 1213.6, support: 1184.0, energy: 1095.2 },
+      trend: [49, 51, 54, 53, 57, 60, 62, 64],
+      departments: {
+        Engineering: { count: 52, promoters: 40, passives: 7, detractors: 5 },
+        Product: { count: 28, promoters: 21, passives: 4, detractors: 3 },
+        Design: { count: 21, promoters: 17, passives: 2, detractors: 2 },
+        Sales: { count: 29, promoters: 20, passives: 5, detractors: 4 },
+        Ops: { count: 18, promoters: 14, passives: 1, detractors: 3 }
+      },
+      notes: [
+        { dept: "Engineering", mood: "Energized", when: "2h ago", text: "Async RFC reviews cut meeting load in half and let the runtime team close two P1 latency tickets." },
+        { dept: "Design", mood: "Good", when: "5h ago", text: "Shared component tokens removed three rounds of QA back-and-forth during handoff." },
+        { dept: "Product", mood: "Steady", when: "Yesterday", text: "Q1 roadmap priorities are clear; tighter scope on partner integrations would protect sprint pace." },
+        { dept: "Sales", mood: "Stretched", when: "Yesterday", text: "End-of-quarter security questionnaires spiked—self-serve compliance packets would help." }
+      ]
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createSeedState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.draft || !parsed.departments || typeof parsed.totalResponses !== "number") {
+        return createSeedState();
+      }
+      return parsed;
+    } catch (e) {
+      return createSeedState();
+    }
+  }
+
+  function saveState(next) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  var state = loadState();
+  var layoutGrid = document.getElementById("layoutGrid");
+  var headerCount = document.getElementById("headerCount");
+  var moodHint = document.getElementById("moodHint");
+  var moodGrid = document.getElementById("moodGrid");
+  var sliderList = document.getElementById("sliderList");
+  var deptPills = document.getElementById("deptPills");
+  var noteInput = document.getElementById("noteInput");
+  var submitBtn = document.getElementById("submitBtn");
+  var submitStatus = document.getElementById("submitStatus");
+  var enpsValue = document.getElementById("enpsValue");
+  var enpsDelta = document.getElementById("enpsDelta");
+  var sparkSvg = document.getElementById("sparkSvg");
+  var sparkCaption = document.getElementById("sparkCaption");
+  var radarSvg = document.getElementById("radarSvg");
+  var deptList = document.getElementById("deptList");
+  var telemetryMeta = document.getElementById("telemetryMeta");
+  var exportCsvBtn = document.getElementById("exportCsvBtn");
+  var exportCsvLabel = document.getElementById("exportCsvLabel");
+  var moodBars = document.getElementById("moodBars");
+  var analyticsTotalHint = document.getElementById("analyticsTotalHint");
+  var noteList = document.getElementById("noteList");
+  var notesFilterLabel = document.getElementById("notesFilterLabel");
+
+  function computeEnps() {
+    var promoters = (state.moodCounts.energized || 0) + (state.moodCounts.good || 0);
+    var detractors = (state.moodCounts.stretched || 0) + (state.moodCounts.burned || 0);
+    if (state.totalResponses <= 0) return 0;
+    return Math.round(((promoters - detractors) / state.totalResponses) * 100);
+  }
+
+  function deptEnps(d) {
+    if (!d || d.count <= 0) return 0;
+    return Math.round(((d.promoters - d.detractors) / d.count) * 100);
+  }
+
+  function baselineScores() {
+    var out = {};
+    var n = Math.max(1, state.totalResponses);
+    AXES.forEach((axis) => {
+      out[axis.key] = state.axisSums[axis.key] / n;
+    });
+    return out;
+  }
+
+  function fmtSigned(val) {
+    if (val > 0) return "+" + val;
+    return String(val);
+  }
+
+  function paintRange(el) {
+    var min = Number(el.min);
+    var max = Number(el.max);
+    var val = Number(el.value);
+    var pct = ((val - min) / (max - min)) * 100;
+    el.style.background = "linear-gradient(to right, #22ca94 " + pct + "%, rgba(255,255,255,0.11) " + pct + "%)";
+  }
+
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach((k) => {
+      el.setAttribute(k, String(attrs[k]));
+    });
+    return el;
+  }
+
+  function renderTabs() {
+    layoutGrid.setAttribute("data-tab", state.tab);
+    document.querySelectorAll("[data-tab-btn]").forEach((btn) => {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-tab-btn") === state.tab ? "true" : "false");
+    });
+  }
+
+  function renderMoods() {
+    moodGrid.innerHTML = "";
+    var activeMood = MOODS[0];
+    MOODS.forEach((m) => {
+      if (m.id === state.draft.mood) activeMood = m;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mood-tile";
+      btn.setAttribute("aria-pressed", m.id === state.draft.mood ? "true" : "false");
+      btn.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true">' + m.icon + "</svg><span>" + m.label + "</span>";
+      btn.addEventListener("click", () => {
+        state.draft.mood = m.id;
+        saveState(state);
+        renderMoods();
+      });
+      moodGrid.appendChild(btn);
+    });
+    moodHint.textContent = activeMood.label + " · " + activeMood.score + "/5";
+  }
+
+  function renderSliders() {
+    var base = baselineScores();
+    sliderList.innerHTML = "";
+    AXES.forEach((axis) => {
+      var val = state.draft.scores[axis.key];
+      var diff = val - base[axis.key];
+      var row = document.createElement("div");
+      row.className = "slider-row";
+
+      var head = document.createElement("div");
+      head.className = "slider-head";
+
+      var label = document.createElement("label");
+      label.className = "slider-name";
+      label.setAttribute("for", "slider-" + axis.key);
+      label.textContent = axis.label;
+
+      var metrics = document.createElement("span");
+      metrics.className = "slider-metrics";
+
+      var delta = document.createElement("span");
+      delta.className = "slider-delta";
+      delta.id = "delta-" + axis.key;
+      var roundedDiff = Math.round(diff * 10) / 10;
+      delta.textContent = (roundedDiff >= 0 ? "+" : "") + roundedDiff.toFixed(1) + " vs org";
+      if (roundedDiff >= 0.2) delta.setAttribute("data-sign", "pos");
+      else if (roundedDiff <= -0.2) delta.setAttribute("data-sign", "neg");
+
+      var valueEl = document.createElement("span");
+      valueEl.className = "slider-value";
+      valueEl.id = "val-" + axis.key;
+      valueEl.innerHTML = val + '<span class="slider-denom">/10</span>';
+
+      metrics.appendChild(delta);
+      metrics.appendChild(valueEl);
+      head.appendChild(label);
+      head.appendChild(metrics);
+
+      var input = document.createElement("input");
+      input.type = "range";
+      input.className = "ui-range";
+      input.id = "slider-" + axis.key;
+      input.min = "1";
+      input.max = "10";
+      input.step = "1";
+      input.value = String(val);
+      paintRange(input);
+
+      input.addEventListener("input", () => {
+        var nextVal = Number(input.value);
+        state.draft.scores[axis.key] = nextVal;
+        paintRange(input);
+        valueEl.innerHTML = nextVal + '<span class="slider-denom">/10</span>';
+        var nextBase = baselineScores();
+        var nextDiff = Math.round((nextVal - nextBase[axis.key]) * 10) / 10;
+        delta.textContent = (nextDiff >= 0 ? "+" : "") + nextDiff.toFixed(1) + " vs org";
+        delta.removeAttribute("data-sign");
+        if (nextDiff >= 0.2) delta.setAttribute("data-sign", "pos");
+        else if (nextDiff <= -0.2) delta.setAttribute("data-sign", "neg");
+        renderRadar();
+        saveState(state);
+      });
+
+      row.appendChild(head);
+      row.appendChild(input);
+      sliderList.appendChild(row);
+    });
+  }
+
+  function renderDeptPills() {
+    deptPills.innerHTML = "";
+    DEPTS.forEach((dept) => {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dept-pill";
+      btn.textContent = dept;
+      btn.setAttribute("aria-pressed", state.draft.dept === dept ? "true" : "false");
+      btn.addEventListener("click", () => {
+        state.draft.dept = dept;
+        saveState(state);
+        renderDeptPills();
+        renderDeptRows();
+      });
+      deptPills.appendChild(btn);
+    });
+  }
+
+  function renderSparkline() {
+    sparkSvg.innerHTML = "";
+    var pts = state.trend.slice();
+    var w = 136;
+    var h = 40;
+    var padX = 6;
+    var padY = 6;
+    var minV = Math.min.apply(null, pts) - 4;
+    var maxV = Math.max.apply(null, pts) + 4;
+    var span = Math.max(10, maxV - minV);
+
+    var defs = svgEl("defs", {});
+    var grad = svgEl("linearGradient", { id: "sparkFill", x1: "0", y1: "0", x2: "0", y2: "1" });
+    grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": "#22ca94", "stop-opacity": "0.22" }));
+    grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": "#22ca94", "stop-opacity": "0" }));
+    defs.appendChild(grad);
+    sparkSvg.appendChild(defs);
+
+    var coords = pts.map((v, idx) => {
+      var x = padX + (idx / (pts.length - 1)) * (w - padX * 2);
+      var y = h - padY - ((v - minV) / span) * (h - padY * 2);
+      return [x, y];
+    });
+
+    var linePath = coords.map((c, idx) => (idx === 0 ? "M" : "L") + c[0].toFixed(1) + " " + c[1].toFixed(1)).join(" ");
+
+    var areaPath = linePath + " L" + coords[coords.length - 1][0].toFixed(1) + " " + (h - 2) + " L" + coords[0][0].toFixed(1) + " " + (h - 2) + " Z";
+    sparkSvg.appendChild(svgEl("path", { d: areaPath, fill: "url(#sparkFill)" }));
+    sparkSvg.appendChild(svgEl("path", { d: linePath, fill: "none", stroke: "#22ca94", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+
+    var last = coords[coords.length - 1];
+    sparkSvg.appendChild(svgEl("circle", { cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: "3", fill: "#22ca94", stroke: "#1c1c1d", "stroke-width": "1.5" }));
+
+    sparkCaption.textContent = "W44 " + fmtSigned(pts[0]) + " → W51 " + fmtSigned(pts[pts.length - 1]);
+  }
+
+  function renderRadar() {
+    radarSvg.innerHTML = "";
+    var cx = 172;
+    var cy = 112;
+    var maxR = 76;
+    var base = baselineScores();
+    var count = AXES.length;
+
+    function polar(idx, val) {
+      var angle = -Math.PI / 2 + (idx * 2 * Math.PI) / count;
+      var r = (val / 10) * maxR;
+      return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
+    }
+
+    [2.5, 5, 7.5, 10].forEach((ringVal) => {
+      var ringPts = AXES.map((_, i) => {
+        var p = polar(i, ringVal);
+        return p[0].toFixed(1) + "," + p[1].toFixed(1);
+      }).join(" ");
+      radarSvg.appendChild(svgEl("polygon", {
+        points: ringPts,
+        fill: "none",
+        stroke: ringVal === 10 ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)",
+        "stroke-width": "1"
+      }));
+    });
+
+    AXES.forEach((_, i) => {
+      var outer = polar(i, 10);
+      radarSvg.appendChild(svgEl("line", {
+        x1: cx,
+        y1: cy,
+        x2: outer[0].toFixed(1),
+        y2: outer[1].toFixed(1),
+        stroke: "rgba(255,255,255,0.07)",
+        "stroke-width": "1"
+      }));
+    });
+
+    [5, 10].forEach((tick) => {
+      var p = polar(0, tick);
+      var t = svgEl("text", {
+        x: (p[0] + 6).toFixed(1),
+        y: (p[1] + 3).toFixed(1),
+        fill: "#6a6a6a",
+        "font-size": "9",
+        "font-family": "var(--openbot-font-mono)"
+      });
+      t.textContent = String(tick);
+      radarSvg.appendChild(t);
+    });
+
+    var basePts = AXES.map((a, i) => {
+      var p = polar(i, base[a.key]);
+      return p[0].toFixed(1) + "," + p[1].toFixed(1);
+    }).join(" ");
+
+    radarSvg.appendChild(svgEl("polygon", {
+      points: basePts,
+      fill: "rgba(255,255,255,0.03)",
+      stroke: "rgba(255,255,255,0.42)",
+      "stroke-width": "1.25",
+      "stroke-dasharray": "3 3"
+    }));
+
+    var liveCoords = AXES.map((a, i) => polar(i, state.draft.scores[a.key]));
+    var livePts = liveCoords.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+
+    radarSvg.appendChild(svgEl("polygon", {
+      points: livePts,
+      fill: "rgba(34,202,148,0.13)",
+      stroke: "#22ca94",
+      "stroke-width": "1.75",
+      "stroke-linejoin": "round"
+    }));
+
+    liveCoords.forEach((p) => {
+      radarSvg.appendChild(svgEl("circle", {
+        cx: p[0].toFixed(1),
+        cy: p[1].toFixed(1),
+        r: "3.4",
+        fill: "#22ca94",
+        stroke: "#1c1c1d",
+        "stroke-width": "1.5"
+      }));
+    });
+
+    AXES.forEach((axis, i) => {
+      var angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
+      var labelR = maxR + 22;
+      var lx = cx + Math.cos(angle) * labelR;
+      var ly = cy + Math.sin(angle) * labelR;
+      var anchor = "middle";
+      if (Math.cos(angle) > 0.25) anchor = "start";
+      else if (Math.cos(angle) < -0.25) anchor = "end";
+      if (i === 0) ly -= 2;
+      if (i === 2 || i === 3) ly += 5;
+
+      var labelNode = svgEl("text", {
+        x: lx.toFixed(1),
+        y: ly.toFixed(1),
+        "text-anchor": anchor,
+        fill: "#dcdcdc",
+        "font-size": "11",
+        "font-weight": "500"
+      });
+      labelNode.textContent = axis.label + " ";
+
+      var scoreSpan = svgEl("tspan", {
+        fill: "#22ca94",
+        "font-weight": "600"
+      });
+      scoreSpan.textContent = String(state.draft.scores[axis.key]);
+      labelNode.appendChild(scoreSpan);
+      radarSvg.appendChild(labelNode);
+    });
+  }
+
+  function renderDeptRows() {
+    deptList.innerHTML = "";
+    DEPTS.forEach((dept) => {
+      var d = state.departments[dept];
+      var score = deptEnps(d);
+      var pct = Math.max(8, Math.min(100, Math.round((score + 20) * 0.9)));
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dept-row";
+      btn.setAttribute("data-active", state.draft.dept === dept ? "true" : "false");
+      btn.innerHTML =
+        '<span class="dept-name">' + dept + "</span>" +
+        '<span class="dept-track"><span class="dept-fill" style="width:' + pct + '%"></span></span>' +
+        '<span class="dept-count">' + d.count + "</span>" +
+        '<span class="dept-score">' + fmtSigned(score) + "</span>";
+      btn.addEventListener("click", () => {
+        state.draft.dept = dept;
+        saveState(state);
+        renderDeptPills();
+        renderDeptRows();
+      });
+      deptList.appendChild(btn);
+    });
+  }
+
+  function renderAnalyticsPanel() {
+    analyticsTotalHint.textContent = state.totalResponses + " check-ins";
+    moodBars.innerHTML = "";
+    MOODS.forEach((m) => {
+      var cnt = state.moodCounts[m.id] || 0;
+      var pct = state.totalResponses > 0 ? Math.round((cnt / state.totalResponses) * 100) : 0;
+      var row = document.createElement("div");
+      row.className = "mood-bar-row";
+      row.innerHTML =
+        '<span class="mood-bar-label">' + m.label + "</span>" +
+        '<span class="mood-bar-track"><span class="mood-bar-fill"' + (m.enpsGroup === "promoter" ? ' data-tier="top"' : "") + ' style="width:' + pct + '%"></span></span>' +
+        '<span class="mood-bar-pct">' + pct + "%</span>";
+      moodBars.appendChild(row);
+    });
+
+    notesFilterLabel.textContent = state.notes.length + " entries";
+    noteList.innerHTML = "";
+    state.notes.forEach((item) => {
+      var el = document.createElement("article");
+      el.className = "note-item";
+      var meta = document.createElement("div");
+      meta.className = "note-meta";
+      var left = document.createElement("span");
+      left.textContent = item.dept + " · " + item.mood;
+      var right = document.createElement("span");
+      right.textContent = item.when;
+      meta.appendChild(left);
+      meta.appendChild(right);
+      var body = document.createElement("p");
+      body.className = "note-body";
+      body.textContent = item.text;
+      el.appendChild(meta);
+      el.appendChild(body);
+      noteList.appendChild(el);
+    });
+  }
+
+  function renderTelemetryHeader() {
+    var enps = computeEnps();
+    var delta = enps - Q3_BASELINE_ENPS;
+    enpsValue.textContent = fmtSigned(enps);
+    enpsDelta.textContent = fmtSigned(delta) + " vs Q3";
+    headerCount.textContent = state.totalResponses + " responses";
+
+    var base = baselineScores();
+    var avg = AXES.reduce((acc, a) => acc + base[a.key], 0) / AXES.length;
+    var positiveCount = (state.moodCounts.energized || 0) + (state.moodCounts.good || 0);
+    var positivePct = state.totalResponses > 0 ? Math.round((positiveCount / state.totalResponses) * 100) : 0;
+    telemetryMeta.textContent = "Avg " + avg.toFixed(1) + " / 10 · " + positivePct + "% positive";
+  }
+
+  function renderAll() {
+    renderTabs();
+    renderMoods();
+    renderSliders();
+    renderDeptPills();
+    noteInput.value = state.draft.note || "";
+    renderTelemetryHeader();
+    renderSparkline();
+    renderRadar();
+    renderDeptRows();
+    renderAnalyticsPanel();
+  }
+
+  document.querySelectorAll("[data-tab-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tab = btn.getAttribute("data-tab-btn");
+      saveState(state);
+      renderTabs();
+    });
+  });
+
+  noteInput.addEventListener("input", () => {
+    state.draft.note = noteInput.value;
+    saveState(state);
+  });
+
+  submitBtn.addEventListener("click", () => {
+    var moodObj = MOODS.filter((m) => m.id === state.draft.mood)[0] || MOODS[0];
+    state.totalResponses += 1;
+    state.moodCounts[moodObj.id] = (state.moodCounts[moodObj.id] || 0) + 1;
+
+    AXES.forEach((axis) => {
+      state.axisSums[axis.key] += state.draft.scores[axis.key];
+    });
+
+    var deptRec = state.departments[state.draft.dept];
+    if (deptRec) {
+      deptRec.count += 1;
+      if (moodObj.enpsGroup === "promoter") deptRec.promoters += 1;
+      else if (moodObj.enpsGroup === "passive") deptRec.passives += 1;
+      else deptRec.detractors += 1;
+    }
+
+    var nextEnps = computeEnps();
+    state.trend[state.trend.length - 1] = nextEnps;
+
+    var trimmed = (state.draft.note || "").trim();
+    if (trimmed) {
+      state.notes.unshift({
+        dept: state.draft.dept,
+        mood: moodObj.label,
+        when: "Just now",
+        text: trimmed
+      });
+      if (state.notes.length > 24) state.notes.pop();
+    }
+
+    state.draft.note = "";
+    noteInput.value = "";
+    saveState(state);
+    renderAll();
+
+    submitStatus.textContent = "Pulse recorded · eNPS updated to " + fmtSigned(nextEnps);
+    submitStatus.setAttribute("data-tone", "success");
+    window.setTimeout(() => {
+      submitStatus.textContent = "Aggregated anonymously by team";
+      submitStatus.removeAttribute("data-tone");
+    }, 3200);
+  });
+
+  exportCsvBtn.addEventListener("click", () => {
+    var base = baselineScores();
+    var lines = [
+      "Section,Metric,Value",
+      "Summary,Responses," + state.totalResponses,
+      "Summary,Org eNPS," + computeEnps()
+    ];
+    AXES.forEach((a) => {
+      lines.push("Dimension," + a.label + "," + base[a.key].toFixed(2));
+    });
+    DEPTS.forEach((dept) => {
+      var d = state.departments[dept];
+      lines.push("Department," + dept + " eNPS (" + d.count + ")," + deptEnps(d));
+    });
+    var csv = lines.join("\n");
+
+    try {
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "team-pulse-week-51.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {}
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(csv).catch(() => {});
+    }
+
+    exportCsvLabel.textContent = "CSV exported";
+    window.setTimeout(() => {
+      exportCsvLabel.textContent = "Export CSV";
+    }, 2000);
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

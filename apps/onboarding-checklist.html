@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First-Week Onboarding</title>
+<style>
+:root {
+  color-scheme: dark;
+  --openbot-bg-canvas: #141414;
+  --openbot-bg-surface: #1c1c1d;
+  --openbot-bg-surface-raised: #242425;
+  --openbot-bg-control: #1c1c1d;
+  --openbot-bg-control-hover: #242425;
+  --openbot-bg-control-active: #2a2a2c;
+  --openbot-tabs-bar-bg: #1c1c1d;
+  --openbot-tabs-pill-bg: #2a2a2c;
+  --openbot-border: rgba(255, 255, 255, 0.07);
+  --openbot-border-strong: rgba(255, 255, 255, 0.12);
+  --openbot-border-focus: #979797;
+  --openbot-text-primary: #ffffff;
+  --openbot-text-secondary: #dcdcdc;
+  --openbot-text-muted: #979797;
+  --openbot-text-dim: #6a6a6a;
+  --openbot-surface-light: #f0f0f0;
+  --openbot-text-on-light: #141414;
+  --openbot-success: #31cf76;
+  --openbot-success-text: #31cf76;
+  --openbot-success-soft: rgba(49, 207, 118, 0.12);
+  --openbot-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --openbot-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --openbot-radius-xs: 4px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
+  --openbot-radius-lg: 12px;
+  --openbot-radius-pill: 999px;
+}
+
+.ui-button {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-md);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ui-button-size-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.ui-button-variant-default {
+  background: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.ui-button-variant-default:hover {
+  opacity: 0.88;
+}
+
+.ui-button-variant-outline {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
+}
+
+.ui-button-variant-outline:hover {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-tabs-bar-bg);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
+}
+
+.ui-sliding-tabs-trigger {
+  height: 27px;
+  border: 0;
+  border-radius: var(--openbot-radius-sm);
+  padding: 0 11px;
+  background: transparent;
+  color: var(--openbot-text-muted);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ui-sliding-tabs-trigger:hover {
+  color: var(--openbot-text-primary);
+}
+
+.ui-sliding-tabs-trigger[aria-selected="true"] {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.z-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.z-badge-variant-secondary {
+  background: #252527;
+  color: var(--openbot-text-muted);
+}
+
+.z-badge-variant-success-light {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  outline: 0;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ui-input::placeholder {
+  color: var(--openbot-text-dim);
+}
+
+.ui-input:focus-visible {
+  border-color: var(--openbot-border-focus);
+  background: #212123;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 20px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.header-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 18.5px;
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+  color: var(--openbot-text-primary);
+}
+
+.app-subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--openbot-text-muted);
+}
+
+.header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-secondary);
+}
+
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--openbot-text-muted);
+}
+
+.ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.ring-svg {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+.ring-track {
+  stroke: rgba(255, 255, 255, 0.09);
+}
+
+.ring-arc {
+  stroke: var(--openbot-success);
+  transition: stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ring-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--openbot-text-primary);
+}
+
+.complete-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: rgba(49, 207, 118, 0.09);
+  border: 1px solid rgba(49, 207, 118, 0.24);
+  color: #dcdcdc;
+  font-size: 12.5px;
+}
+
+.complete-banner.is-visible {
+  display: flex;
+}
+
+.complete-banner-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.complete-banner-icon {
+  color: var(--openbot-success);
+  flex-shrink: 0;
+}
+
+.role-tabs {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.timeline-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.stage-item:last-child {
+  padding-bottom: 0;
+}
+
+.rail-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rail-node {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: var(--openbot-bg-canvas);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+  flex-shrink: 0;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.stage-item[data-status="progress"] .rail-node {
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.rail-node-inner {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.stage-item[data-status="progress"] .rail-node-inner {
+  background: #f0f0f0;
+}
+
+.stage-item[data-status="complete"] .rail-node {
+  background: var(--openbot-success);
+  border-color: var(--openbot-success);
+  color: #141414;
+}
+
+.rail-line {
+  width: 1.5px;
+  flex: 1;
+  margin-top: 4px;
+  margin-bottom: -4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  transition: background-color 200ms ease;
+}
+
+.stage-item[data-status="complete"] .rail-line {
+  background: rgba(49, 207, 118, 0.45);
+}
+
+.stage-item:last-child .rail-line {
+  display: none;
+}
+
+.stage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.stage-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--openbot-text-primary);
+}
+
+.stage-count {
+  font-family: var(--openbot-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #212123;
+  color: var(--openbot-text-muted);
+}
+
+.stage-item[data-status="complete"] .stage-count {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.stage-eta {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-dim);
+}
+
+.sheet-card {
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  overflow: hidden;
+}
+
+.task-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: transparent;
+  text-align: left;
+  font-family: var(--openbot-font-sans);
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.task-row:first-child {
+  border-top: 0;
+}
+
+.task-row:hover {
+  background: var(--openbot-bg-surface-raised);
+}
+
+.task-row-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.checkbox-box {
+  width: 16px;
+  height: 16px;
+  border-radius: 4.5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: #141415;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 130ms ease, border-color 130ms ease, transform 90ms ease;
+}
+
+.task-row:hover .checkbox-box {
+  border-color: rgba(255, 255, 255, 0.44);
+}
+
+.task-row:active .checkbox-box {
+  transform: scale(0.92);
+}
+
+.task-row[aria-checked="true"] .checkbox-box {
+  background: var(--openbot-surface-light);
+  border-color: var(--openbot-surface-light);
+}
+
+.checkbox-mark {
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 130ms ease, transform 130ms ease;
+  color: var(--openbot-text-on-light);
+}
+
+.task-row[aria-checked="true"] .checkbox-mark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.task-label {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--openbot-text-primary);
+  transition: color 150ms ease;
+  overflow-wrap: anywhere;
+}
+
+.task-row[aria-checked="true"] .task-label {
+  color: var(--openbot-text-dim);
+  text-decoration: line-through;
+  text-decoration-color: rgba(151, 151, 151, 0.55);
+}
+
+.task-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.duration-tag {
+  font-family: var(--openbot-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-dim);
+}
+
+.task-row[aria-checked="true"] .duration-tag {
+  opacity: 0.5;
+}
+
+.role-tag {
+  color: var(--openbot-text-muted);
+  background: #252527;
+}
+
+.task-row[aria-checked="true"] .role-tag {
+  opacity: 0.55;
+}
+
+.footer-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.stage-select-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.stage-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 32px;
+  padding: 0 25px 0 10px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: 0;
+}
+
+.stage-select:hover {
+  background: var(--openbot-bg-control-hover);
+}
+
+.stage-select:focus-visible {
+  border-color: var(--openbot-border-focus);
+}
+
+.stage-select-chevron {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--openbot-text-muted);
+}
+
+.footer-bar .ui-input {
+  flex: 1;
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .app-shell {
+    padding: 14px 12px 24px;
+    gap: 12px;
+  }
+
+  .role-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .role-tabs .ui-sliding-tabs-trigger {
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+
+  .stage-item {
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .task-row {
+    padding: 10px 11px;
+    gap: 8px;
+  }
+
+  .footer-bar {
+    flex-wrap: wrap;
+  }
+
+  .footer-bar .ui-input {
+    min-width: 140px;
+  }
+}
+</style>
+</head>
+<body>
+<main class="app-shell">
+  <header class="header-card">
+    <div class="header-copy">
+      <h1 class="app-title">First-Week Onboarding</h1>
+      <p class="app-subtitle" id="role-subtitle">All tracks · New-hire milestones and workspace setup</p>
+      <div class="header-meta">
+        <span id="progress-detail">5 of 8 completed</span>
+        <span class="meta-pill" id="remaining-time">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="6"></circle>
+            <path d="M8 4.8V8L10.3 9.4"></path>
+          </svg>
+          <span id="eta-text">~45m left</span>
+        </span>
+      </div>
+    </div>
+    <div class="ring-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" id="progress-ring">
+      <svg class="ring-svg" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <circle class="ring-track" cx="28" cy="28" r="23" stroke-width="3.5"></circle>
+        <circle class="ring-arc" id="ring-arc" cx="28" cy="28" r="23" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 28 28)"></circle>
+      </svg>
+      <span class="ring-value" id="progress-percent">62%</span>
+    </div>
+  </header>
+
+  <div class="complete-banner" id="complete-banner" role="status">
+    <div class="complete-banner-left">
+      <svg class="complete-banner-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.2"></circle>
+        <path d="M5.2 8.2L7.1 10.1L11 6"></path>
+      </svg>
+      <span id="complete-text">All milestones cleared for this track.</span>
+    </div>
+    <span class="z-badge z-badge-variant-success-light">100% ready</span>
+  </div>
+
+  <div class="ui-sliding-tabs role-tabs" role="tablist" aria-label="Filter onboarding tasks by role" id="role-tabs">
+    <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-role="All" aria-selected="true">All</button>
+    <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-role="Engineering" aria-selected="false">Engineering</button>
+    <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-role="Product" aria-selected="false">Product</button>
+    <button type="button" class="ui-sliding-tabs-trigger" role="tab" data-role="Design" aria-selected="false">Design</button>
+  </div>
+
+  <div class="timeline-stack" id="timeline-stack"></div>
+
+  <form class="footer-bar" id="add-task-form" autocomplete="off">
+    <div class="stage-select-wrap">
+      <select class="stage-select" id="stage-select" aria-label="Choose milestone">
+        <option value="day1">Day 1</option>
+        <option value="week1" selected>Week 1</option>
+        <option value="month1">Month 1</option>
+      </select>
+      <svg class="stage-select-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 4.5L6 7.5L9 4.5"></path>
+      </svg>
+    </div>
+    <input type="text" class="ui-input" id="task-input" placeholder="Add a custom task..." maxlength="160" aria-label="Add a custom onboarding task">
+    <button type="submit" class="ui-button ui-button-variant-default ui-button-size-sm">Add</button>
+    <button type="button" class="ui-button ui-button-variant-outline ui-button-size-sm" id="reset-btn">Reset</button>
+  </form>
+</main>
+
+<script>
+(() => {
+  var STORAGE_KEY = "openbot.studio.onboarding-checklist.v3";
+  var RING_CIRCUMFERENCE = 2 * Math.PI * 23;
+  var STAGES = [
+    { id: "day1", label: "Day 1" },
+    { id: "week1", label: "Week 1" },
+    { id: "month1", label: "Month 1" }
+  ];
+
+  var ROLE_SUBTITLES = {
+    All: "All tracks · New-hire milestones and workspace setup",
+    Engineering: "Engineering track · Environment, tooling & first PR",
+    Product: "Product track · Roadmap context & customer discovery",
+    Design: "Design track · System tokens, components & critiques"
+  };
+
+  var DEFAULT_TASKS = [
+    { id: "t1", stage: "day1", text: "Set up SSO, passkeys, and password vault", role: "All", mins: 10, done: true },
+    { id: "t2", stage: "day1", text: "Meet your onboarding buddy for a 1:1 walkthrough", role: "All", mins: 20, done: true },
+    { id: "t3", stage: "day1", text: "Clone repository and run local dev environment", role: "Engineering", mins: 25, done: true },
+    { id: "t4", stage: "week1", text: "Review Q2 roadmap and active product specs", role: "Product", mins: 20, done: true },
+    { id: "t5", stage: "week1", text: "Explore design system tokens and shared components", role: "Design", mins: 15, done: true },
+    { id: "t6", stage: "week1", text: "Ship your first pull request to production", role: "Engineering", mins: 20, done: false },
+    { id: "t7", stage: "month1", text: "Shadow a live customer discovery call", role: "Product", mins: 15, done: false },
+    { id: "t8", stage: "month1", text: "Lead a design critique or architecture review", role: "Design", mins: 10, done: false }
+  ];
+
+  var state = {
+    role: "All",
+    tasks: []
+  };
+
+  var roleSubtitleEl = document.getElementById("role-subtitle");
+  var progressDetailEl = document.getElementById("progress-detail");
+  var etaTextEl = document.getElementById("eta-text");
+  var progressRingEl = document.getElementById("progress-ring");
+  var ringArcEl = document.getElementById("ring-arc");
+  var progressPercentEl = document.getElementById("progress-percent");
+  var completeBannerEl = document.getElementById("complete-banner");
+  var completeTextEl = document.getElementById("complete-text");
+  var roleTabsEl = document.getElementById("role-tabs");
+  var timelineStackEl = document.getElementById("timeline-stack");
+  var addFormEl = document.getElementById("add-task-form");
+  var stageSelectEl = document.getElementById("stage-select");
+  var taskInputEl = document.getElementById("task-input");
+  var resetBtnEl = document.getElementById("reset-btn");
+
+  ringArcEl.style.strokeDasharray = RING_CIRCUMFERENCE.toFixed(2);
+
+  function cloneTask(item) {
+    return {
+      id: item.id,
+      stage: item.stage,
+      text: item.text,
+      role: item.role,
+      mins: item.mins,
+      done: Boolean(item.done)
+    };
+  }
+
+  function loadTasks() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return DEFAULT_TASKS.map(cloneTask);
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_TASKS.map(cloneTask);
+      return parsed.filter((item) => item && typeof item.id === "string" && typeof item.text === "string" && (item.stage === "day1" || item.stage === "week1" || item.stage === "month1")).map((item) => {
+        var validRole = item.role === "Engineering" || item.role === "Product" || item.role === "Design" ? item.role : "All";
+        return {
+          id: item.id,
+          stage: item.stage,
+          text: item.text,
+          role: validRole,
+          mins: typeof item.mins === "number" && item.mins > 0 ? item.mins : 15,
+          done: Boolean(item.done)
+        };
+      });
+    } catch (err) {
+      return DEFAULT_TASKS.map(cloneTask);
+    }
+  }
+
+  function saveTasks() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
+    } catch (err) {
+    }
+  }
+
+  function visibleTasks() {
+    if (state.role === "All") return state.tasks;
+    return state.tasks.filter((t) => t.role === state.role || t.role === "All");
+  }
+
+  function formatEta(totalMins) {
+    if (totalMins <= 0) return "Done";
+    if (totalMins < 60) return "~" + totalMins + "m left";
+    var hrs = Math.floor(totalMins / 60);
+    var rem = totalMins % 60;
+    return rem === 0 ? "~" + hrs + "h left" : "~" + hrs + "h " + rem + "m left";
+  }
+
+  function render() {
+    var items = visibleTasks();
+    roleSubtitleEl.textContent = ROLE_SUBTITLES[state.role] || ROLE_SUBTITLES.All;
+
+    roleTabsEl.querySelectorAll(".ui-sliding-tabs-trigger").forEach((btn) => {
+      btn.setAttribute("aria-selected", btn.getAttribute("data-role") === state.role ? "true" : "false");
+    });
+
+    var total = items.length;
+    var doneCount = items.filter((t) => t.done).length;
+    var pct = total === 0 ? 0 : Math.floor((doneCount / total) * 100);
+    if (total > 0 && doneCount === total) pct = 100;
+
+    var remainingMins = items.reduce((acc, t) => acc + (t.done ? 0 : t.mins), 0);
+
+    progressPercentEl.textContent = pct + "%";
+    progressDetailEl.textContent = doneCount + " of " + total + " completed";
+    etaTextEl.textContent = formatEta(remainingMins);
+    progressRingEl.setAttribute("aria-valuenow", String(pct));
+    var offset = RING_CIRCUMFERENCE * (1 - pct / 100);
+    ringArcEl.style.strokeDashoffset = offset.toFixed(2);
+
+    var isComplete = total > 0 && doneCount === total;
+    completeBannerEl.classList.toggle("is-visible", isComplete);
+    if (isComplete) {
+      completeTextEl.textContent = state.role === "All"
+        ? "Onboarding complete — all milestones cleared."
+        : state.role + " onboarding complete — all milestones cleared.";
+    }
+
+    timelineStackEl.innerHTML = "";
+    STAGES.forEach((stage) => {
+      var stageItems = items.filter((t) => t.stage === stage.id);
+      if (stageItems.length === 0) return;
+
+      var stageDone = stageItems.filter((t) => t.done).length;
+      var stageStatus = stageDone === stageItems.length ? "complete" : (stageDone > 0 ? "progress" : "pending");
+      var stageRemMins = stageItems.reduce((acc, t) => acc + (t.done ? 0 : t.mins), 0);
+
+      var stageEl = document.createElement("section");
+      stageEl.className = "stage-item";
+      stageEl.setAttribute("data-status", stageStatus);
+
+      var railCol = document.createElement("div");
+      railCol.className = "rail-col";
+
+      var node = document.createElement("div");
+      node.className = "rail-node";
+      node.setAttribute("aria-hidden", "true");
+      if (stageStatus === "complete") {
+        node.innerHTML = '<svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.3L4.7 8.8L9.8 3.5"></path></svg>';
+      } else {
+        node.innerHTML = '<span class="rail-node-inner"></span>';
+      }
+
+      var line = document.createElement("div");
+      line.className = "rail-line";
+      railCol.appendChild(node);
+      railCol.appendChild(line);
+
+      var body = document.createElement("div");
+      body.className = "stage-body";
+
+      var header = document.createElement("div");
+      header.className = "stage-header";
+
+      var titleGroup = document.createElement("div");
+      titleGroup.className = "stage-title-group";
+      var title = document.createElement("span");
+      title.className = "stage-title";
+      title.textContent = stage.label;
+      var count = document.createElement("span");
+      count.className = "stage-count";
+      count.textContent = stageDone + "/" + stageItems.length;
+      titleGroup.appendChild(title);
+      titleGroup.appendChild(count);
+
+      var eta = document.createElement("span");
+      eta.className = "stage-eta";
+      eta.textContent = stageRemMins === 0 ? "Completed" : stageRemMins + "m remaining";
+
+      header.appendChild(titleGroup);
+      header.appendChild(eta);
+
+      var sheet = document.createElement("div");
+      sheet.className = "sheet-card";
+
+      stageItems.forEach((task) => {
+        var row = document.createElement("button");
+        row.type = "button";
+        row.className = "task-row";
+        row.setAttribute("role", "checkbox");
+        row.setAttribute("aria-checked", String(task.done));
+
+        row.innerHTML =
+          '<div class="task-row-left">' +
+            '<span class="checkbox-box" aria-hidden="true">' +
+              '<svg class="checkbox-mark" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 6.3L4.7 8.8L9.8 3.5"></path></svg>' +
+            "</span>" +
+            '<span class="task-label"></span>' +
+          "</div>" +
+          '<div class="task-row-right">' +
+            '<span class="duration-tag">' + task.mins + "m</span>" +
+            '<span class="z-badge z-badge-variant-secondary role-tag">' + task.role + "</span>" +
+          "</div>";
+
+        row.querySelector(".task-label").textContent = task.text;
+        row.addEventListener("click", () => {
+          task.done = !task.done;
+          saveTasks();
+          render();
+        });
+        sheet.appendChild(row);
+      });
+
+      body.appendChild(header);
+      body.appendChild(sheet);
+
+      stageEl.appendChild(railCol);
+      stageEl.appendChild(body);
+      timelineStackEl.appendChild(stageEl);
+    });
+  }
+
+  roleTabsEl.addEventListener("click", (e) => {
+    var trigger = e.target.closest(".ui-sliding-tabs-trigger");
+    if (!trigger) return;
+    var role = trigger.getAttribute("data-role");
+    if (!role) return;
+    state.role = role;
+    render();
+  });
+
+  addFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    var text = taskInputEl.value.trim();
+    if (!text) return;
+    state.tasks.push({
+      id: "t_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      stage: stageSelectEl.value,
+      text: text,
+      role: state.role,
+      mins: 15,
+      done: false
+    });
+    taskInputEl.value = "";
+    saveTasks();
+    render();
+  });
+
+  resetBtnEl.addEventListener("click", () => {
+    state.tasks = DEFAULT_TASKS.map(cloneTask);
+    saveTasks();
+    render();
+  });
+
+  state.tasks = loadTasks();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pure Circle</title>
+<style>
+:root {
+  color-scheme: dark;
+  --obsidian: #101113;
+  --ivory: #f2efe9;
+  --warm-ivory: #edeae2;
+  --gold: #e8b85a;
+  --terracotta: #d9583e;
+  --muted: #7c7c80;
+  --hairline: rgba(255, 255, 255, 0.07);
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--obsidian);
+  color: var(--ivory);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100svh;
+}
+
+button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100svh;
+  min-height: 320px;
+  overflow: hidden;
+  background: var(--obsidian);
+  isolation: isolate;
+}
+
+#canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.corner {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.top-left {
+  left: max(24px, env(safe-area-inset-left));
+}
+
+.top-right {
+  right: max(24px, env(safe-area-inset-right));
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.25em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.best {
+  color: var(--warm-ivory);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  pointer-events: auto;
+}
+
+.sound-toggle {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.23);
+  border-radius: 50%;
+  color: rgba(242, 239, 233, 0.8);
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.sound-toggle:hover,
+.sound-toggle:focus-visible {
+  border-color: rgba(232, 184, 90, 0.8);
+  color: var(--gold);
+  outline: none;
+}
+
+.sound-toggle:active {
+  transform: scale(0.94);
+}
+
+.sound-toggle[aria-pressed="false"] {
+  color: rgba(242, 239, 233, 0.4);
+}
+
+.sound-toggle svg {
+  width: 15px;
+  height: 15px;
+  overflow: visible;
+}
+
+.copy {
+  color: rgba(242, 239, 233, 0.74);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 240ms ease, color 180ms ease, transform 240ms ease;
+}
+
+.copy.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.copy:hover,
+.copy:focus-visible {
+  color: var(--gold);
+  outline: none;
+}
+
+.score {
+  position: absolute;
+  top: calc(50% - min(8vw, 76px));
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--ivory);
+  font-size: clamp(45px, 8vw, 72px);
+  font-weight: 400;
+  letter-spacing: -0.07em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 300ms ease;
+}
+
+.score .fraction {
+  color: var(--gold);
+}
+
+.score.is-hidden {
+  opacity: 0;
+}
+
+.prompt {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  width: calc(100% - 48px);
+  transform: translateX(-50%);
+  color: rgba(242, 239, 233, 0.48);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-align: center;
+  transition: opacity 260ms ease, color 260ms ease;
+  pointer-events: none;
+}
+
+.prompt.is-drawing {
+  opacity: 0;
+}
+
+.prompt.is-finished {
+  color: rgba(232, 184, 90, 0.78);
+}
+
+.best-tag {
+  position: absolute;
+  top: calc(50% + min(8vw, 76px));
+  left: 50%;
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition: opacity 220ms ease, transform 220ms ease;
+  pointer-events: none;
+}
+
+.best-tag.visible {
+  opacity: 0.85;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 480px) {
+  .corner {
+    top: max(18px, env(safe-area-inset-top));
+  }
+
+  .top-left {
+    left: max(18px, env(safe-area-inset-left));
+  }
+
+  .top-right {
+    right: max(18px, env(safe-area-inset-right));
+  }
+
+  .prompt {
+    bottom: max(18px, env(safe-area-inset-bottom));
+  }
+}
+</style>
+</head>
+<body>
+<main id="app">
+  <canvas id="canvas" aria-label="Pure Circle drawing canvas"></canvas>
+  <div class="hud">
+    <div class="corner top-left">
+      <div class="eyebrow">PURE CIRCLE</div>
+      <div class="best" id="best">BEST 0.0%</div>
+    </div>
+    <div class="corner top-right">
+      <div class="controls">
+        <button class="sound-toggle" id="soundToggle" type="button" aria-label="Toggle sound" aria-pressed="true">
+          <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M3.3 7.1H6l3.2-2.7v9.2L6 10.9H3.3V7.1Z" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+            <path d="M12.1 6.4c.8.8 1.2 1.6 1.2 2.6s-.4 1.8-1.2 2.6M14.4 4.7c1.2 1.2 1.8 2.7 1.8 4.3s-.6 3.1-1.8 4.3" stroke="currentColor" stroke-width="1.05" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button class="copy" id="copy" type="button">COPY</button>
+      </div>
+    </div>
+    <div class="score" id="score" aria-live="polite"><span id="whole">98</span><span class="fraction" id="fraction">.4</span><span>%</span></div>
+    <div class="best-tag" id="bestTag">NEW BEST</div>
+    <div class="prompt" id="prompt">Draw a circle around the center</div>
+  </div>
+</main>
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d", { alpha: true });
+const scoreElement = document.getElementById("score");
+const wholeElement = document.getElementById("whole");
+const fractionElement = document.getElementById("fraction");
+const bestElement = document.getElementById("best");
+const promptElement = document.getElementById("prompt");
+const copyElement = document.getElementById("copy");
+const bestTagElement = document.getElementById("bestTag");
+const soundToggle = document.getElementById("soundToggle");
+
+let width = 0;
+let height = 0;
+let dpr = 1;
+let center = { x: 0, y: 0 };
+let targetRadius = 0;
+let compassRadius = 0;
+let points = [];
+let demoPoints = [];
+let sparks = [];
+let isDrawing = false;
+let hasFinished = false;
+let finishedScore = 98.4;
+let finishedRank = "Master";
+let liveScore = 98.4;
+let liveCoverage = 0;
+let meanRadius = 0;
+let idealRadius = 0;
+let demoAlpha = 1;
+let demoFadeStarted = 0;
+let rippleStarted = 0;
+let newBestUntil = 0;
+let soundOn = true;
+let audioContext = null;
+let masterGain = null;
+let droneOscillator = null;
+let droneHarmonic = null;
+let droneGain = null;
+let pointerId = null;
+let lastFrameTime = performance.now();
+let bestScore = readBest();
+
+function readBest() {
+  try {
+    const stored = Number.parseFloat(localStorage.getItem("pure-circle-best"));
+    return Number.isFinite(stored) ? Math.max(0, Math.min(100, stored)) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBest(value) {
+  try {
+    localStorage.setItem("pure-circle-best", value.toFixed(1));
+  } catch {
+    return;
+  }
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function lerp(a, b, amount) {
+  return a + (b - a) * amount;
+}
+
+function mixColor(from, to, amount) {
+  const t = clamp(amount, 0, 1);
+  return `rgb(${Math.round(lerp(from[0], to[0], t))}, ${Math.round(lerp(from[1], to[1], t))}, ${Math.round(lerp(from[2], to[2], t))})`;
+}
+
+function strokeColor(accuracy) {
+  const terracotta = [217, 88, 62];
+  const ivory = [237, 234, 226];
+  const gold = [232, 184, 90];
+  if (accuracy < 0.78) return mixColor(terracotta, ivory, accuracy / 0.78);
+  return mixColor(ivory, gold, (accuracy - 0.78) / 0.22);
+}
+
+function getPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top, time: performance.now() };
+}
+
+function distanceFromCenter(point) {
+  return Math.hypot(point.x - center.x, point.y - center.y);
+}
+
+function angleDelta(from, to) {
+  let delta = to - from;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  return delta;
+}
+
+function getMetrics(samplePoints) {
+  if (samplePoints.length < 2) return { mean: 0, rms: 1, coverage: 0, score: 0, accuracy: 0, degrees: 0 };
+  const radii = samplePoints.map(distanceFromCenter);
+  const mean = radii.reduce((sum, value) => sum + value, 0) / radii.length;
+  if (!mean) return { mean: 0, rms: 1, coverage: 0, score: 0, accuracy: 0, degrees: 0 };
+  const variance = radii.reduce((sum, value) => sum + (value - mean) ** 2, 0) / radii.length;
+  const rms = Math.sqrt(variance) / mean;
+  let angularTravel = 0;
+  for (let index = 1; index < samplePoints.length; index += 1) {
+    const before = Math.atan2(samplePoints[index - 1].y - center.y, samplePoints[index - 1].x - center.x);
+    const after = Math.atan2(samplePoints[index].y - center.y, samplePoints[index].x - center.x);
+    angularTravel += Math.abs(angleDelta(before, after));
+  }
+  const coverage = clamp(angularTravel / (Math.PI * 2), 0, 1);
+  const deviationPenalty = rms * 780;
+  const coveragePenalty = Math.max(0, 0.86 - coverage) * 28;
+  const score = clamp(100 - deviationPenalty - coveragePenalty, 0, 100);
+  const accuracy = clamp(1 - rms * 9, 0, 1);
+  return { mean, rms, coverage, score, accuracy, degrees: coverage * 360 };
+}
+
+function catmullRom(p0, p1, p2, p3, amount) {
+  const t2 = amount * amount;
+  const t3 = t2 * amount;
+  return {
+    x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * amount + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * amount + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+  };
+}
+
+function localAccuracy(point, metrics) {
+  if (!metrics.mean) return 0;
+  return clamp(1 - Math.abs(distanceFromCenter(point) - metrics.mean) / Math.max(metrics.mean * 0.2, 1), 0, 1);
+}
+
+function lineWidthFor(pointsToMeasure, index) {
+  if (index <= 0 || !pointsToMeasure[index - 1]) return 4.6;
+  const current = pointsToMeasure[index];
+  const previous = pointsToMeasure[index - 1];
+  const elapsed = Math.max(current.time - previous.time, 8);
+  const speed = Math.hypot(current.x - previous.x, current.y - previous.y) / elapsed;
+  return clamp(5.9 - speed * 7.8, 3.5, 6);
+}
+
+function drawRibbon(samplePoints, opacity = 1) {
+  if (samplePoints.length < 2) return;
+  const metrics = getMetrics(samplePoints);
+  const steps = 7;
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let index = 0; index < samplePoints.length - 1; index += 1) {
+    const p0 = samplePoints[Math.max(0, index - 1)];
+    const p1 = samplePoints[index];
+    const p2 = samplePoints[index + 1];
+    const p3 = samplePoints[Math.min(samplePoints.length - 1, index + 2)];
+    let previous = p1;
+    for (let step = 1; step <= steps; step += 1) {
+      const current = catmullRom(p0, p1, p2, p3, step / steps);
+      const accuracy = localAccuracy({ x: (previous.x + current.x) / 2, y: (previous.y + current.y) / 2 }, metrics);
+      ctx.beginPath();
+      ctx.moveTo(previous.x, previous.y);
+      ctx.lineTo(current.x, current.y);
+      ctx.strokeStyle = strokeColor(accuracy);
+      ctx.lineWidth = lerp(lineWidthFor(samplePoints, index), lineWidthFor(samplePoints, index + 1), step / steps);
+      ctx.stroke();
+      previous = current;
+    }
+  }
+  ctx.restore();
+}
+
+function organicDemo() {
+  const result = [];
+  const count = 220;
+  for (let index = 0; index <= count; index += 1) {
+    const angle = -Math.PI * 0.12 + (index / count) * Math.PI * 2.01;
+    const variation = 1 + 0.009 * Math.sin(angle * 3.7) + 0.006 * Math.sin(angle * 8.4 + 0.8) + 0.003 * Math.sin(angle * 14.2 + 1.1);
+    result.push({
+      x: center.x + targetRadius * variation * Math.cos(angle),
+      y: center.y + targetRadius * variation * Math.sin(angle),
+      time: index * 10
+    });
+  }
+  return result;
+}
+
+function drawDemo() {
+  if (demoAlpha <= 0) return;
+  const metrics = getMetrics(demoPoints);
+  const steps = 7;
+  ctx.save();
+  ctx.globalAlpha = demoAlpha;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let index = 0; index < demoPoints.length - 1; index += 1) {
+    const p0 = demoPoints[Math.max(0, index - 1)];
+    const p1 = demoPoints[index];
+    const p2 = demoPoints[index + 1];
+    const p3 = demoPoints[Math.min(demoPoints.length - 1, index + 2)];
+    let previous = p1;
+    for (let step = 1; step <= steps; step += 1) {
+      const current = catmullRom(p0, p1, p2, p3, step / steps);
+      const accuracy = localAccuracy({ x: (previous.x + current.x) / 2, y: (previous.y + current.y) / 2 }, metrics);
+      ctx.beginPath();
+      ctx.moveTo(previous.x, previous.y);
+      ctx.lineTo(current.x, current.y);
+      ctx.strokeStyle = mixColor([218, 157, 69], [244, 205, 119], accuracy);
+      ctx.lineWidth = 4.4 + accuracy * 0.8;
+      ctx.stroke();
+      previous = current;
+    }
+  }
+  ctx.restore();
+}
+
+function drawBackground() {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#101113";
+  ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  ctx.translate(center.x, center.y);
+  ctx.strokeStyle = "rgba(255,255,255,0.038)";
+  ctx.lineWidth = 1;
+  [targetRadius * 0.48, targetRadius * 0.72, targetRadius * 0.96, targetRadius * 1.25].forEach((radius) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.strokeStyle = "rgba(255,255,255,0.052)";
+  ctx.beginPath();
+  ctx.arc(0, 0, compassRadius - 16, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.07)";
+  ctx.beginPath();
+  ctx.arc(0, 0, compassRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let index = 0; index < 72; index += 1) {
+    const angle = (index / 72) * Math.PI * 2 - Math.PI / 2;
+    const cardinal = index % 18 === 0;
+    const tickOuter = compassRadius + (cardinal ? 3 : 1);
+    const tickInner = compassRadius - (cardinal ? 12 : 6);
+    ctx.strokeStyle = cardinal ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)";
+    ctx.lineWidth = cardinal ? 1 : 0.7;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * tickInner, Math.sin(angle) * tickInner);
+    ctx.lineTo(Math.cos(angle) * tickOuter, Math.sin(angle) * tickOuter);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.07)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-compassRadius * 1.12, 0);
+  ctx.lineTo(compassRadius * 1.12, 0);
+  ctx.moveTo(0, -compassRadius * 1.12);
+  ctx.lineTo(0, compassRadius * 1.12);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOrigin() {
+  ctx.save();
+  ctx.strokeStyle = "rgba(242,239,233,0.35)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#f2efe9";
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawIdealRing() {
+  if (!hasFinished || !idealRadius) return;
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,0.28)";
+  ctx.lineWidth = 0.8;
+  ctx.setLineDash([2, 6]);
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, idealRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRipple(now) {
+  if (!rippleStarted) return;
+  const elapsed = now - rippleStarted;
+  if (elapsed > 1300) return;
+  const progress = elapsed / 1300;
+  ctx.save();
+  ctx.globalAlpha = (1 - progress) * 0.58;
+  ctx.strokeStyle = "#e8b85a";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, idealRadius + progress * Math.max(compassRadius - idealRadius, 72), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function updateSparks(delta, now) {
+  if (isDrawing && liveScore > 95 && points.length) {
+    if (Math.random() < 0.34) {
+      const tip = points[points.length - 1];
+      sparks.push({ x: tip.x, y: tip.y, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, life: 360, max: 360, size: 0.5 + Math.random() * 0.9 });
+    }
+  }
+  ctx.save();
+  for (let index = sparks.length - 1; index >= 0; index -= 1) {
+    const spark = sparks[index];
+    spark.life -= delta;
+    spark.x += spark.vx * delta * 0.06;
+    spark.y += spark.vy * delta * 0.06;
+    if (spark.life <= 0) {
+      sparks.splice(index, 1);
+      continue;
+    }
+    ctx.globalAlpha = (spark.life / spark.max) * 0.7;
+    ctx.fillStyle = "#e8b85a";
+    ctx.beginPath();
+    ctx.arc(spark.x, spark.y, spark.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (newBestUntil > now && !bestTagElement.classList.contains("visible")) bestTagElement.classList.add("visible");
+  if (newBestUntil <= now && bestTagElement.classList.contains("visible")) bestTagElement.classList.remove("visible");
+}
+
+function render(now) {
+  const delta = Math.min(now - lastFrameTime, 50);
+  lastFrameTime = now;
+  if (demoFadeStarted) demoAlpha = clamp(1 - (now - demoFadeStarted) / 520, 0, 1);
+  drawBackground();
+  drawDemo();
+  drawIdealRing();
+  drawRibbon(points);
+  drawRipple(now);
+  updateSparks(delta, now);
+  drawOrigin();
+  requestAnimationFrame(render);
+}
+
+function setScore(value) {
+  const safeValue = clamp(value, 0, 100);
+  const fixed = safeValue.toFixed(1);
+  const parts = fixed.split(".");
+  wholeElement.textContent = parts[0];
+  fractionElement.textContent = `.${parts[1]}`;
+}
+
+function setPrompt(text, finished = false) {
+  promptElement.textContent = text;
+  promptElement.classList.toggle("is-finished", finished);
+}
+
+function rankFor(score, metrics) {
+  if (metrics.mean < 42) return "Too close";
+  if (metrics.coverage < 310 / 360) return "Incomplete loop";
+  if (score >= 95) return "Master";
+  if (score >= 85) return "Clean hand";
+  if (score >= 70) return "Steady hand";
+  return "Keep tracing";
+}
+
+function startAudio() {
+  if (!soundOn || audioContext) return;
+  try {
+    audioContext = new AudioContext();
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = 0.026;
+    masterGain.connect(audioContext.destination);
+    droneGain = audioContext.createGain();
+    droneGain.gain.value = 0.0001;
+    droneGain.connect(masterGain);
+    droneOscillator = audioContext.createOscillator();
+    droneOscillator.type = "sine";
+    droneOscillator.frequency.value = 146.83;
+    droneOscillator.connect(droneGain);
+    droneHarmonic = audioContext.createOscillator();
+    droneHarmonic.type = "triangle";
+    droneHarmonic.frequency.value = 293.66;
+    droneHarmonic.connect(droneGain);
+    droneOscillator.start();
+    droneHarmonic.start();
+    droneGain.gain.exponentialRampToValueAtTime(0.11, audioContext.currentTime + 0.32);
+  } catch {
+    audioContext = null;
+  }
+}
+
+function updateAudio(accuracy) {
+  if (!audioContext || !droneGain) return;
+  const shimmer = clamp(accuracy, 0, 1);
+  const now = audioContext.currentTime;
+  droneGain.gain.cancelScheduledValues(now);
+  droneGain.gain.linearRampToValueAtTime(0.035 + shimmer * 0.095, now + 0.08);
+  if (droneHarmonic) droneHarmonic.frequency.linearRampToValueAtTime(280 + shimmer * 30, now + 0.12);
+}
+
+function stopDrone() {
+  if (!audioContext || !droneGain) return;
+  const now = audioContext.currentTime;
+  droneGain.gain.cancelScheduledValues(now);
+  droneGain.gain.linearRampToValueAtTime(0.0001, now + 0.18);
+  window.setTimeout(() => {
+    if (!audioContext) return;
+    try {
+      droneOscillator.stop();
+      droneHarmonic.stop();
+      audioContext.close();
+    } catch {
+      return;
+    }
+    audioContext = null;
+    masterGain = null;
+    droneGain = null;
+    droneOscillator = null;
+    droneHarmonic = null;
+  }, 240);
+}
+
+function playFinishSound(score) {
+  if (!soundOn) return;
+  try {
+    const audio = new AudioContext();
+    const output = audio.createGain();
+    output.gain.value = 0.0001;
+    output.connect(audio.destination);
+    const notes = score >= 95 ? [261.63, 329.63, 392, 493.88, 587.33] : score >= 85 ? [261.63, 392] : [112];
+    notes.forEach((frequency, index) => {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = score < 85 ? "triangle" : index % 2 ? "triangle" : "sine";
+      oscillator.frequency.value = frequency;
+      oscillator.detune.value = index * 3;
+      oscillator.connect(gain);
+      gain.connect(output);
+      const start = audio.currentTime + index * 0.018;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(score < 85 ? 0.11 : 0.055, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + (score >= 95 ? 1.25 : 0.72));
+      oscillator.start(start);
+      oscillator.stop(start + 1.3);
+    });
+    output.gain.exponentialRampToValueAtTime(0.42, audio.currentTime + 0.04);
+    output.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 1.35);
+    window.setTimeout(() => audio.close().catch(() => undefined), 1500);
+  } catch {
+    return;
+  }
+}
+
+function beginDrawing(event) {
+  if (event.button !== undefined && event.button !== 0) return;
+  event.preventDefault();
+  pointerId = event.pointerId;
+  canvas.setPointerCapture(pointerId);
+  isDrawing = true;
+  hasFinished = false;
+  idealRadius = 0;
+  points = [getPoint(event)];
+  sparks = [];
+  demoFadeStarted = performance.now();
+  copyElement.classList.remove("visible");
+  promptElement.classList.add("is-drawing");
+  promptElement.classList.remove("is-finished");
+  scoreElement.classList.remove("is-hidden");
+  startAudio();
+}
+
+function addPoint(event) {
+  if (!isDrawing || event.pointerId !== pointerId) return;
+  event.preventDefault();
+  const point = getPoint(event);
+  const last = points[points.length - 1];
+  if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= 1.5) {
+    points.push(point);
+    const metrics = getMetrics(points);
+    liveScore = metrics.score || 0;
+    liveCoverage = metrics.coverage;
+    meanRadius = metrics.mean;
+    setScore(liveScore);
+    updateAudio(metrics.accuracy);
+  }
+}
+
+function finishDrawing(event) {
+  if (!isDrawing || (event && event.pointerId !== pointerId)) return;
+  if (event) event.preventDefault();
+  isDrawing = false;
+  pointerId = null;
+  const metrics = getMetrics(points);
+  meanRadius = metrics.mean;
+  liveCoverage = metrics.coverage;
+  finishedScore = metrics.score;
+  finishedRank = rankFor(finishedScore, metrics);
+  idealRadius = metrics.mean >= 42 ? metrics.mean : 0;
+  hasFinished = true;
+  setScore(finishedScore);
+  stopDrone();
+  playFinishSound(finishedScore);
+  if (metrics.mean < 42) {
+    setPrompt("Too close · Draw again", true);
+  } else if (metrics.coverage < 310 / 360) {
+    setPrompt(`Incomplete loop · ${Math.round(metrics.degrees)}° sweep · Draw again`, true);
+  } else {
+    setPrompt(`${finishedRank} · ${Math.abs(metrics.rms * 100).toFixed(1)}% wobble · Draw again`, true);
+  }
+  promptElement.classList.remove("is-drawing");
+  copyElement.classList.add("visible");
+  if (finishedScore > bestScore) {
+    bestScore = finishedScore;
+    saveBest(bestScore);
+    bestElement.textContent = `BEST ${bestScore.toFixed(1)}%`;
+    rippleStarted = performance.now();
+    newBestUntil = rippleStarted + 1900;
+  }
+}
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  width = rect.width;
+  height = rect.height;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  center = { x: width / 2, y: height / 2 };
+  targetRadius = Math.min(width * 0.35, height * 0.3, 246);
+  compassRadius = Math.min(targetRadius + 58, Math.min(width, height) * 0.45);
+  if (!isDrawing) {
+    demoPoints = organicDemo();
+    points = [];
+    idealRadius = 0;
+  }
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  soundToggle.setAttribute("aria-pressed", String(soundOn));
+  if (!soundOn) stopDrone();
+}
+
+async function copyResult() {
+  const text = `Pure Circle · ${finishedScore.toFixed(1)}% · ${finishedRank}`;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.appendChild(helper);
+    helper.select();
+    try {
+      document.execCommand("copy");
+    } catch {
+      return;
+    } finally {
+      helper.remove();
+    }
+  }
+  copyElement.textContent = "COPIED";
+  window.setTimeout(() => {
+    copyElement.textContent = "COPY";
+  }, 1100);
+}
+
+bestElement.textContent = `BEST ${bestScore.toFixed(1)}%`;
+resize();
+window.addEventListener("resize", resize, { passive: true });
+canvas.addEventListener("pointerdown", beginDrawing, { passive: false });
+canvas.addEventListener("pointermove", addPoint, { passive: false });
+canvas.addEventListener("pointerup", finishDrawing, { passive: false });
+canvas.addEventListener("pointercancel", finishDrawing, { passive: false });
+soundToggle.addEventListener("click", toggleSound);
+copyElement.addEventListener("click", copyResult);
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
