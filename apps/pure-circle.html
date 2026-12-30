@@ -789,7 +789,7 @@ function finishDrawing(event) {
   }
   promptElement.classList.remove("is-drawing");
   copyElement.classList.add("visible");
-  if (finishedScore > bestScore) {
+  if (metrics.mean >= 42 && metrics.coverage >= 310 / 360 && finishedScore > bestScore) {
     bestScore = finishedScore;
     saveBest(bestScore);
     bestElement.textContent = `BEST ${bestScore.toFixed(1)}%`;
